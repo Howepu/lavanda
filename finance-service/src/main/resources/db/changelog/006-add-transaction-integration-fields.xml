@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="006-0" author="system">
+        <comment>Add code field to categories table</comment>
+        
+        <addColumn tableName="categories">
+            <column name="code" type="VARCHAR(50)">
+                <constraints nullable="true" unique="true"/>
+            </column>
+        </addColumn>
+        
+        <createIndex indexName="idx_category_code" tableName="categories">
+            <column name="code"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="006-1" author="system">
+        <comment>Add reference fields to transactions table for integration with orders and procurements</comment>
+        
+        <addColumn tableName="transactions">
+            <column name="reference_id" type="VARCHAR(255)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+        
+        <addColumn tableName="transactions">
+            <column name="reference_type" type="VARCHAR(50)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+        
+        <addColumn tableName="transactions">
+            <column name="reference_number" type="VARCHAR(100)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+        
+        <addColumn tableName="transactions">
+            <column name="customer_id" type="BIGINT">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+        
+        <addColumn tableName="transactions">
+            <column name="supplier_id" type="BIGINT">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+        
+        <addColumn tableName="transactions">
+            <column name="is_auto_generated" type="BOOLEAN" defaultValue="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="006-2" author="system">
+        <comment>Add indexes for reference fields</comment>
+        
+        <createIndex indexName="idx_transaction_reference" tableName="transactions">
+            <column name="reference_id"/>
+            <column name="reference_type"/>
+        </createIndex>
+        
+        <createIndex indexName="idx_transaction_auto_generated" tableName="transactions">
+            <column name="is_auto_generated"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="006-3" author="system">
+        <comment>Insert auto-generated categories for automatic transactions</comment>
+        
+        <insert tableName="categories">
+            <column name="code" value="SALES"/>
+            <column name="name" value="Продажа букетов и товаров"/>
+            <column name="type" value="INCOME"/>
+            <column name="description" value="Автоматически создаваемые транзакции от продаж заказов"/>
+            <column name="is_active" value="true"/>
+            <column name="created_at" value="now()"/>
+            <column name="updated_at" value="now()"/>
+        </insert>
+        
+        <insert tableName="categories">
+            <column name="code" value="PROCUREMENT"/>
+            <column name="name" value="Закупка сырья и товаров"/>
+            <column name="type" value="EXPENSE"/>
+            <column name="description" value="Автоматически создаваемые транзакции от закупок у поставщиков"/>
+            <column name="is_active" value="true"/>
+            <column name="created_at" value="now()"/>
+            <column name="updated_at" value="now()"/>
+        </insert>
+        
+        <insert tableName="categories">
+            <column name="code" value="WRITE_OFF"/>
+            <column name="name" value="Списание товара"/>
+            <column name="type" value="EXPENSE"/>
+            <column name="description" value="Автоматически создаваемые транзакции от списания испорченного товара"/>
+            <column name="is_active" value="true"/>
+            <column name="created_at" value="now()"/>
+            <column name="updated_at" value="now()"/>
+        </insert>
+        
+        <insert tableName="categories">
+            <column name="code" value="DELIVERY"/>
+            <column name="name" value="Доставка от поставщика"/>
+            <column name="type" value="EXPENSE"/>
+            <column name="description" value="Транспортные расходы при закупках"/>
+            <column name="is_active" value="true"/>
+            <column name="created_at" value="now()"/>
+            <column name="updated_at" value="now()"/>
+        </insert>
+        
+        <insert tableName="categories">
+            <column name="code" value="DISCOUNTS"/>
+            <column name="name" value="Скидки и акции"/>
+            <column name="type" value="EXPENSE"/>
+            <column name="description" value="Учёт предоставленных клиентам скидок"/>
+            <column name="is_active" value="true"/>
+            <column name="created_at" value="now()"/>
+            <column name="updated_at" value="now()"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>

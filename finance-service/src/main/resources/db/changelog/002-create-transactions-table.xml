@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="002-create-transactions-table" author="lavanda">
+        <comment>Создание таблицы транзакций</comment>
+        <createTable tableName="transactions">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="transaction_number" type="VARCHAR(50)">
+                <constraints unique="true" nullable="false"/>
+            </column>
+            <column name="transaction_type" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(30)" defaultValue="COMPLETED">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(15,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="VARCHAR(3)" defaultValue="RUB">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            <column name="category_id" type="BIGINT"/>
+            <column name="transaction_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="order_id" type="BIGINT"/>
+            <column name="order_number" type="VARCHAR(50)"/>
+            <column name="customer_name" type="VARCHAR(150)"/>
+            <column name="counterparty" type="VARCHAR(150)"/>
+            <column name="payment_method" type="VARCHAR(50)"/>
+            <column name="is_taxable" type="BOOLEAN" defaultValue="true"/>
+            <column name="vat_amount" type="DECIMAL(15,2)"/>
+            <column name="vat_rate" type="VARCHAR(20)"/>
+            <column name="created_by" type="BIGINT"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint
+            baseTableName="transactions"
+            baseColumnNames="category_id"
+            constraintName="fk_transactions_category"
+            referencedTableName="categories"
+            referencedColumnNames="id"
+            onDelete="SET NULL"/>
+        <createIndex indexName="idx_transactions_date" tableName="transactions">
+            <column name="transaction_date"/>
+        </createIndex>
+        <createIndex indexName="idx_transactions_type" tableName="transactions">
+            <column name="transaction_type"/>
+        </createIndex>
+        <createIndex indexName="idx_transactions_status" tableName="transactions">
+            <column name="status"/>
+        </createIndex>
+        <createIndex indexName="idx_transactions_order_id" tableName="transactions">
+            <column name="order_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

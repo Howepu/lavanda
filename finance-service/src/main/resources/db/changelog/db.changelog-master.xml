@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <include file="db/changelog/001-create-categories-table.xml"/>
+    <include file="db/changelog/002-create-transactions-table.xml"/>
+    <include file="db/changelog/003-create-tax-records-table.xml"/>
+    <include file="db/changelog/004-create-financial-reports-table.xml"/>
+    <include file="db/changelog/005-insert-default-categories.xml"/>
+    <include file="db/changelog/006-add-transaction-integration-fields.xml"/>
+
+</databaseChangeLog>

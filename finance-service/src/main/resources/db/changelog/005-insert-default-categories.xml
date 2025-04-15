@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="005-insert-default-categories" author="lavanda">
+        <comment>Добавление категорий по умолчанию</comment>
+        <!-- Доходы -->
+        <insert tableName="categories">
+            <column name="name" value="Продажа букетов"/>
+            <column name="category_type" value="INCOME"/>
+            <column name="description" value="Доход от продажи готовых букетов"/>
+            <column name="color_code" value="#4CAF50"/>
+            <column name="sort_order" value="1"/>
+        </insert>
+        <insert tableName="categories">
+            <column name="name" value="Индивидуальные заказы"/>
+            <column name="category_type" value="INCOME"/>
+            <column name="description" value="Доход от индивидуальных заказов"/>
+            <column name="color_code" value="#8BC34A"/>
+            <column name="sort_order" value="2"/>
+        </insert>
+        <insert tableName="categories">
+            <column name="name" value="Корпоративные продажи"/>
+            <column name="category_type" value="INCOME"/>
+            <column name="description" value="Доход от корпоративных клиентов"/>
+            <column name="color_code" value="#CDDC39"/>
+            <column name="sort_order" value="3"/>
+        </insert>
+        <insert tableName="categories">
+            <column name="name" value="Оформление мероприятий"/>
+            <column name="category_type" value="INCOME"/>
+            <column name="description" value="Доход от оформления мероприятий"/>
+            <column name="color_code" value="#FFC107"/>
+            <column name="sort_order" value="4"/>
+        </insert>
+
+        <!-- Расходы -->
+        <insert tableName="categories">
+            <column name="name" value="Закупка цветов"/>
+            <column name="category_type" value="EXPENSE"/>
+            <column name="description" value="Расходы на закупку свежих цветов"/>
+            <column name="color_code" value="#F44336"/>
+            <column name="sort_order" value="1"/>
+        </insert>
+        <insert tableName="categories">
+            <column name="name" value="Упаковочные материалы"/>
+            <column name="category_type" value="EXPENSE"/>
+            <column name="description" value="Расходы на упаковку и декор"/>
+            <column name="color_code" value="#E91E63"/>
+            <column name="sort_order" value="2"/>
+        </insert>
+        <insert tableName="categories">
+            <column name="name" value="Зарплата сотрудников"/>
+            <column name="category_type" value="EXPENSE"/>
+            <column name="description" value="Фонд оплаты труда"/>
+            <column name="color_code" value="#9C27B0"/>
+            <column name="sort_order" value="3"/>
+        </insert>
+        <insert tableName="categories">
+            <column name="name" value="Аренда помещения"/>
+            <column name="category_type" value="EXPENSE"/>
+            <column name="description" value="Арендная плата за помещение"/>
+            <column name="color_code" value="#673AB7"/>
+            <column name="sort_order" value="4"/>
+        </insert>
+        <insert tableName="categories">
+            <column name="name" value="Коммунальные услуги"/>
+            <column name="category_type" value="EXPENSE"/>
+            <column name="description" value="Электричество, вода, отопление"/>
+            <column name="color_code" value="#3F51B5"/>
+            <column name="sort_order" value="5"/>
+        </insert>
+        <insert tableName="categories">
+            <column name="name" value="Транспорт и доставка"/>
+            <column name="category_type" value="EXPENSE"/>
+            <column name="description" value="Расходы на доставку заказов"/>
+            <column name="color_code" value="#2196F3"/>
+            <column name="sort_order" value="6"/>
+        </insert>
+        <insert tableName="categories">
+            <column name="name" value="Маркетинг и реклама"/>
+            <column name="category_type" value="EXPENSE"/>
+            <column name="description" value="Расходы на продвижение"/>
+            <column name="color_code" value="#03A9F4"/>
+            <column name="sort_order" value="7"/>
+        </insert>
+        <insert tableName="categories">
+            <column name="name" value="Налоги и взносы"/>
+            <column name="category_type" value="EXPENSE"/>
+            <column name="description" value="Налоговые платежи и обязательные взносы"/>
+            <column name="color_code" value="#00BCD4"/>
+            <column name="sort_order" value="8"/>
+        </insert>
+        <insert tableName="categories">
+            <column name="name" value="Прочие расходы"/>
+            <column name="category_type" value="EXPENSE"/>
+            <column name="description" value="Разные операционные расходы"/>
+            <column name="color_code" value="#607D8B"/>
+            <column name="sort_order" value="9"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>
