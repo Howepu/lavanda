@@ -16,7 +16,7 @@ COPY order-service/pom.xml order-service/
 
 RUN mvn -pl employee-service -am -B -q -DskipTests dependency:go-offline || true
 
-COPY employee-service/src employee-service/src
+COPY employee-service/ employee-service/
 RUN mvn -pl employee-service -am -B -DskipTests clean package
 
 FROM eclipse-temurin:21-jre-alpine

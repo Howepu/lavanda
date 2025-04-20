@@ -79,4 +79,5 @@ app:
     default-recipients:
       customer-email: ${CUSTOMER_EMAIL:customer@example.com}
       customer-telegram-chat-id: ${CUSTOMER_TELEGRAM_CHAT_ID:}
+      customer-phone: ${CUSTOMER_PHONE:}
       staff-telegram-chat-id: ${STAFF_TELEGRAM_CHAT_ID:}

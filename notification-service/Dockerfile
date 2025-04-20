@@ -14,7 +14,7 @@ COPY inventory-service/pom.xml inventory-service/
 COPY notification-service/pom.xml notification-service/
 COPY order-service/pom.xml order-service/
 
-COPY notification-service/src notification-service/src
+COPY notification-service/ notification-service/
 RUN mvn -pl notification-service -am -B -DskipTests clean package
 
 # ─── Runtime ──────────────────────────────────────────────────────────────

@@ -16,10 +16,13 @@ public class TemplateRegistry {
 
     public static final String ORDER_CREATED = "ORDER_CREATED";
     public static final String ORDER_STATUS_CHANGED = "ORDER_STATUS_CHANGED";
+        public static final String ORDER_READY = "ORDER_READY";
     public static final String ORDER_CANCELLED = "ORDER_CANCELLED";
     public static final String ORDER_ASSIGNED = "ORDER_ASSIGNED";
     public static final String BOUQUET_ASSEMBLED = "BOUQUET_ASSEMBLED";
     public static final String FRESHNESS_EXPIRED = "FRESHNESS_EXPIRED";
+        public static final String FRESHNESS_ALERT = "FRESHNESS_ALERT";
+        public static final String LOW_STOCK = "LOW_STOCK";
 
     private final Map<String, NotificationTemplate> templates = new HashMap<>();
 
@@ -36,6 +39,12 @@ public class TemplateRegistry {
                 "Заказ № {orderNumber}: {newStatus}",
                 "Статус вашего заказа № {orderNumber} изменён: «{previousStatus}» → «{newStatus}».\n" +
                         "Отслеживание: {trackingUrl}"
+        ));
+        add(new NotificationTemplate(
+                ORDER_READY,
+                "Заказ № {orderNumber} готов",
+                "Ваш заказ № {orderNumber} готов к выдаче.\n" +
+                        "Мы ждём вас в салоне или передаём курьеру."
         ));
         add(new NotificationTemplate(
                 ORDER_CANCELLED,
@@ -58,6 +67,18 @@ public class TemplateRegistry {
                 "Просрочена партия: {productName}",
                 "Партия товара «{productName}» (остаток {quantity} шт) истекла. " +
                         "Требуется списание."
+        ));
+        add(new NotificationTemplate(
+                FRESHNESS_ALERT,
+                "Снижается свежесть: {productName}",
+                "Партия «{productName}» перешла в статус {freshnessStatus}. " +
+                        "Остаток {quantity} шт, нужна скидка или срочная продажа."
+        ));
+        add(new NotificationTemplate(
+                LOW_STOCK,
+                "Низкий остаток: {productName}",
+                "Товар «{productName}»: остаток {currentQuantity} шт. " +
+                        "Проверьте план закупки."
         ));
     }
 

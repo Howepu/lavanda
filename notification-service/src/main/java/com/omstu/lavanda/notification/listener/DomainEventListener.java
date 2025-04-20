@@ -38,7 +38,13 @@ public class DomainEventListener {
     @KafkaListener(topics = "lavanda.order.status-changed", groupId = GROUP)
     public void onOrderStatusChanged(Map<String, Object> event) {
         log.info("📥 order.status-changed {} → {}", event.get("orderNumber"), event.get("newStatus"));
-        String eventId = "order-" + event.get("orderId") + "-STATUS-" + event.get("newStatus");
+        String newStatus = String.valueOf(event.get("newStatus"));
+        if ("READY".equalsIgnoreCase(newStatus)) {
+            String eventId = "order-" + event.get("orderId") + "-READY";
+            sendToCustomer(TemplateRegistry.ORDER_READY, eventId, event);
+            return;
+        }
+        String eventId = "order-" + event.get("orderId") + "-STATUS-" + newStatus;
         sendToCustomer(TemplateRegistry.ORDER_STATUS_CHANGED, eventId, event);
     }
 
@@ -70,14 +76,37 @@ public class DomainEventListener {
         sendToStaff(TemplateRegistry.FRESHNESS_EXPIRED, eventId, event);
     }
 
+    @KafkaListener(topics = "lavanda.freshness.alert", groupId = GROUP)
+    public void onFreshnessAlert(Map<String, Object> event) {
+        log.info("📥 freshness.alert product={} status={}", event.get("productName"), event.get("freshnessStatus"));
+        String eventId = "freshness-" + event.get("productId") + "-ALERT-" + event.get("timestamp");
+        sendToStaff(TemplateRegistry.FRESHNESS_ALERT, eventId, event);
+    }
+
+    @KafkaListener(topics = "lavanda.inventory.low-stock", groupId = GROUP)
+    public void onLowStock(Map<String, Object> event) {
+        log.info("📥 inventory.low-stock product={} qty={}", event.get("productName"), event.get("currentQuantity"));
+        String eventId = "stock-" + event.get("productId") + "-LOW-" + event.get("timestamp");
+        sendToStaff(TemplateRegistry.LOW_STOCK, eventId, event);
+    }
+
     // ---------------------------------------------------------------------
 
     /** Рассылка клиенту (email + telegram, если контакты заданы). */
     private void sendToCustomer(String template, String eventId, Map<String, Object> model) {
         var r = properties.getDefaultRecipients();
+        String modelPhone = model != null && model.get("customerPhone") != null
+            ? String.valueOf(model.get("customerPhone"))
+            : null;
+        String phone = (modelPhone != null && !modelPhone.isBlank())
+            ? modelPhone
+            : r.getCustomerPhone();
         fanOut(template, eventId, model,
                 NotificationChannel.EMAIL, r.getCustomerEmail(),
                 NotificationChannel.TELEGRAM, r.getCustomerTelegramChatId());
+        fanOut(template, eventId, model,
+            NotificationChannel.SMS, phone,
+            null, null);
     }
 
     /** Рассылка сотруднику (Telegram). */

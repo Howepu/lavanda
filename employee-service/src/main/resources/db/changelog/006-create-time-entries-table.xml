@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="006-create-time-entries-table" author="lavanda">
+        <comment>Создание таблицы учёта рабочего времени</comment>
+
+        <createTable tableName="time_entries">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="employee_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="work_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="clock_in" type="TIME"/>
+
+            <column name="clock_out" type="TIME"/>
+
+            <column name="hours_worked" type="DECIMAL(4,2)"/>
+
+            <column name="overtime_hours" type="DECIMAL(4,2)" defaultValue="0"/>
+
+            <column name="is_late" type="BOOLEAN" defaultValue="false"/>
+
+            <column name="late_minutes" type="INTEGER" defaultValue="0"/>
+
+            <column name="notes" type="TEXT"/>
+
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint
+            baseTableName="time_entries"
+            baseColumnNames="employee_id"
+            constraintName="fk_time_entries_employee"
+            referencedTableName="employees"
+            referencedColumnNames="id"
+            onDelete="CASCADE"/>
+
+        <createIndex indexName="idx_time_entries_employee_id" tableName="time_entries">
+            <column name="employee_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_time_entries_work_date" tableName="time_entries">
+            <column name="work_date"/>
+        </createIndex>
+
+        <createIndex indexName="idx_time_entries_employee_date" tableName="time_entries" unique="true">
+            <column name="employee_id"/>
+            <column name="work_date"/>
+        </createIndex>
+
+        <createIndex indexName="idx_time_entries_is_late" tableName="time_entries">
+            <column name="is_late"/>
+        </createIndex>
+
+        <rollback>
+            <dropTable tableName="time_entries"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

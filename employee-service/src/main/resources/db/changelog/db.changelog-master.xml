@@ -13,4 +13,9 @@
     <!-- Расширенный штат: +14 сотрудников -->
     <include file="db/changelog/004-more-employees.xml"/>
 
+    <!-- Кадровый учёт: смены, учёт времени, отпуска -->
+    <include file="db/changelog/005-create-work-schedules-table.xml"/>
+    <include file="db/changelog/006-create-time-entries-table.xml"/>
+    <include file="db/changelog/007-create-vacations-table.xml"/>
+
 </databaseChangeLog>
