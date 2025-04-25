@@ -1451,7 +1451,7 @@ export default function OrdersPage() {
                       <Select
                         value={selectedFloristId}
                         onValueChange={setSelectedFloristId}
-                        disabled={loadingFlorists || selectedOrder.status === 'COMPLETED' || selectedOrder.status === 'CANCELLED'}
+                        disabled={loadingFlorists || selectedOrder.status === 'DELIVERED' || selectedOrder.status === 'CANCELLED'}
                       >
                         <SelectTrigger>
                           <SelectValue placeholder={loadingFlorists ? "Загрузка..." : "Выберите флориста"} />
@@ -1471,7 +1471,7 @@ export default function OrdersPage() {
                     <Button
                       size="sm"
                       onClick={handleAssignFlorist}
-                      disabled={!selectedFloristId || loadingFlorists || selectedOrder.status === 'COMPLETED' || selectedOrder.status === 'CANCELLED'}
+                      disabled={!selectedFloristId || loadingFlorists || selectedOrder.status === 'DELIVERED' || selectedOrder.status === 'CANCELLED'}
                     >
                       Назначить
                     </Button>

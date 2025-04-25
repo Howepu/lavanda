@@ -48,6 +48,7 @@ export interface OrderItemDto {
   productName: string
   productSku?: string
   quantity: number
+  unitOfMeasure?: string
   unitPrice: number
   totalPrice: number
 }
@@ -67,6 +68,8 @@ export interface OrderDto {
   discountAmount?: number
   finalAmount: number
   notes?: string
+  paymentMethod?: string
+  paymentStatus?: string
   assignedFloristId?: number
   assignedFloristName?: string
   createdAt: string
@@ -423,6 +426,134 @@ export interface EmployeeStatisticsDto {
   byDepartment: Record<Department, number>
 }
 
+// ==================== Work Schedule Types ====================
+
+export type ShiftType = 'MORNING' | 'DAY' | 'EVENING' | 'NIGHT' | 'FULL_DAY'
+
+export interface WorkScheduleDto {
+  id: number
+  employeeId: number
+  employeeName: string
+  workDate: string
+  startTime: string
+  endTime: string
+  shiftType: ShiftType
+  shiftTypeDisplayName: string
+  notes?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateWorkScheduleRequest {
+  employeeId: number
+  workDate: string
+  startTime: string
+  endTime: string
+  shiftType: ShiftType
+  notes?: string
+}
+
+export interface UpdateWorkScheduleRequest {
+  startTime?: string
+  endTime?: string
+  shiftType?: ShiftType
+  notes?: string
+}
+
+// ==================== Time Entry Types ====================
+
+export interface TimeEntryDto {
+  id: number
+  employeeId: number
+  employeeName: string
+  workDate: string
+  clockIn?: string
+  clockOut?: string
+  hoursWorked?: number
+  overtimeHours?: number
+  isLate: boolean
+  lateMinutes: number
+  notes?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ClockInRequest {
+  employeeId: number
+  workDate: string
+  clockIn: string
+  notes?: string
+}
+
+export interface ClockOutRequest {
+  clockOut: string
+  notes?: string
+}
+
+export interface TimeReportDto {
+  employeeId: number
+  employeeName: string
+  department: string
+  totalHoursWorked: number
+  totalOvertimeHours: number
+  lateCount: number
+  workDaysCount: number
+  averageHoursPerDay: number
+}
+
+// ==================== Vacation Types ====================
+
+export type VacationType = 'PAID' | 'UNPAID' | 'SICK' | 'MATERNITY' | 'STUDY'
+export type VacationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+
+export interface VacationDto {
+  id: number
+  employeeId: number
+  employeeName: string
+  vacationType: VacationType
+  vacationTypeDisplayName: string
+  startDate: string
+  endDate: string
+  totalDays: number
+  status: VacationStatus
+  statusDisplayName: string
+  reason?: string
+  approvedBy?: number
+  approvedByName?: string
+  approvedAt?: string
+  rejectionReason?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateVacationRequest {
+  employeeId: number
+  vacationType: VacationType
+  startDate: string
+  endDate: string
+  reason?: string
+}
+
+export interface ApproveVacationRequest {
+  approvedBy: number
+}
+
+export interface RejectVacationRequest {
+  rejectedBy: number
+  reason: string
+}
+
+export interface VacationBalanceDto {
+  employeeId: number
+  employeeName: string
+  year: number
+  totalVacationDays: number
+  usedVacationDays: number
+  remainingVacationDays: number
+  usedSickDays: number
+  usedUnpaidDays: number
+}
+
 // ==================== Discount Service Types ====================
 
 export type DiscountType = 'PERCENTAGE' | 'FIXED_AMOUNT'
@@ -582,4 +713,149 @@ export interface ShiftDto {
   cardAmount: number
   open?: boolean
   isOpen: boolean
+}
+
+// ==================== Finance Service Types ====================
+
+export type TransactionType = 'INCOME' | 'EXPENSE' | 'TRANSFER' | 'REFUND'
+export type TransactionStatus = 'PENDING' | 'COMPLETED' | 'CANCELLED' | 'FAILED'
+export type TaxType = 'VAT_20' | 'VAT_10' | 'VAT_0' | 'INCOME_TAX_6' | 'INCOME_TAX_15' | 'PATENT' | 'SELF_EMPLOYED'
+export type TaxStatus = 'PENDING' | 'PAID' | 'OVERDUE' | 'PARTIALLY_PAID'
+export type ReportType = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY' | 'PNL' | 'CASHFLOW' | 'BALANCE'
+
+export interface TransactionDto {
+  id: number
+  transactionNumber: string
+  transactionType: TransactionType
+  transactionTypeDisplayName: string
+  status: TransactionStatus
+  statusDisplayName: string
+  amount: number
+  currency: string
+  description?: string
+  categoryId?: number
+  categoryName?: string
+  transactionDate: string
+  orderId?: number
+  orderNumber?: string
+  customerName?: string
+  counterparty?: string
+  paymentMethod?: string
+  isTaxable: boolean
+  vatAmount?: number
+  createdAt: string
+}
+
+export interface CreateTransactionRequest {
+  transactionType: TransactionType
+  amount: number
+  categoryId?: number
+  description?: string
+  transactionDate: string
+  orderId?: number
+  orderNumber?: string
+  customerName?: string
+  counterparty?: string
+  paymentMethod?: string
+  isTaxable?: boolean
+}
+
+export interface CategoryDto {
+  id: number
+  name: string
+  categoryType: TransactionType
+  categoryTypeDisplayName: string
+  description?: string
+  colorCode: string
+  isActive: boolean
+  parentId?: number
+  sortOrder: number
+  createdAt: string
+}
+
+export interface CreateCategoryRequest {
+  name: string
+  categoryType: TransactionType
+  description?: string
+  colorCode?: string
+  parentId?: number
+  sortOrder?: number
+}
+
+export interface TaxRecordDto {
+  id: number
+  taxType: TaxType
+  taxTypeDisplayName: string
+  taxPeriod: string
+  taxableAmount: number
+  taxAmount: number
+  taxRate: number
+  paidAmount: number
+  status: TaxStatus
+  statusDisplayName: string
+  dueDate?: string
+  paidDate?: string
+  description?: string
+  createdAt: string
+}
+
+export interface FinancialReportDto {
+  id: number
+  reportType: ReportType
+  reportTypeDisplayName: string
+  periodStart: string
+  periodEnd: string
+  totalIncome: number
+  totalExpense: number
+  grossProfit: number
+  netProfit: number
+  taxAmount: number
+  profitMargin?: number
+  orderCount: number
+  averageOrderValue: number
+  incomeByCategory?: Record<string, number>
+  expenseByCategory?: Record<string, number>
+  createdAt: string
+}
+
+export interface PnLReportDto {
+  period: string
+  periodStart: string
+  periodEnd: string
+  revenue: number
+  revenueBreakdown?: Record<string, number>
+  costOfGoodsSold: number
+  grossProfit: number
+  grossProfitMargin: number
+  operatingExpenses: number
+  expenseBreakdown?: Record<string, number>
+  operatingProfit: number
+  operatingProfitMargin: number
+  taxes: number
+  netProfit: number
+  netProfitMargin: number
+  totalTransactions: number
+  averageTransactionValue: number
+}
+
+export interface DashboardStatsDto {
+  todayIncome: number
+  todayExpense: number
+  todayProfit: number
+  monthIncome: number
+  monthExpense: number
+  monthProfit: number
+  quarterIncome: number
+  quarterExpense: number
+  quarterProfit: number
+  yearIncome: number
+  yearExpense: number
+  yearProfit: number
+  incomeByCategory?: Record<string, number>
+  expenseByCategory?: Record<string, number>
+  pendingTaxes: number
+  paidTaxes: number
+  todayOrders: number
+  monthOrders: number
+  averageOrderValue: number
 }

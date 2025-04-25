@@ -20,8 +20,7 @@ const STATUS_LABELS: Record<string, string> = {
   IN_PROGRESS: 'В работе',
   READY: 'Готов',
   OUT_FOR_DELIVERY: 'В доставке',
-  DELIVERED: 'Доставлен',
-  COMPLETED: 'Выполнен',
+  DELIVERED: 'Выполнен',
   CANCELLED: 'Отменен',
   RETURNED: 'Возвращен',
 }
@@ -33,8 +32,7 @@ const STATUS_COLORS: Record<string, string> = {
   IN_PROGRESS: 'bg-orange-100 text-orange-800',
   READY: 'bg-green-100 text-green-800',
   OUT_FOR_DELIVERY: 'bg-indigo-100 text-indigo-800',
-  DELIVERED: 'bg-teal-100 text-teal-800',
-  COMPLETED: 'bg-gray-100 text-gray-800',
+  DELIVERED: 'bg-emerald-100 text-emerald-800',
   CANCELLED: 'bg-red-100 text-red-800',
   RETURNED: 'bg-yellow-100 text-yellow-800',
 }
@@ -90,11 +88,11 @@ export default function MyOrdersPage() {
   }, [myEmployeeId, toast])
 
   const activeOrders = orders.filter(
-    (o: OrderDto) => o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && o.status !== 'DELIVERED'
+    (o: OrderDto) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED'
   ) || []
 
   const completedOrders = orders.filter(
-    (o: OrderDto) => o.status === 'COMPLETED' || o.status === 'DELIVERED'
+    (o: OrderDto) => o.status === 'DELIVERED'
   ) || []
 
   if (loadingEmployees || (loading && !orders.length && myEmployeeId)) {

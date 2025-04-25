@@ -26,8 +26,8 @@ import { useBouquetTemplates } from "@/hooks/use-bouquets"
 import { useProducts } from "@/hooks/use-inventory"
 import { useCurrentShift, useOrderMutations, useShiftMutations } from "@/hooks/use-orders"
 import { useToast } from "@/hooks/use-toast"
-import { getXReport } from "@/lib/api/orders"
-import { CreateOrderItemRequest, CreateOrderRequest } from "@/lib/api/types"
+import { getOrderByNumber, getOrdersByCustomerPhone, getXReport } from "@/lib/api/orders"
+import { CreateOrderItemRequest, CreateOrderRequest, OrderDto } from "@/lib/api/types"
 
 type PaymentMethod = "CASH" | "CARD"
 type CatalogSource = "BOUQUET_TEMPLATE" | "INVENTORY_PRODUCT"
@@ -59,6 +59,19 @@ const formatCurrency = (amount: number) =>
     minimumFractionDigits: 0,
   }).format(amount)
 
+const formatQuantity = (value: number) => {
+  if (Number.isNaN(value)) return "0"
+  return Number.isInteger(value) ? String(value) : value.toFixed(2)
+}
+
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+
 const sanitizePhone = (phone: string) => phone.replace(/[\s\-\(\)]/g, "").trim()
 
 const getShiftOpenState = (shift?: { isOpen?: boolean; open?: boolean } | null) =>
@@ -69,7 +82,7 @@ export default function POSPage() {
   const { data: templatesPage, loading: templatesLoading, error: templatesError, refetch: refetchTemplates } = useBouquetTemplates({ size: 200 })
   const { data: inventoryProducts, loading: productsLoading, error: productsError, refetch: refetchProducts } = useProducts()
   const { data: currentShift, loading: shiftLoading, error: shiftError, refetch: refetchShift } = useCurrentShift()
-  const { createOrder, loading: orderLoading } = useOrderMutations()
+  const { createOrder, returnOrder, loading: orderLoading } = useOrderMutations()
   const { loading: shiftMutationLoading, openShift: openShiftAction, closeShift: closeShiftAction } = useShiftMutations(() => {
     void refetchShift()
   })
@@ -81,6 +94,12 @@ export default function POSPage() {
   const [customerPhone, setCustomerPhone] = useState("")
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(DEFAULT_PAYMENT_METHOD)
   const [reportLoading, setReportLoading] = useState(false)
+  const [lastOrder, setLastOrder] = useState<OrderDto | null>(null)
+  const [returnQuery, setReturnQuery] = useState("")
+  const [returnMode, setReturnMode] = useState<"ORDER_NUMBER" | "PHONE">("ORDER_NUMBER")
+  const [returnResults, setReturnResults] = useState<OrderDto[]>([])
+  const [returnLoading, setReturnLoading] = useState(false)
+  const [returnActionLoading, setReturnActionLoading] = useState(false)
 
   const catalogLoading = templatesLoading || productsLoading
   const catalogError = templatesError || productsError
@@ -180,6 +199,188 @@ export default function POSPage() {
     setPaymentMethod(DEFAULT_PAYMENT_METHOD)
   }
 
+  const getPaymentLabel = (method?: string) => {
+    if (!method) return "—"
+    if (method.toUpperCase() === "CASH") return "Наличные"
+    if (method.toUpperCase() === "CARD") return "Карта"
+    return method
+  }
+
+  const buildReceiptHtml = (order: OrderDto, kind: "SALE" | "RETURN") => {
+    const isReturn = kind === "RETURN"
+    const receiptTitle = isReturn ? "Возвратный чек" : "Кассовый чек"
+    const totalLabel = isReturn ? "К возврату" : "Итого"
+    const paymentMethodLabel = getPaymentLabel(order.paymentMethod)
+    const paymentStatus = order.paymentStatus ?? (isReturn ? "REFUNDED" : "PAID")
+    const createdAt = order.createdAt ? new Date(order.createdAt).toLocaleString("ru-RU") : "—"
+    const totalAmount = Number(order.finalAmount)
+
+    const itemsHtml = (order.items || [])
+      .map((item) => {
+        const quantity = formatQuantity(Number(item.quantity))
+        const unit = item.unitOfMeasure ? ` ${escapeHtml(item.unitOfMeasure)}` : ""
+        return `
+          <tr>
+            <td>${escapeHtml(item.productName)}</td>
+            <td class="right">${quantity}${unit}</td>
+            <td class="right">${formatCurrency(Number(item.unitPrice))}</td>
+            <td class="right">${formatCurrency(Number(item.totalPrice))}</td>
+          </tr>
+        `
+      })
+      .join("")
+
+    return `<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>${receiptTitle}</title>
+    <style>
+      body { font-family: "Segoe UI", Arial, sans-serif; padding: 16px; color: #111; }
+      h1 { font-size: 18px; margin: 0 0 8px; }
+      .meta { font-size: 12px; color: #444; margin-bottom: 12px; }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th, td { padding: 6px 0; border-bottom: 1px dashed #ccc; }
+      th { text-align: left; font-weight: 600; }
+      .right { text-align: right; }
+      .total { font-size: 14px; font-weight: 700; margin-top: 12px; }
+      .footer { margin-top: 16px; font-size: 11px; color: #666; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <h1>${receiptTitle}</h1>
+    <div class="meta">
+      <div>Заказ: ${escapeHtml(order.orderNumber)}</div>
+      <div>Дата: ${escapeHtml(createdAt)}</div>
+      <div>Покупатель: ${escapeHtml(order.customerName || "—")}</div>
+      <div>Телефон: ${escapeHtml(order.customerPhone || "—")}</div>
+      <div>Оплата: ${escapeHtml(paymentMethodLabel)} (${escapeHtml(paymentStatus)})</div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Позиция</th>
+          <th class="right">Кол-во</th>
+          <th class="right">Цена</th>
+          <th class="right">Сумма</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${itemsHtml}
+      </tbody>
+    </table>
+    <div class="total">${totalLabel}: ${isReturn ? "-" : ""}${formatCurrency(totalAmount)}</div>
+    <div class="footer">LAVANDA ERP</div>
+  </body>
+</html>`
+  }
+
+  const printReceipt = (order: OrderDto, kind: "SALE" | "RETURN") => {
+    const receiptWindow = window.open("", "_blank", "width=420,height=720")
+    if (!receiptWindow) {
+      toast({
+        title: "Окно печати заблокировано",
+        description: "Разрешите всплывающие окна и повторите попытку.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    receiptWindow.document.write(buildReceiptHtml(order, kind))
+    receiptWindow.document.close()
+    receiptWindow.focus()
+    receiptWindow.print()
+    receiptWindow.close()
+  }
+
+  const handleReturnSearch = async () => {
+    const query = returnQuery.trim()
+    if (!query) {
+      toast({
+        title: "Введите запрос",
+        description: "Укажите номер заказа или телефон клиента.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setReturnLoading(true)
+    try {
+      if (returnMode === "ORDER_NUMBER") {
+        const order = await getOrderByNumber(query)
+        setReturnResults(order ? [order] : [])
+        if (!order) {
+          toast({
+            title: "Заказ не найден",
+            description: "Проверьте номер и попробуйте снова.",
+          })
+        }
+      } else {
+        const orders = await getOrdersByCustomerPhone(sanitizePhone(query))
+        setReturnResults(orders ?? [])
+        if (!orders || orders.length === 0) {
+          toast({
+            title: "Заказы не найдены",
+            description: "По указанному телефону заказов нет.",
+          })
+        }
+      }
+    } catch {
+      setReturnResults([])
+      toast({
+        title: "Не удалось найти заказ",
+        description: "Проверьте доступность order-service.",
+        variant: "destructive",
+      })
+    } finally {
+      setReturnLoading(false)
+    }
+  }
+
+  const handleReturnOrder = async (order: OrderDto) => {
+    if (!isShiftOpen) {
+      toast({
+        title: "Смена закрыта",
+        description: "Откройте смену для оформления возврата.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (order.status === "RETURNED" || order.status === "CANCELLED") {
+      toast({
+        title: "Возврат недоступен",
+        description: "Этот заказ уже завершен возвратом или отменой.",
+      })
+      return
+    }
+
+    const reasonInput = window.prompt("Причина возврата (необязательно)")
+    const reason = reasonInput?.trim() || undefined
+
+    setReturnActionLoading(true)
+    try {
+      const updated = await returnOrder(order.id, reason)
+      if (!updated) {
+        toast({
+          title: "Не удалось оформить возврат",
+          description: "Проверьте данные заказа и повторите попытку.",
+          variant: "destructive",
+        })
+        return
+      }
+
+      setReturnResults((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+      setLastOrder(updated)
+      toast({
+        title: "Возврат оформлен",
+        description: `Заказ #${updated.orderNumber} переведен в статус RETURNED`,
+      })
+    } finally {
+      setReturnActionLoading(false)
+    }
+  }
+
   const handleCheckout = async () => {
     if (!isShiftOpen) {
       toast({
@@ -231,6 +432,7 @@ export default function POSPage() {
       description: `Заказ #${result.orderNumber} создан на сумму ${formatCurrency(result.finalAmount)}`,
     })
 
+    setLastOrder(result)
     clearCart()
     resetSaleForm()
     void refetchShift()
@@ -549,6 +751,119 @@ export default function POSPage() {
                         </div>
                       </>
                     )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Receipt className="h-5 w-5" />
+                      Чеки и возвраты
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium">Последний чек</p>
+                        <Badge variant="outline">{lastOrder?.orderNumber ?? "—"}</Badge>
+                      </div>
+                      {lastOrder ? (
+                        <>
+                          <div className="text-xs text-muted-foreground space-y-1">
+                            <div>Сумма: {formatCurrency(Number(lastOrder.finalAmount))}</div>
+                            <div>Оплата: {getPaymentLabel(lastOrder.paymentMethod)}</div>
+                            <div>Статус: {lastOrder.status}</div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <Button variant="outline" size="sm" onClick={() => printReceipt(lastOrder, "SALE")}>
+                              Печать чека
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => printReceipt(lastOrder, "RETURN")}
+                              disabled={lastOrder.status !== "RETURNED"}
+                            >
+                              Возвратный чек
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">Пробейте чек, чтобы распечатать его.</p>
+                      )}
+                    </div>
+
+                    <Separator />
+
+                    <div className="space-y-3">
+                      <p className="text-sm font-medium">Возврат</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant={returnMode === "ORDER_NUMBER" ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setReturnMode("ORDER_NUMBER")}
+                        >
+                          По номеру
+                        </Button>
+                        <Button
+                          variant={returnMode === "PHONE" ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setReturnMode("PHONE")}
+                        >
+                          По телефону
+                        </Button>
+                      </div>
+                      <Input
+                        value={returnQuery}
+                        onChange={(e) => setReturnQuery(e.target.value)}
+                        placeholder={returnMode === "ORDER_NUMBER" ? "Номер заказа" : "Телефон клиента"}
+                      />
+                      <Button variant="outline" size="sm" onClick={handleReturnSearch} disabled={returnLoading}>
+                        {returnLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Search className="h-4 w-4 mr-2" />}
+                        Найти
+                      </Button>
+
+                      {returnResults.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">Нет выбранных заказов для возврата.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {returnResults.map((order) => (
+                            <div key={order.id} className="border rounded-lg p-3 space-y-2">
+                              <div className="flex items-start justify-between gap-3">
+                                <div>
+                                  <p className="text-sm font-semibold">#{order.orderNumber}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {order.createdAt ? new Date(order.createdAt).toLocaleString("ru-RU") : "—"}
+                                  </p>
+                                </div>
+                                <Badge variant="outline">{order.status}</Badge>
+                              </div>
+                              <div className="text-xs text-muted-foreground">Сумма: {formatCurrency(Number(order.finalAmount))}</div>
+                              <div className="grid grid-cols-2 gap-2">
+                                <Button variant="outline" size="sm" onClick={() => printReceipt(order, "SALE")}>
+                                  Чек
+                                </Button>
+                                {order.status === "RETURNED" ? (
+                                  <Button variant="outline" size="sm" onClick={() => printReceipt(order, "RETURN")}>
+                                    Возвратный чек
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    onClick={() => handleReturnOrder(order)}
+                                    disabled={returnActionLoading}
+                                  >
+                                    {returnActionLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                                    Возврат
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
 

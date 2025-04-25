@@ -228,6 +228,19 @@ export function useOrderMutations() {
     }
   }
 
+  const returnOrder = async (id: number, reason?: string): Promise<OrderDto | null> => {
+    try {
+      setLoading(true)
+      setError(null)
+      return await ordersApi.returnOrder(id, reason)
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error('Failed to return order'))
+      return null
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const deleteOrder = async (id: number): Promise<boolean> => {
     try {
       setLoading(true)
@@ -261,6 +274,7 @@ export function useOrderMutations() {
     createOrder,
     updateOrderStatus,
     cancelOrder,
+    returnOrder,
     deleteOrder,
     assignFlorist,
   }

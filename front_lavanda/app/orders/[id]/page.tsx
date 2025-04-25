@@ -19,8 +19,7 @@ const STATUS_LABELS: Record<string, string> = {
   IN_PROGRESS: "В работе",
   READY: "Готов",
   OUT_FOR_DELIVERY: "В доставке",
-  DELIVERED: "Доставлен",
-  COMPLETED: "Выполнен",
+  DELIVERED: "Выполнен",
   CANCELLED: "Отменен",
   RETURNED: "Возвращен",
 }
@@ -32,8 +31,7 @@ const STATUS_COLORS: Record<string, string> = {
   IN_PROGRESS: "bg-orange-100 text-orange-800",
   READY: "bg-green-100 text-green-800",
   OUT_FOR_DELIVERY: "bg-indigo-100 text-indigo-800",
-  DELIVERED: "bg-teal-100 text-teal-800",
-  COMPLETED: "bg-gray-100 text-gray-800",
+  DELIVERED: "bg-emerald-100 text-emerald-800",
   CANCELLED: "bg-red-100 text-red-800",
   RETURNED: "bg-yellow-100 text-yellow-800",
 }
@@ -108,18 +106,22 @@ export default function OrderDetailPage() {
 
   async function handleStatusChange(newStatus: OrderStatus) {
     if (!order) return
+    console.log(`[Order ${order.id}] Changing status from ${order.status} to ${newStatus}`)
     try {
       setUpdating(true)
       const updated = await updateOrderStatus(order.id, { newStatus })
+      console.log(`[Order ${order.id}] Status updated successfully:`, updated.status)
       setOrder(updated)
       toast({
         title: "Успех",
         description: `Статус изменен на "${STATUS_LABELS[newStatus]}"`,
       })
     } catch (err: any) {
+      console.error(`[Order ${order?.id}] Failed to update status:`, err)
+      const errorMsg = err.response?.data?.message || err.message || "Не удалось изменить статус"
       toast({
         title: "Ошибка",
-        description: err.message || "Не удалось изменить статус",
+        description: errorMsg,
         variant: "destructive",
       })
     } finally {
@@ -315,8 +317,8 @@ export default function OrderDetailPage() {
             </Button>
           )}
           {canMarkCompleted && (
-            <Button 
-              onClick={() => handleStatusChange("COMPLETED")} 
+            <Button
+              onClick={() => handleStatusChange("DELIVERED")}
               disabled={updating}
             >
               {updating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

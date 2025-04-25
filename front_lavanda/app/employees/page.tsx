@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { ProtectedRoute } from "@/components/protected-route"
@@ -9,7 +9,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Search, Plus, Filter, Users, UserCheck, Clock, Calendar, Loader2, RefreshCw } from "lucide-react"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Search, Plus, Filter, Users, UserCheck, Clock, Calendar, Loader2, RefreshCw, CalendarDays, Timer, Briefcase } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -21,7 +23,12 @@ import {
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useEmployees, useEmployeeStatistics, useEmployeeMutations } from "@/hooks/use-employees"
-import { EmployeeDto, EmployeeStatus, Department, CreateEmployeeRequest, UpdateEmployeeRequest } from "@/lib/api/types"
+import { useSchedules } from "@/hooks/use-schedules"
+import { useTimeEntries } from "@/hooks/use-time-entries"
+import { useVacations } from "@/hooks/use-vacations"
+import { EmployeeDto, EmployeeStatus, Department, CreateEmployeeRequest, UpdateEmployeeRequest,
+  WorkScheduleDto, CreateWorkScheduleRequest, TimeEntryDto, VacationDto, VacationStatus, ShiftType,
+  VacationType, ClockInRequest, ClockOutRequest, CreateVacationRequest, ApproveVacationRequest, RejectVacationRequest } from "@/lib/api/types"
 import { useToast } from "@/hooks/use-toast"
 
 // Маппинг статусов для отображения
@@ -40,6 +47,29 @@ const DEPARTMENT_LABELS: Record<Department, string> = {
   'DELIVERY': 'Доставка',
   'FINANCE': 'Финансы',
   'HR': 'HR',
+}
+
+const SHIFT_TYPE_LABELS: Record<ShiftType, string> = {
+  'MORNING': 'Утренняя (08:00-16:00)',
+  'DAY': 'Дневная (12:00-20:00)',
+  'EVENING': 'Вечерняя (16:00-00:00)',
+  'NIGHT': 'Ночная (00:00-08:00)',
+  'FULL_DAY': 'Полный день (08:00-20:00)',
+}
+
+const VACATION_TYPE_LABELS: Record<VacationType, string> = {
+  'PAID': 'Оплачиваемый',
+  'UNPAID': 'Без сохранения ЗП',
+  'SICK': 'Больничный',
+  'MATERNITY': 'Декретный',
+  'STUDY': 'Учебный',
+}
+
+const VACATION_STATUS_LABELS: Record<VacationStatus, string> = {
+  'PENDING': 'На согласовании',
+  'APPROVED': 'Утверждён',
+  'REJECTED': 'Отклонён',
+  'CANCELLED': 'Отменён',
 }
 
 // Fallback mock data when API is not available
@@ -137,6 +167,40 @@ export default function EmployeesPage() {
   const { data: employeesData, loading: employeesLoading, error: employeesError, refetch: refetchEmployees } = useEmployees({ page, size: 20 })
   const { data: stats } = useEmployeeStatistics()
   const { createEmployee, updateEmployee, deleteEmployee, loading: mutationLoading } = useEmployeeMutations()
+
+  // New hooks for schedules, time entries, vacations
+  const { loading: schedulesLoading, fetchByEmployee: fetchSchedules, create: createSchedule } = useSchedules()
+  const { loading: timeLoading, fetchByEmployee: fetchTimeEntries, fetchTimeReport } = useTimeEntries()
+  const { loading: vacationsLoading, fetchByEmployee: fetchVacations, fetchBalance: fetchVacationBalance, fetchPending: fetchPendingVacations, create: createVacation, approve: approveVacation, reject: rejectVacation } = useVacations()
+
+  // State for new features
+  const [activeTab, setActiveTab] = useState("employees")
+  const [selectedDateRange, setSelectedDateRange] = useState({ start: "", end: "" })
+  const [schedules, setSchedules] = useState<WorkScheduleDto[]>([])
+  const [timeEntries, setTimeEntries] = useState<TimeEntryDto[]>([])
+  const [timeReport, setTimeReport] = useState<any>(null)
+  const [vacations, setVacations] = useState<VacationDto[]>([])
+  const [pendingVacations, setPendingVacations] = useState<VacationDto[]>([])
+  const [vacationBalance, setVacationBalance] = useState<any>(null)
+
+  // Dialog states for new features
+  const [isScheduleDialogOpen, setIsScheduleDialogOpen] = useState(false)
+  const [isVacationDialogOpen, setIsVacationDialogOpen] = useState(false)
+  const [scheduleFormData, setScheduleFormData] = useState({
+    employeeId: 0,
+    workDate: "",
+    startTime: "08:00",
+    endTime: "16:00",
+    shiftType: "MORNING" as ShiftType,
+    notes: "",
+  })
+  const [vacationFormData, setVacationFormData] = useState({
+    employeeId: 0,
+    vacationType: "PAID" as VacationType,
+    startDate: "",
+    endDate: "",
+    reason: "",
+  })
 
   // Use API data if available, otherwise fallback to mock data
   const employees = employeesError ? MOCK_EMPLOYEES : (employeesData?.content || MOCK_EMPLOYEES)
@@ -280,6 +344,148 @@ export default function EmployeesPage() {
     }
   }
 
+  // Load data when tab changes
+  useEffect(() => {
+    const loadData = async () => {
+      if (activeTab === "schedules" && selectedDateRange.start && selectedDateRange.end) {
+        // Load all schedules for date range (simplified)
+        const allSchedules: WorkScheduleDto[] = []
+        for (const emp of employees.slice(0, 5)) {
+          try {
+            const empSchedules = await fetchSchedules(emp.id, selectedDateRange.start, selectedDateRange.end)
+            allSchedules.push(...empSchedules)
+          } catch (e) {
+            // Ignore errors for individual employees
+          }
+        }
+        setSchedules(allSchedules)
+      } else if (activeTab === "time-tracking" && selectedDateRange.start && selectedDateRange.end) {
+        // Load time entries
+        const allEntries: TimeEntryDto[] = []
+        for (const emp of employees.slice(0, 5)) {
+          try {
+            const entries = await fetchTimeEntries(emp.id, selectedDateRange.start, selectedDateRange.end)
+            allEntries.push(...entries)
+          } catch (e) {
+            // Ignore errors
+          }
+        }
+        setTimeEntries(allEntries)
+      } else if (activeTab === "vacations") {
+        // Load pending vacations and some employee vacations
+        try {
+          const pending = await fetchPendingVacations()
+          setPendingVacations(pending)
+        } catch (e) {
+          setPendingVacations([])
+        }
+
+        const allVacations: VacationDto[] = []
+        for (const emp of employees.slice(0, 3)) {
+          try {
+            const empVacations = await fetchVacations(emp.id)
+            allVacations.push(...empVacations)
+          } catch (e) {
+            // Ignore errors
+          }
+        }
+        setVacations(allVacations)
+      }
+    }
+
+    loadData()
+  }, [activeTab, selectedDateRange.start, selectedDateRange.end])
+
+  // Initialize date range on mount
+  useEffect(() => {
+    const today = new Date()
+    const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000)
+    setSelectedDateRange({
+      start: weekAgo.toISOString().split("T")[0],
+      end: today.toISOString().split("T")[0],
+    })
+  }, [])
+
+  const handleCreateSchedule = async () => {
+    if (!scheduleFormData.employeeId || !scheduleFormData.workDate) {
+      toast({ title: "Ошибка", description: "Заполните все обязательные поля", variant: "destructive" })
+      return
+    }
+
+    try {
+      const request: CreateWorkScheduleRequest = {
+        employeeId: scheduleFormData.employeeId,
+        workDate: scheduleFormData.workDate,
+        startTime: scheduleFormData.startTime,
+        endTime: scheduleFormData.endTime,
+        shiftType: scheduleFormData.shiftType,
+        notes: scheduleFormData.notes,
+      }
+      await createSchedule(request)
+      toast({ title: "Успех", description: "Смена создана" })
+      setIsScheduleDialogOpen(false)
+      // Reload schedules
+      if (selectedDateRange.start && selectedDateRange.end) {
+        const empSchedules = await fetchSchedules(scheduleFormData.employeeId, selectedDateRange.start, selectedDateRange.end)
+        setSchedules((prev) => [...prev.filter(s => s.employeeId !== scheduleFormData.employeeId), ...empSchedules])
+      }
+    } catch (e) {
+      toast({ title: "Ошибка", description: "Не удалось создать смену", variant: "destructive" })
+    }
+  }
+
+  const handleCreateVacation = async () => {
+    if (!vacationFormData.employeeId || !vacationFormData.startDate || !vacationFormData.endDate) {
+      toast({ title: "Ошибка", description: "Заполните все обязательные поля", variant: "destructive" })
+      return
+    }
+
+    try {
+      const request: CreateVacationRequest = {
+        employeeId: vacationFormData.employeeId,
+        vacationType: vacationFormData.vacationType,
+        startDate: vacationFormData.startDate,
+        endDate: vacationFormData.endDate,
+        reason: vacationFormData.reason,
+      }
+      await createVacation(request)
+      toast({ title: "Успех", description: "Заявка на отпуск создана" })
+      setIsVacationDialogOpen(false)
+      // Reload vacations
+      const empVacations = await fetchVacations(vacationFormData.employeeId)
+      setVacations((prev) => [...prev.filter(v => v.employeeId !== vacationFormData.employeeId), ...empVacations])
+    } catch (e) {
+      toast({ title: "Ошибка", description: "Не удалось создать заявку", variant: "destructive" })
+    }
+  }
+
+  const handleApproveVacation = async (id: number) => {
+    try {
+      const request: ApproveVacationRequest = { approvedBy: 1 } // TODO: Get current user ID
+      await approveVacation(id, request)
+      toast({ title: "Успех", description: "Отпуск утверждён" })
+      const pending = await fetchPendingVacations()
+      setPendingVacations(pending)
+    } catch (e) {
+      toast({ title: "Ошибка", description: "Не удалось утвердить отпуск", variant: "destructive" })
+    }
+  }
+
+  const handleRejectVacation = async (id: number) => {
+    const reason = prompt("Укажите причину отклонения:")
+    if (!reason) return
+
+    try {
+      const request: RejectVacationRequest = { rejectedBy: 1, reason }
+      await rejectVacation(id, request)
+      toast({ title: "Успех", description: "Отпуск отклонён" })
+      const pending = await fetchPendingVacations()
+      setPendingVacations(pending)
+    } catch (e) {
+      toast({ title: "Ошибка", description: "Не удалось отклонить отпуск", variant: "destructive" })
+    }
+  }
+
   return (
     <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
       <div className="flex min-h-screen bg-background">
@@ -303,7 +509,29 @@ export default function EmployeesPage() {
               </div>
             </div>
 
-            {/* Индикатор использования mock data */}
+            {/* Tabs Navigation */}
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsList className="grid w-full grid-cols-4 lg:w-[600px]">
+                <TabsTrigger value="employees">
+                  <Users className="w-4 h-4 mr-2" />
+                  Сотрудники
+                </TabsTrigger>
+                <TabsTrigger value="schedules">
+                  <CalendarDays className="w-4 h-4 mr-2" />
+                  Расписание
+                </TabsTrigger>
+                <TabsTrigger value="time-tracking">
+                  <Timer className="w-4 h-4 mr-2" />
+                  Учёт времени
+                </TabsTrigger>
+                <TabsTrigger value="vacations">
+                  <Briefcase className="w-4 h-4 mr-2" />
+                  Отпуска
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="employees" className="mt-6 space-y-6">
+                {/* Статистика и список сотрудников внутри вкладки */}
             {useMockData && (
               <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3 flex items-center justify-between">
                 <span className="text-yellow-800 text-sm">⚠️ API недоступен. Отображаются демо-данные.</span>
@@ -472,6 +700,239 @@ export default function EmployeesPage() {
                 </div>
               </CardContent>
             </Card>
+              </TabsContent>
+
+              <TabsContent value="schedules" className="mt-6 space-y-6">
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between">
+                    <div>
+                      <CardTitle>Расписание смен</CardTitle>
+                      <CardDescription>Управление рабочими сменами сотрудников</CardDescription>
+                    </div>
+                    <div className="flex gap-2">
+                      <div className="flex gap-2">
+                        <Input type="date" value={selectedDateRange.start} onChange={(e) => setSelectedDateRange(prev => ({ ...prev, start: e.target.value }))} className="w-32" />
+                        <Input type="date" value={selectedDateRange.end} onChange={(e) => setSelectedDateRange(prev => ({ ...prev, end: e.target.value }))} className="w-32" />
+                      </div>
+                      <Button onClick={() => setIsScheduleDialogOpen(true)}>
+                        <Plus className="w-4 h-4 mr-2" />
+                        Назначить смену
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {schedulesLoading ? (
+                      <div className="p-8 text-center">
+                        <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                        <p className="mt-2 text-muted-foreground">Загрузка расписания...</p>
+                      </div>
+                    ) : schedules.length === 0 ? (
+                      <div className="p-8 text-center text-muted-foreground">
+                        <Calendar className="h-12 w-12 mx-auto mb-4 text-muted" />
+                        <p>Нет назначенных смен на выбранный период</p>
+                      </div>
+                    ) : (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Сотрудник</TableHead>
+                            <TableHead>Дата</TableHead>
+                            <TableHead>Смена</TableHead>
+                            <TableHead>Время</TableHead>
+                            <TableHead>Примечания</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {schedules.sort((a, b) => new Date(a.workDate).getTime() - new Date(b.workDate).getTime()).map((schedule) => (
+                            <TableRow key={schedule.id}>
+                              <TableCell className="font-medium">{schedule.employeeName}</TableCell>
+                              <TableCell>{new Date(schedule.workDate).toLocaleDateString("ru-RU")}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline">{SHIFT_TYPE_LABELS[schedule.shiftType]}</Badge>
+                              </TableCell>
+                              <TableCell>{schedule.startTime} - {schedule.endTime}</TableCell>
+                              <TableCell className="text-muted-foreground">{schedule.notes || "—"}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="time-tracking" className="mt-6 space-y-6">
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between">
+                    <div>
+                      <CardTitle>Учёт рабочего времени</CardTitle>
+                      <CardDescription>Отметки прихода/ухода и статистика</CardDescription>
+                    </div>
+                    <div className="flex gap-2">
+                      <Input type="date" value={selectedDateRange.start} onChange={(e) => setSelectedDateRange(prev => ({ ...prev, start: e.target.value }))} className="w-32" />
+                      <Input type="date" value={selectedDateRange.end} onChange={(e) => setSelectedDateRange(prev => ({ ...prev, end: e.target.value }))} className="w-32" />
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {timeLoading ? (
+                      <div className="p-8 text-center">
+                        <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                        <p className="mt-2 text-muted-foreground">Загрузка данных...</p>
+                      </div>
+                    ) : timeEntries.length === 0 ? (
+                      <div className="p-8 text-center text-muted-foreground">
+                        <Clock className="h-12 w-12 mx-auto mb-4 text-muted" />
+                        <p>Нет записей учёта времени на выбранный период</p>
+                      </div>
+                    ) : (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Сотрудник</TableHead>
+                            <TableHead>Дата</TableHead>
+                            <TableHead>Приход</TableHead>
+                            <TableHead>Уход</TableHead>
+                            <TableHead>Часов</TableHead>
+                            <TableHead>Сверхурочные</TableHead>
+                            <TableHead>Статус</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {timeEntries.sort((a, b) => new Date(b.workDate).getTime() - new Date(a.workDate).getTime()).map((entry) => (
+                            <TableRow key={entry.id}>
+                              <TableCell className="font-medium">{entry.employeeName}</TableCell>
+                              <TableCell>{new Date(entry.workDate).toLocaleDateString("ru-RU")}</TableCell>
+                              <TableCell>{entry.clockIn || "—"}</TableCell>
+                              <TableCell>{entry.clockOut || "—"}</TableCell>
+                              <TableCell>{entry.hoursWorked?.toFixed(2) || "—"}</TableCell>
+                              <TableCell>{entry.overtimeHours ? entry.overtimeHours.toFixed(2) : "—"}</TableCell>
+                              <TableCell>
+                                {entry.isLate ? (
+                                  <Badge variant="destructive">Опоздание ({entry.lateMinutes} мин)</Badge>
+                                ) : (
+                                  <Badge variant="default">Вовремя</Badge>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="vacations" className="mt-6 space-y-6">
+                {/* Pending Vacations */}
+                {pendingVacations.length > 0 && (
+                  <Card className="border-yellow-200 bg-yellow-50/50">
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Clock className="w-5 h-5 text-yellow-600" />
+                        Заявки на согласовании ({pendingVacations.length})
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Сотрудник</TableHead>
+                            <TableHead>Тип</TableHead>
+                            <TableHead>Период</TableHead>
+                            <TableHead>Дней</TableHead>
+                            <TableHead>Причина</TableHead>
+                            <TableHead>Действия</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {pendingVacations.map((vacation) => (
+                            <TableRow key={vacation.id}>
+                              <TableCell className="font-medium">{vacation.employeeName}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline">{VACATION_TYPE_LABELS[vacation.vacationType]}</Badge>
+                              </TableCell>
+                              <TableCell>
+                                {new Date(vacation.startDate).toLocaleDateString("ru-RU")} — {new Date(vacation.endDate).toLocaleDateString("ru-RU")}
+                              </TableCell>
+                              <TableCell>{vacation.totalDays}</TableCell>
+                              <TableCell className="max-w-xs truncate">{vacation.reason || "—"}</TableCell>
+                              <TableCell>
+                                <div className="flex gap-2">
+                                  <Button size="sm" variant="default" onClick={() => handleApproveVacation(vacation.id)}>Утвердить</Button>
+                                  <Button size="sm" variant="outline" onClick={() => handleRejectVacation(vacation.id)}>Отклонить</Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  </Card>
+                )}
+
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between">
+                    <div>
+                      <CardTitle>Все отпуска</CardTitle>
+                      <CardDescription>История отпусков и заявок</CardDescription>
+                    </div>
+                    <Button onClick={() => setIsVacationDialogOpen(true)}>
+                      <Plus className="w-4 h-4 mr-2" />
+                      Подать заявку
+                    </Button>
+                  </CardHeader>
+                  <CardContent>
+                    {vacationsLoading ? (
+                      <div className="p-8 text-center">
+                        <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                        <p className="mt-2 text-muted-foreground">Загрузка отпусков...</p>
+                      </div>
+                    ) : vacations.length === 0 ? (
+                      <div className="p-8 text-center text-muted-foreground">
+                        <Briefcase className="h-12 w-12 mx-auto mb-4 text-muted" />
+                        <p>Нет данных об отпусках</p>
+                      </div>
+                    ) : (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Сотрудник</TableHead>
+                            <TableHead>Тип</TableHead>
+                            <TableHead>Период</TableHead>
+                            <TableHead>Дней</TableHead>
+                            <TableHead>Статус</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {vacations.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()).map((vacation) => (
+                            <TableRow key={vacation.id}>
+                              <TableCell className="font-medium">{vacation.employeeName}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline">{VACATION_TYPE_LABELS[vacation.vacationType]}</Badge>
+                              </TableCell>
+                              <TableCell>
+                                {new Date(vacation.startDate).toLocaleDateString("ru-RU")} — {new Date(vacation.endDate).toLocaleDateString("ru-RU")}
+                              </TableCell>
+                              <TableCell>{vacation.totalDays}</TableCell>
+                              <TableCell>
+                                <Badge className={
+                                  vacation.status === 'APPROVED' ? 'bg-green-100 text-green-800' :
+                                  vacation.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
+                                  vacation.status === 'REJECTED' ? 'bg-red-100 text-red-800' :
+                                  'bg-gray-100 text-gray-800'
+                                }>
+                                  {VACATION_STATUS_LABELS[vacation.status]}
+                                </Badge>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
           </main>
         </div>
       </div>
@@ -635,6 +1096,132 @@ export default function EmployeesPage() {
             </Button>
             <Button onClick={() => setIsFilterOpen(false)}>
               Применить
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog for creating work schedule */}
+      <Dialog open={isScheduleDialogOpen} onOpenChange={setIsScheduleDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Назначить смену</DialogTitle>
+            <DialogDescription>Заполните информацию о рабочей смене</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label>Сотрудник</Label>
+              <Select value={scheduleFormData.employeeId.toString()} onValueChange={(value) => setScheduleFormData(prev => ({ ...prev, employeeId: parseInt(value) }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Выберите сотрудника" />
+                </SelectTrigger>
+                <SelectContent>
+                  {employees.map((emp) => (
+                    <SelectItem key={emp.id} value={emp.id.toString()}>{emp.fullName} — {emp.position}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Дата смены</Label>
+              <Input type="date" value={scheduleFormData.workDate} onChange={(e) => setScheduleFormData(prev => ({ ...prev, workDate: e.target.value }))} />
+            </div>
+            <div className="space-y-2">
+              <Label>Тип смены</Label>
+              <Select value={scheduleFormData.shiftType} onValueChange={(value) => setScheduleFormData(prev => ({ ...prev, shiftType: value as ShiftType }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Выберите тип смены" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="MORNING">Утренняя (08:00-16:00)</SelectItem>
+                  <SelectItem value="DAY">Дневная (12:00-20:00)</SelectItem>
+                  <SelectItem value="EVENING">Вечерняя (16:00-00:00)</SelectItem>
+                  <SelectItem value="NIGHT">Ночная (00:00-08:00)</SelectItem>
+                  <SelectItem value="FULL_DAY">Полный день (08:00-20:00)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Начало</Label>
+                <Input type="time" value={scheduleFormData.startTime} onChange={(e) => setScheduleFormData(prev => ({ ...prev, startTime: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Окончание</Label>
+                <Input type="time" value={scheduleFormData.endTime} onChange={(e) => setScheduleFormData(prev => ({ ...prev, endTime: e.target.value }))} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Примечания</Label>
+              <Input placeholder="Дополнительная информация" value={scheduleFormData.notes} onChange={(e) => setScheduleFormData(prev => ({ ...prev, notes: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsScheduleDialogOpen(false)}>Отмена</Button>
+            <Button onClick={handleCreateSchedule} disabled={schedulesLoading}>
+              {schedulesLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Назначить
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog for creating vacation request */}
+      <Dialog open={isVacationDialogOpen} onOpenChange={setIsVacationDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Заявка на отпуск</DialogTitle>
+            <DialogDescription>Заполните информацию об отпуске</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label>Сотрудник</Label>
+              <Select value={vacationFormData.employeeId.toString()} onValueChange={(value) => setVacationFormData(prev => ({ ...prev, employeeId: parseInt(value) }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Выберите сотрудника" />
+                </SelectTrigger>
+                <SelectContent>
+                  {employees.map((emp) => (
+                    <SelectItem key={emp.id} value={emp.id.toString()}>{emp.fullName} — {emp.position}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Тип отпуска</Label>
+              <Select value={vacationFormData.vacationType} onValueChange={(value) => setVacationFormData(prev => ({ ...prev, vacationType: value as VacationType }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Выберите тип отпуска" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PAID">Оплачиваемый отпуск</SelectItem>
+                  <SelectItem value="UNPAID">Отпуск без сохранения ЗП</SelectItem>
+                  <SelectItem value="SICK">Больничный</SelectItem>
+                  <SelectItem value="MATERNITY">Декретный отпуск</SelectItem>
+                  <SelectItem value="STUDY">Учебный отпуск</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Дата начала</Label>
+                <Input type="date" value={vacationFormData.startDate} onChange={(e) => setVacationFormData(prev => ({ ...prev, startDate: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Дата окончания</Label>
+                <Input type="date" value={vacationFormData.endDate} onChange={(e) => setVacationFormData(prev => ({ ...prev, endDate: e.target.value }))} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Причина / Примечания</Label>
+              <Input placeholder="Причина отпуска" value={vacationFormData.reason} onChange={(e) => setVacationFormData(prev => ({ ...prev, reason: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsVacationDialogOpen(false)}>Отмена</Button>
+            <Button onClick={handleCreateVacation} disabled={vacationsLoading}>
+              {vacationsLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Подать заявку
             </Button>
           </DialogFooter>
         </DialogContent>

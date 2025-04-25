@@ -135,6 +135,13 @@ export async function cancelOrder(id: number, reason?: string): Promise<OrderDto
   })
 }
 
+export async function returnOrder(id: number, reason?: string): Promise<OrderDto> {
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.ORDERS}/${id}/return`, reason ? { reason } : undefined)
+  return apiFetch<OrderDto>(url, {
+    method: 'PATCH',
+  })
+}
+
 export async function recalculateOrderAmount(id: number): Promise<OrderDto> {
   const url = buildApiUrl(BASE_URL, `${ENDPOINTS.ORDERS}/${id}/recalculate`)
   return apiFetch<OrderDto>(url, {

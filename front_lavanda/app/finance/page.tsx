@@ -7,17 +7,20 @@ import { ProtectedRoute } from "@/components/protected-route"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area } from "recharts"
-import { TrendingUp, DollarSign, CreditCard, Wallet, FileText, Download, Loader2, RefreshCw, ShoppingCart } from "lucide-react"
+import { TrendingUp, DollarSign, CreditCard, Wallet, FileText, Download, Loader2, RefreshCw, ShoppingCart, ArrowUpRight, ArrowDownRight, PieChart as PieChartIcon, Receipt, Calculator } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useOrders, useOrderStatistics } from "@/hooks/use-orders"
 import { useToast } from "@/hooks/use-toast"
 import { getAuthHeaders } from "@/lib/api/config"
-import { OrderDto, OrderStatus } from "@/lib/api/types"
+import { OrderDto, OrderStatus, TransactionDto, DashboardStatsDto, PnLReportDto, CategoryDto } from "@/lib/api/types"
 import * as ordersApi from "@/lib/api/orders"
+import * as financeApi from "@/lib/api/finance"
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   NEW: "Новый",
@@ -33,8 +36,10 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
 export default function FinancePage() {
   const [isExportOpen, setIsExportOpen] = useState(false)
   const [isReportOpen, setIsReportOpen] = useState(false)
+  const [isTransactionOpen, setIsTransactionOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [selectedPeriod, setSelectedPeriod] = useState("month")
+  const [activeTab, setActiveTab] = useState("overview")
   const { toast } = useToast()
 
   const [reportStartDate, setReportStartDate] = useState(() => {
@@ -44,11 +49,62 @@ export default function FinancePage() {
   })
   const [reportEndDate, setReportEndDate] = useState(() => new Date().toISOString().split("T")[0])
 
-  // Real data hooks
+  // Finance Service data
+  const [financeStats, setFinanceStats] = useState<DashboardStatsDto | null>(null)
+  const [transactions, setTransactions] = useState<TransactionDto[]>([])
+  const [pnlReport, setPnlReport] = useState<PnLReportDto | null>(null)
+  const [categories, setCategories] = useState<CategoryDto[]>([])
+  const [financeLoading, setFinanceLoading] = useState(true)
+  const [financeError, setFinanceError] = useState<string | null>(null)
+
+  // Real data hooks (fallback)
   const { data: ordersPage, loading: ordersLoading, refetch: refetchOrders } = useOrders({ page: 0, size: 1000 })
   const { data: stats, loading: statsLoading } = useOrderStatistics()
   const [dateRangeOrders, setDateRangeOrders] = useState<OrderDto[]>([])
   const [rangeLoading, setRangeLoading] = useState(false)
+
+  // New transaction form state
+  const [newTransaction, setNewTransaction] = useState({
+    transactionType: "INCOME" as "INCOME" | "EXPENSE",
+    amount: "",
+    categoryId: "",
+    description: "",
+    transactionDate: new Date().toISOString().split("T")[0],
+    paymentMethod: "CASH",
+  })
+
+  // Load finance data from finance-service
+  useEffect(() => {
+    const loadFinanceData = async () => {
+      setFinanceLoading(true)
+      try {
+        const [statsData, pnlData, categoriesData] = await Promise.all([
+          financeApi.getDashboardStats().catch(() => null),
+          financeApi.getPnLReport(reportStartDate, reportEndDate).catch(() => null),
+          financeApi.getCategories().catch(() => []),
+        ])
+        setFinanceStats(statsData)
+        setPnlReport(pnlData)
+        setCategories(categoriesData)
+
+        // Load transactions for the selected period
+        const txData = await financeApi.getTransactions({
+          startDate: reportStartDate,
+          endDate: reportEndDate,
+          page: 0,
+          size: 100,
+        }).catch(() => ({ content: [] }))
+        setTransactions(txData.content || [])
+        setFinanceError(null)
+      } catch (err) {
+        setFinanceError("Finance service unavailable")
+        console.error("Finance service error:", err)
+      } finally {
+        setFinanceLoading(false)
+      }
+    }
+    loadFinanceData()
+  }, [reportStartDate, reportEndDate])
 
   // Get date range for selected period
   const getDateRange = useCallback(() => {
@@ -188,6 +244,38 @@ export default function FinancePage() {
     }
   }
 
+  const handleCreateTransaction = async () => {
+    if (!newTransaction.amount || !newTransaction.categoryId) {
+      toast({ title: "Ошибка", description: "Заполните сумму и категорию", variant: "destructive" })
+      return
+    }
+    try {
+      await financeApi.createTransaction({
+        transactionType: newTransaction.transactionType,
+        amount: parseFloat(newTransaction.amount),
+        categoryId: parseInt(newTransaction.categoryId),
+        description: newTransaction.description,
+        transactionDate: newTransaction.transactionDate,
+        paymentMethod: newTransaction.paymentMethod,
+      })
+      toast({ title: "Транзакция создана" })
+      setIsTransactionOpen(false)
+      // Reload data
+      const txData = await financeApi.getTransactions({
+        startDate: reportStartDate,
+        endDate: reportEndDate,
+        page: 0,
+        size: 100,
+      })
+      setTransactions(txData.content || [])
+    } catch {
+      toast({ title: "Ошибка при создании транзакции", variant: "destructive" })
+    }
+  }
+
+  const incomeCategories = categories.filter(c => c.categoryType === "INCOME")
+  const expenseCategories = categories.filter(c => c.categoryType === "EXPENSE")
+
   return (
     <ProtectedRoute allowedRoles={["ADMIN"]}>
       <div className="flex min-h-screen bg-background">
@@ -198,7 +286,9 @@ export default function FinancePage() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold text-balance">Финансы и отчеты</h1>
-                <p className="text-muted-foreground">Данные загружены из базы заказов</p>
+                <p className="text-muted-foreground">
+                  {financeError ? "Используются данные из заказов (finance-service недоступен)" : "Полноценный финансовый учёт"}
+                </p>
               </div>
               <div className="flex gap-2">
                 <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
@@ -212,13 +302,17 @@ export default function FinancePage() {
                     <SelectItem value="year">За год</SelectItem>
                   </SelectContent>
                 </Select>
+                <Button variant="outline" onClick={() => setIsTransactionOpen(true)}>
+                  <ArrowUpRight className="w-4 h-4 mr-2" />
+                  Добавить операцию
+                </Button>
                 <Button variant="outline" onClick={() => setIsExportOpen(true)}>
                   <Download className="w-4 h-4 mr-2" />
                   Экспорт
                 </Button>
                 <Button className="bg-primary hover:bg-primary/90" onClick={() => setIsReportOpen(true)}>
                   <FileText className="w-4 h-4 mr-2" />
-                  Создать отчет
+                  P&L Отчёт
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => refetchOrders()}>
                   <RefreshCw className="h-4 w-4" />
@@ -226,79 +320,103 @@ export default function FinancePage() {
               </div>
             </div>
 
-            {/* Финансовая статистика */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Общая выручка</CardTitle>
-                  <DollarSign className="h-4 w-4 text-green-500" />
-                </CardHeader>
-                <CardContent>
-                  {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : (
-                    <>
-                      <div className="text-2xl font-bold text-green-600">
-                        {formatCurrency(stats?.totalRevenue || finance.totalRevenue)}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {finance.completedCount} выполненных заказов
-                      </p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Всего заказов</CardTitle>
-                  <ShoppingCart className="h-4 w-4 text-blue-500" />
-                </CardHeader>
-                <CardContent>
-                  {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : (
-                    <>
-                      <div className="text-2xl font-bold text-blue-600">
-                        {stats?.totalOrders || finance.totalOrders}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Сегодня: {stats?.ordersToday || 0}
-                      </p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Средний чек</CardTitle>
-                  <Wallet className="h-4 w-4 text-primary" />
-                </CardHeader>
-                <CardContent>
-                  {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : (
-                    <>
-                      <div className="text-2xl font-bold text-primary">
-                        {formatCurrency(stats?.averageOrderValue || finance.avgCheck)}
-                      </div>
-                      <p className="text-xs text-muted-foreground">Данные из API</p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Отменённые</CardTitle>
-                  <CreditCard className="h-4 w-4 text-red-500" />
-                </CardHeader>
-                <CardContent>
-                  {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : (
-                    <>
-                      <div className="text-2xl font-bold text-red-600">
-                        {stats?.cancelledOrders || finance.cancelledCount}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Выполнено: {stats?.completedOrders || finance.completedCount}
-                      </p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
+            {/* Tabs Navigation */}
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsList className="grid w-full grid-cols-4 lg:w-[500px]">
+                <TabsTrigger value="overview">
+                  <TrendingUp className="w-4 h-4 mr-2" />
+                  Обзор
+                </TabsTrigger>
+                <TabsTrigger value="transactions">
+                  <Receipt className="w-4 h-4 mr-2" />
+                  Операции
+                </TabsTrigger>
+                <TabsTrigger value="pnl">
+                  <PieChartIcon className="w-4 h-4 mr-2" />
+                  P&L
+                </TabsTrigger>
+                <TabsTrigger value="taxes">
+                  <Calculator className="w-4 h-4 mr-2" />
+                  Налоги
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="overview" className="mt-6 space-y-6">
+                {/* Финансовая статистика из finance-service */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Доходы (месяц)</CardTitle>
+                      <ArrowUpRight className="h-4 w-4 text-green-500" />
+                    </CardHeader>
+                    <CardContent>
+                      {financeLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : (
+                        <>
+                          <div className="text-2xl font-bold text-green-600">
+                            {formatCurrency(financeStats?.monthIncome || stats?.totalRevenue || 0)}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Сегодня: {formatCurrency(financeStats?.todayIncome || 0)}
+                          </p>
+                        </>
+                      )}
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Расходы (месяц)</CardTitle>
+                      <ArrowDownRight className="h-4 w-4 text-red-500" />
+                    </CardHeader>
+                    <CardContent>
+                      {financeLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : (
+                        <>
+                          <div className="text-2xl font-bold text-red-600">
+                            {formatCurrency(financeStats?.monthExpense || 0)}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Чистая прибыль: {formatCurrency(financeStats?.monthProfit || (stats?.totalRevenue || 0))}
+                          </p>
+                        </>
+                      )}
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Заказов (месяц)</CardTitle>
+                      <ShoppingCart className="h-4 w-4 text-blue-500" />
+                    </CardHeader>
+                    <CardContent>
+                      {financeLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : (
+                        <>
+                          <div className="text-2xl font-bold text-blue-600">
+                            {financeStats?.monthOrders || stats?.totalOrders || 0}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Средний чек: {formatCurrency(financeStats?.averageOrderValue || stats?.averageOrderValue || 0)}
+                          </p>
+                        </>
+                      )}
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Налоги к уплате</CardTitle>
+                      <Calculator className="h-4 w-4 text-yellow-500" />
+                    </CardHeader>
+                    <CardContent>
+                      {financeLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : (
+                        <>
+                          <div className="text-2xl font-bold text-yellow-600">
+                            {formatCurrency(financeStats?.pendingTaxes || 0)}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Оплачено: {formatCurrency(financeStats?.paidTaxes || 0)}
+                          </p>
+                        </>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
 
             {/* Графики */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -415,6 +533,144 @@ export default function FinancePage() {
                 )}
               </CardContent>
             </Card>
+              </TabsContent>
+
+              <TabsContent value="transactions" className="mt-6 space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Финансовые операции</CardTitle>
+                    <CardDescription>Все доходы и расходы за период</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {financeLoading ? (
+                      <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin" /></div>
+                    ) : transactions.length === 0 ? (
+                      <p className="text-muted-foreground text-center py-8">Нет операций за выбранный период</p>
+                    ) : (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Тип</TableHead>
+                            <TableHead>Категория</TableHead>
+                            <TableHead>Описание</TableHead>
+                            <TableHead>Сумма</TableHead>
+                            <TableHead>Дата</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {transactions.map((tx) => (
+                            <TableRow key={tx.id}>
+                              <TableCell>
+                                <Badge className={tx.transactionType === "INCOME" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
+                                  {tx.transactionType === "INCOME" ? "Доход" : "Расход"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>{tx.categoryName || "-"}</TableCell>
+                              <TableCell className="max-w-xs truncate">{tx.description || "-"}</TableCell>
+                              <TableCell className={tx.transactionType === "INCOME" ? "text-green-600" : "text-red-600"}>
+                                {tx.transactionType === "INCOME" ? "+" : "-"}{formatCurrency(tx.amount)}
+                              </TableCell>
+                              <TableCell>{new Date(tx.transactionDate).toLocaleDateString("ru-RU")}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="pnl" className="mt-6 space-y-6">
+                {pnlReport ? (
+                  <>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium">Выручка</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold text-green-600">{formatCurrency(pnlReport.revenue)}</div>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium">Операционная прибыль</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold text-blue-600">{formatCurrency(pnlReport.operatingProfit)}</div>
+                          <p className="text-xs text-muted-foreground">Маржа: {pnlReport.operatingProfitMargin}%</p>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium">Чистая прибыль</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold text-primary">{formatCurrency(pnlReport.netProfit)}</div>
+                          <p className="text-xs text-muted-foreground">Маржа: {pnlReport.netProfitMargin}%</p>
+                        </CardContent>
+                      </Card>
+                    </div>
+                    {pnlReport.expenseBreakdown && Object.keys(pnlReport.expenseBreakdown).length > 0 && (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>Структура расходов</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-2">
+                            {Object.entries(pnlReport.expenseBreakdown).map(([name, value]) => (
+                              <div key={name} className="flex justify-between items-center py-2 border-b last:border-0">
+                                <span>{name}</span>
+                                <span className="font-medium">{formatCurrency(value)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </>
+                ) : (
+                  <Card>
+                    <CardContent className="py-8 text-center text-muted-foreground">
+                      <PieChartIcon className="h-12 w-12 mx-auto mb-4" />
+                      <p>Загрузите P&L отчёт для отображения данных</p>
+                    </CardContent>
+                  </Card>
+                )}
+              </TabsContent>
+
+              <TabsContent value="taxes" className="mt-6 space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Налоговый учёт</CardTitle>
+                    <CardDescription>Налоговые обязательства и платежи</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <Card className="border-green-200 bg-green-50/50">
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium text-green-800">Оплачено налогов</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold text-green-600">{formatCurrency(financeStats?.paidTaxes || 0)}</div>
+                        </CardContent>
+                      </Card>
+                      <Card className="border-yellow-200 bg-yellow-50/50">
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium text-yellow-800">К уплате</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold text-yellow-600">{formatCurrency(financeStats?.pendingTaxes || 0)}</div>
+                        </CardContent>
+                      </Card>
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-4">
+                      Налоговый учёт реализован через finance-service API. Подробные налоговые декларации формируются автоматически на основе финансовых операций.
+                    </p>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
           </main>
         </div>
       </div>
@@ -501,6 +757,59 @@ export default function FinancePage() {
               {isExporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}
               Сформировать PDF-отчёт
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Transaction Dialog */}
+      <Dialog open={isTransactionOpen} onOpenChange={setIsTransactionOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Новая финансовая операция</DialogTitle>
+            <DialogDescription>Добавьте доход или расход</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label>Тип операции</Label>
+              <Select value={newTransaction.transactionType} onValueChange={(v) => setNewTransaction(prev => ({ ...prev, transactionType: v as "INCOME" | "EXPENSE", categoryId: "" }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="INCOME">Доход</SelectItem>
+                  <SelectItem value="EXPENSE">Расход</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Сумма (₽)</Label>
+              <Input type="number" placeholder="10000" value={newTransaction.amount} onChange={(e) => setNewTransaction(prev => ({ ...prev, amount: e.target.value }))} />
+            </div>
+            <div className="space-y-2">
+              <Label>Категория</Label>
+              <Select value={newTransaction.categoryId} onValueChange={(v) => setNewTransaction(prev => ({ ...prev, categoryId: v }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Выберите категорию" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(newTransaction.transactionType === "INCOME" ? incomeCategories : expenseCategories).map(cat => (
+                    <SelectItem key={cat.id} value={cat.id.toString()}>{cat.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Дата</Label>
+              <Input type="date" value={newTransaction.transactionDate} onChange={(e) => setNewTransaction(prev => ({ ...prev, transactionDate: e.target.value }))} />
+            </div>
+            <div className="space-y-2">
+              <Label>Описание</Label>
+              <Input placeholder="Описание операции" value={newTransaction.description} onChange={(e) => setNewTransaction(prev => ({ ...prev, description: e.target.value }))} />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" className="flex-1" onClick={() => setIsTransactionOpen(false)}>Отмена</Button>
+            <Button className="flex-1" onClick={handleCreateTransaction}>Сохранить</Button>
           </div>
         </DialogContent>
       </Dialog>
