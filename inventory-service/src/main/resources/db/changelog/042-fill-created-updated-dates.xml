@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="042-fill-created-updated-dates" author="lavanda-ops">
+        <comment>Заполняет created_at/updated_at/closed_at для уже вставленных исторических партий, если они NULL.
+        Это помогает forecast-service точно определить праздничные окна и закрывающие даты при подготовке обучающих данных.</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            -- Устанавливаем created_at/updated_at из delivery_date для записей без created_at
+            UPDATE freshness_calendar
+            SET created_at = delivery_date::timestamp,
+                updated_at = delivery_date::timestamp
+            WHERE created_at IS NULL;
+
+            -- Для завершённых партий (продано или просрочено) заполняем closed_at
+            UPDATE freshness_calendar
+            SET closed_at = CASE
+                    WHEN is_sold = true AND sold_date IS NOT NULL THEN sold_date::timestamp
+                    WHEN expiry_date IS NOT NULL THEN expiry_date::timestamp
+                    ELSE closed_at
+                END
+            WHERE closed_at IS NULL AND (is_sold = true OR expiry_date < now());
+
+            -- На всякий случай синхронизируем updated_at для уже закрытых партий
+            UPDATE freshness_calendar
+            SET updated_at = COALESCE(closed_at, updated_at)
+            WHERE closed_at IS NOT NULL AND (updated_at IS NULL OR updated_at < closed_at);
+            ]]>
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

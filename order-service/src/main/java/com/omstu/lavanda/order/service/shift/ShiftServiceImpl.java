@@ -101,6 +101,32 @@ public class ShiftServiceImpl implements ShiftService {
         });
     }
 
+    @Override
+    @Transactional
+    public void registerReturn(Long shiftId, BigDecimal amount, boolean isCash) {
+        shiftRepository.findById(shiftId).ifPresent(shift -> {
+            if (shift.getStatus() == ShiftStatus.OPEN) {
+                int currentOrders = shift.getTotalOrders() == null ? 0 : shift.getTotalOrders();
+                BigDecimal safeAmount = amount == null ? BigDecimal.ZERO : amount;
+                BigDecimal currentTotalSales = shift.getTotalSales() == null ? BigDecimal.ZERO : shift.getTotalSales();
+                BigDecimal newTotalSales = currentTotalSales.subtract(safeAmount).max(BigDecimal.ZERO);
+
+                shift.setTotalSales(newTotalSales);
+                shift.setTotalOrders(Math.max(0, currentOrders - 1));
+
+                if (isCash) {
+                    BigDecimal currentCash = shift.getCashAmount() == null ? BigDecimal.ZERO : shift.getCashAmount();
+                    shift.setCashAmount(currentCash.subtract(safeAmount).max(BigDecimal.ZERO));
+                } else {
+                    BigDecimal currentCard = shift.getCardAmount() == null ? BigDecimal.ZERO : shift.getCardAmount();
+                    shift.setCardAmount(currentCard.subtract(safeAmount).max(BigDecimal.ZERO));
+                }
+
+                shiftRepository.save(shift);
+            }
+        });
+    }
+
     private ShiftDto mapToDto(Shift shift) {
         return ShiftDto.builder()
                 .id(shift.getId())

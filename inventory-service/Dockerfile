@@ -20,7 +20,7 @@ COPY order-service/pom.xml order-service/
 RUN mvn -pl inventory-service -am -B -q -DskipTests dependency:go-offline || true
 
 # 3. Копируем исходники нужного модуля и собираем fat-jar
-COPY inventory-service/src inventory-service/src
+COPY inventory-service/ inventory-service/
 RUN mvn -pl inventory-service -am -B -DskipTests clean package
 
 # ─── Runtime ───────────────────────────────────────────────────

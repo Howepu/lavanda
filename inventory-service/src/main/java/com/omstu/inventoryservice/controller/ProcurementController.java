@@ -5,6 +5,8 @@ import com.omstu.inventoryservice.dto.ReceiveProcurementOrderRequest;
 import com.omstu.inventoryservice.dto.ProcurementOrderDto;
 import com.omstu.inventoryservice.dto.ProcurementRestockPlanDto;
 import com.omstu.inventoryservice.dto.SupplierDto;
+import com.omstu.inventoryservice.dto.MinStockRecalculationResultDto;
+import com.omstu.inventoryservice.service.MinStockRecalculationService;
 import com.omstu.inventoryservice.service.ProcurementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,7 @@ import java.util.List;
 public class ProcurementController {
 
     private final ProcurementService procurementService;
+    private final MinStockRecalculationService minStockRecalculationService;
 
     @GetMapping("/suppliers")
     public ResponseEntity<List<SupplierDto>> getSuppliers() {
@@ -57,6 +60,11 @@ public class ProcurementController {
     @GetMapping("/restock-plan")
     public ResponseEntity<ProcurementRestockPlanDto> getRestockPlan() {
         return ResponseEntity.ok(procurementService.getRestockPlan());
+    }
+
+    @PostMapping("/min-stock/recalculate")
+    public ResponseEntity<MinStockRecalculationResultDto> recalculateMinStock() {
+        return ResponseEntity.ok(minStockRecalculationService.recalculate(java.time.LocalDate.now()));
     }
 
     @GetMapping("/orders")

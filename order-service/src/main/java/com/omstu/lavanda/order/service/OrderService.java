@@ -70,6 +70,11 @@ public interface OrderService {
     Order cancelOrder(Long orderId, String reason);
 
     /**
+     * Оформить возврат заказа
+     */
+    Order returnOrder(Long orderId, String reason);
+
+    /**
      * Удалить заказ
      */
     void deleteOrder(Long orderId);

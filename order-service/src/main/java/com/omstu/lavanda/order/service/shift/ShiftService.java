@@ -8,4 +8,5 @@ public interface ShiftService {
     ShiftDto getCurrentShift();
     ShiftDto getXReport();
     void incrementSales(Long shiftId, java.math.BigDecimal amount, boolean isCash);
+    void registerReturn(Long shiftId, java.math.BigDecimal amount, boolean isCash);
 }

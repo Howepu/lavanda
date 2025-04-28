@@ -56,6 +56,12 @@ public class OrderServiceImpl implements OrderService {
         
         // Пересчитываем стоимость заказа
         order.calculateTotalAmount();
+
+        if (order.getPaymentStatus() == null || order.getPaymentStatus().isBlank()) {
+            if (order.getPaymentMethod() != null && !order.getPaymentMethod().isBlank()) {
+                order.setPaymentStatus("PAID");
+            }
+        }
         
         Order savedOrder = orderRepository.save(order);
         productionTaskService.upsertFromOrder(savedOrder);
@@ -242,6 +248,54 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
+    @Auditable(action = "STATUS_CHANGE", entityType = "ORDER")
+    public Order returnOrder(Long orderId, String reason) {
+        log.info("Возврат заказа {} по причине: {}", orderId, reason);
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Заказ не найден: " + orderId));
+
+        OrderStatus currentStatus = order.getStatus();
+        if (!canChangeOrderStatus(currentStatus, OrderStatus.RETURNED)) {
+            throw new RuntimeException(
+                    String.format("Невозможно изменить статус с %s на %s", currentStatus, OrderStatus.RETURNED)
+            );
+        }
+
+        order.setStatus(OrderStatus.RETURNED);
+        order.setPaymentStatus("REFUNDED");
+        if (reason != null && !reason.isEmpty()) {
+            String currentNotes = order.getNotes() != null ? order.getNotes() : "";
+            order.setNotes(currentNotes + "\nПричина возврата: " + reason);
+        }
+
+        Order returnedOrder = orderRepository.save(order);
+        productionTaskService.upsertFromOrder(returnedOrder);
+
+        try {
+            com.omstu.lavanda.order.dto.shift.ShiftDto shift = shiftService.getCurrentShift();
+            if (shift.isOpen()) {
+                boolean isCash = "CASH".equalsIgnoreCase(order.getPaymentMethod());
+                shiftService.registerReturn(shift.getId(), returnedOrder.getFinalAmount(), isCash);
+            }
+        } catch (Exception e) {
+            log.error("Failed to register return in shift", e);
+        }
+
+        try {
+            OrderEvent event = OrderEvent.statusChanged(returnedOrder.getId(), returnedOrder.getOrderNumber(),
+                    currentStatus.name(), OrderStatus.RETURNED.name(), returnedOrder.getAssignedFloristId());
+            eventPublisher.publishOrderStatusChanged(event);
+            wsNotificationService.sendOrderUpdate(event);
+        } catch (Exception e) {
+            log.warn("Не удалось опубликовать событие возврата: {}", e.getMessage());
+        }
+
+        return returnedOrder;
+    }
+
+    @Override
+    @Transactional
     public void deleteOrder(Long orderId) {
         log.info("Удаление заказа {}", orderId);
         
@@ -321,13 +375,13 @@ public class OrderServiceImpl implements OrderService {
                 .collect(Collectors.groupingBy(Order::getStatus, Collectors.counting()));
         
         BigDecimal totalRevenue = orders.stream()
-                .filter(order -> order.getStatus() != OrderStatus.CANCELLED)
+            .filter(order -> order.getStatus() != OrderStatus.CANCELLED && order.getStatus() != OrderStatus.RETURNED)
                 .map(Order::getFinalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         
         BigDecimal todaysRevenue = orders.stream()
                 .filter(order -> order.getCreatedAt().toLocalDate().equals(LocalDateTime.now().toLocalDate()))
-                .filter(order -> order.getStatus() != OrderStatus.CANCELLED)
+            .filter(order -> order.getStatus() != OrderStatus.CANCELLED && order.getStatus() != OrderStatus.RETURNED)
                 .map(Order::getFinalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         
@@ -381,6 +435,10 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public boolean canChangeOrderStatus(OrderStatus currentStatus, OrderStatus newStatus) {
         // Логика валидации переходов между статусами
+        if (newStatus == OrderStatus.RETURNED) {
+            return currentStatus != OrderStatus.CANCELLED && currentStatus != OrderStatus.RETURNED;
+        }
+
         switch (currentStatus) {
             case NEW:
                 return newStatus == OrderStatus.CONFIRMED || 

@@ -50,6 +50,26 @@ public class OrderEventListener {
         );
     }
 
+            @KafkaListener(topics = KafkaConfig.TOPIC_FRESHNESS_ALERT, groupId = KafkaConfig.GROUP_ORDER)
+            public void onFreshnessAlert(Map<String, Object> event) {
+            Long productId = toLong(event.get("productId"));
+            String productName = stringValue(event.get("productName"), "Партия теряет свежесть");
+            String freshnessStatus = stringValue(event.get("freshnessStatus"), "CRITICAL");
+            Integer quantity = toInteger(event.get("quantity"));
+
+            log.info("📥 Получено событие: ухудшение свежести — productId={}, status={}, quantity={}",
+                productId, freshnessStatus, quantity);
+            wsNotificationService.sendNotification(
+                "FRESHNESS_ALERT",
+                "Снижается свежесть партии",
+                String.format("%s: статус %s, %s шт. требуют скидки",
+                    productName, freshnessStatus, quantity != null ? quantity : 0),
+                "warning",
+                "product",
+                productId
+            );
+            }
+
     @KafkaListener(topics = KafkaConfig.TOPIC_LOW_STOCK, groupId = KafkaConfig.GROUP_ORDER)
     public void onLowStock(Map<String, Object> event) {
         Long productId = toLong(event.get("productId"));

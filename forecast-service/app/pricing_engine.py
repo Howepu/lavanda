@@ -219,6 +219,7 @@ def _fetch_real_training_data() -> Optional[pd.DataFrame]:
         "dayOfWeek": "day_of_week",
         "month": "month",
         "sold": "sold",
+        "flowerName": "flower_name",
         "flowerCategory": "flower_category",
     }
     df = df.rename(columns=rename_map)
@@ -234,6 +235,8 @@ def _fetch_real_training_data() -> Optional[pd.DataFrame]:
     df["humidity"] = df["humidity"].fillna(85.0)
     df["stock_quantity"] = df["stock_quantity"].fillna(10)
     df["days_remaining"] = df["days_remaining"].fillna(7.0)
+    if "flower_name" in df.columns:
+        df["flower_category"] = df.get("flower_name").fillna(df.get("flower_category"))
     df["flower_category"] = df["flower_category"].fillna("Unknown")
 
     # Считаем is_holiday_period по дате.

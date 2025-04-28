@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="044-ml-historical-training-data-500" author="lavanda-ml">
+        <comment>Большая историческая ML-выборка на 500 записей для обучения модели скидок.</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            INSERT INTO freshness_calendar (
+                flower_id,
+                batch_number,
+                quantity,
+                delivery_date,
+                expiry_date,
+                freshness_status,
+                storage_conditions,
+                temperature_celsius,
+                humidity_percentage,
+                discount_percentage,
+                is_sold,
+                sold_date,
+                notes,
+                created_at,
+                updated_at
+            )
+            SELECT
+                CASE
+                    WHEN n <= 18 THEN 28
+                    WHEN n <= 34 THEN 29
+                    WHEN n <= 50 THEN 30
+                    WHEN n <= 68 THEN 31
+                    WHEN n <= 92 THEN 32
+                    WHEN n <= 132 THEN 33
+                    WHEN n <= 200 THEN 34
+                    WHEN n <= 262 THEN 35
+                    WHEN n <= 338 THEN 36
+                    WHEN n <= 418 THEN 37
+                    ELSE 38
+                END AS flower_id,
+                'ML-500-' || to_char(n, 'FM000') AS batch_number,
+                CASE
+                    WHEN ((n * 7) % 17) < 2 THEN 8 + (n % 6)
+                    WHEN ((n * 7) % 17) < 5 THEN 15 + (n % 10)
+                    WHEN ((n * 7) % 17) < 8 THEN 24 + (n % 12)
+                    WHEN ((n * 7) % 17) < 11 THEN 35 + (n % 14)
+                    WHEN ((n * 7) % 17) < 14 THEN 48 + (n % 18)
+                    ELSE 65 + (n % 25)
+                END AS quantity,
+                DATE '2024-03-01' + (n - 1) AS delivery_date,
+                DATE '2024-03-01' + (n - 1)
+                    + CASE
+                        WHEN ((n * 11) % 19) IN (0, 1, 2) THEN 6
+                        WHEN ((n * 11) % 19) IN (3, 4, 5, 6) THEN 7
+                        WHEN ((n * 11) % 19) IN (7, 8, 9, 10, 11) THEN 8
+                        WHEN ((n * 11) % 19) IN (12, 13, 14) THEN 9
+                        ELSE 11
+                      END AS expiry_date,
+                CASE
+                    WHEN ((n * 5) % 23) IN (0, 1) THEN 'CRITICAL'
+                    WHEN ((n * 5) % 23) IN (2, 3, 4) THEN 'POOR'
+                    WHEN ((n * 5) % 23) IN (5, 6, 7, 8, 9) THEN 'FAIR'
+                    WHEN ((n * 5) % 23) IN (10, 11, 12, 13, 14, 15) THEN 'GOOD'
+                    ELSE 'FRESH'
+                END AS freshness_status,
+                CASE
+                    WHEN ((n * 13) % 29) IN (0, 1, 2, 3, 4) THEN 'Холодильник +2°C, влажность 88%'
+                    WHEN ((n * 13) % 29) IN (5, 6, 7, 8, 9, 10) THEN 'Холодильник +3°C, влажность 82%'
+                    WHEN ((n * 13) % 29) IN (11, 12, 13, 14, 15) THEN 'Холодильник +4°C, влажность 78%'
+                    WHEN ((n * 13) % 29) IN (16, 17, 18, 19, 20) THEN 'Прохладное место +5°C, влажность 72%'
+                    ELSE 'Прохладное место +6°C, влажность 68%'
+                END AS storage_conditions,
+                CASE
+                    WHEN ((n * 13) % 29) IN (0, 1, 2, 3, 4) THEN 2
+                    WHEN ((n * 13) % 29) IN (5, 6, 7, 8, 9, 10) THEN 3
+                    WHEN ((n * 13) % 29) IN (11, 12, 13, 14, 15) THEN 4
+                    WHEN ((n * 13) % 29) IN (16, 17, 18, 19, 20) THEN 5
+                    ELSE 6
+                END AS temperature_celsius,
+                CASE
+                    WHEN ((n * 13) % 29) IN (0, 1, 2, 3, 4) THEN 88
+                    WHEN ((n * 13) % 29) IN (5, 6, 7, 8, 9, 10) THEN 84
+                    WHEN ((n * 13) % 29) IN (11, 12, 13, 14, 15) THEN 80
+                    WHEN ((n * 13) % 29) IN (16, 17, 18, 19, 20) THEN 76
+                    ELSE 70
+                END AS humidity_percentage,
+                CASE
+                    WHEN ((n * 17) % 31) IN (0, 1) THEN 0
+                    WHEN ((n * 17) % 31) IN (2, 3, 4, 5) THEN 5
+                    WHEN ((n * 17) % 31) IN (6, 7, 8, 9) THEN 10
+                    WHEN ((n * 17) % 31) IN (10, 11, 12, 13, 14) THEN 15
+                    WHEN ((n * 17) % 31) IN (15, 16, 17, 18, 19) THEN 20
+                    WHEN ((n * 17) % 31) IN (20, 21, 22) THEN 25
+                    WHEN ((n * 17) % 31) IN (23, 24, 25) THEN 30
+                    WHEN ((n * 17) % 31) IN (26, 27) THEN 40
+                    ELSE 50
+                END AS discount_percentage,
+                CASE
+                    WHEN ((n * 19) % 37) IN (0, 1, 2, 3, 4) THEN false
+                    WHEN ((n * 19) % 37) IN (5, 6) THEN false
+                    ELSE true
+                END AS is_sold,
+                CASE
+                    WHEN ((n * 19) % 37) IN (0, 1, 2, 3, 4) THEN NULL::date
+                    WHEN ((n * 19) % 37) IN (5, 6) THEN NULL::date
+                    ELSE DATE '2024-03-01' + (n - 1)
+                        + CASE
+                            WHEN ((n * 17) % 31) IN (0, 1) THEN 2
+                            WHEN ((n * 17) % 31) IN (2, 3, 4, 5) THEN 3
+                            WHEN ((n * 17) % 31) IN (6, 7, 8, 9) THEN 4
+                            WHEN ((n * 17) % 31) IN (10, 11, 12, 13, 14) THEN 5
+                            WHEN ((n * 17) % 31) IN (15, 16, 17, 18, 19) THEN 6
+                            WHEN ((n * 17) % 31) IN (20, 21, 22) THEN 7
+                            ELSE 8
+                          END
+                END AS sold_date,
+                CASE
+                    WHEN ((n * 19) % 37) IN (0, 1, 2, 3, 4) THEN 'Списано: не успели реализовать к концу срока'
+                    WHEN ((n * 19) % 37) IN (5, 6) THEN 'Списано: остаток после пикового спроса'
+                    WHEN ((n * 17) % 31) IN (0, 1) THEN 'Продажа по нулевой скидке — партия ушла быстро'
+                    WHEN ((n * 17) % 31) IN (2, 3, 4, 5) THEN 'Очень ранняя скидка, спрос стабилен'
+                    WHEN ((n * 17) % 31) IN (6, 7, 8, 9) THEN 'Нормальная продажа с небольшой скидкой'
+                    WHEN ((n * 17) % 31) IN (10, 11, 12, 13, 14) THEN 'Переходная партия перед уценкой'
+                    WHEN ((n * 17) % 31) IN (15, 16, 17, 18, 19) THEN 'Сильная уценка на остатки'
+                    WHEN ((n * 17) % 31) IN (20, 21, 22) THEN 'Почти списание, распродажа'
+                    WHEN ((n * 17) % 31) IN (23, 24, 25) THEN 'Упорная распродажа на коротком сроке'
+                    ELSE 'Непредсказуемая партия: спрос и скидка менялись'
+                END AS notes,
+                NOW() - ((500 - n) || ' days')::interval AS created_at,
+                NOW() - ((500 - n) || ' days')::interval AS updated_at
+            FROM generate_series(1, 500) AS gs(n);
+            ]]>
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

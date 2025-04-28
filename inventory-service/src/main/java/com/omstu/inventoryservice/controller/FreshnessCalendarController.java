@@ -200,4 +200,15 @@ public class FreshnessCalendarController {
     public ResponseEntity<List<BatchTrainingDataDto>> getTrainingData() {
         return ResponseEntity.ok(freshnessService.getTrainingData());
     }
+
+    /**
+     * Импорт исторических записей из боевой выгрузки.
+     * Ожидает список JSON-объектов в формате FreshnessCalendarDto.
+     */
+    @PostMapping(value = "/import-real-data", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> importRealData(
+            @RequestBody List<@Valid FreshnessCalendarDto> records
+    ) {
+        return ResponseEntity.ok(freshnessService.importHistoricalEntries(records));
+    }
 }

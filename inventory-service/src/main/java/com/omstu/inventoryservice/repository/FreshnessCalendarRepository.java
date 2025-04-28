@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -16,6 +17,8 @@ import java.util.Optional;
 public interface FreshnessCalendarRepository extends JpaRepository<FreshnessCalendar, Long> {
 
     Optional<FreshnessCalendar> findByBatchNumber(String batchNumber);
+
+    List<FreshnessCalendar> findByBatchNumberIn(Collection<String> batchNumbers);
 
     List<FreshnessCalendar> findByFreshnessStatus(FreshnessStatus status);
 

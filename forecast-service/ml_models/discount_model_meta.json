@@ -1,30 +1,24 @@
 {
-  "mae": 2.73,
-  "rmse": 3.64,
-  "train_samples": 4000,
-  "test_samples": 1000,
-  "real_samples": 0,
-  "data_source": "synthetic",
+  "mae": 6.63,
+  "rmse": 10.41,
+  "train_samples": 470,
+  "test_samples": 118,
+  "real_samples": 588,
+  "data_source": "real",
   "feature_importance": {
-    "freshness_pct": 1059,
-    "temperature": 797,
-    "humidity": 613,
-    "day_of_week": 391,
-    "month": 481,
-    "stock_quantity": 898,
-    "days_remaining": 695,
-    "is_holiday_period": 168,
-    "flower_category_encoded": 601
+    "freshness_pct": 422,
+    "temperature": 308,
+    "humidity": 687,
+    "day_of_week": 291,
+    "month": 479,
+    "stock_quantity": 0,
+    "days_remaining": 184,
+    "is_holiday_period": 0,
+    "flower_category_encoded": 0
   },
   "known_categories": [
-    "Гвоздика",
-    "Гербера",
-    "Лилия",
-    "Орхидея",
-    "Пион",
-    "Роза",
-    "Тюльпан",
-    "Хризантема"
+    "Зелень",
+    "Цветы"
   ],
   "feature_columns": [
     "freshness_pct",
@@ -37,6 +31,6 @@
     "is_holiday_period",
     "flower_category_encoded"
   ],
-  "schema_version": 5,
-  "trained_at": "2026-04-25T19:03:30.467046"
+  "schema_version": 8,
+  "trained_at": "2026-05-07T23:15:19.561671"
 }

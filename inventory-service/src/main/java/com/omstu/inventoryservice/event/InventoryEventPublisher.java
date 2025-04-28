@@ -47,6 +47,20 @@ public class InventoryEventPublisher {
         kafkaTemplate.send(KafkaConfig.TOPIC_FRESHNESS_EXPIRED, String.valueOf(productId), event);
     }
 
+    public void publishFreshnessAlert(Long productId, String productName, String freshnessStatus, Integer quantity) {
+        log.info("📤 Событие: ухудшение свежести [{}], статус={}, кол-во: {}",
+                productName, freshnessStatus, quantity);
+        Map<String, Object> event = Map.of(
+                "eventType", "FRESHNESS_ALERT",
+                "productId", productId,
+                "productName", productName,
+                "freshnessStatus", freshnessStatus,
+                "quantity", quantity,
+                "timestamp", LocalDateTime.now().toString()
+        );
+        kafkaTemplate.send(KafkaConfig.TOPIC_FRESHNESS_ALERT, String.valueOf(productId), event);
+    }
+
     public void publishLowStock(Long productId, String productName, Integer currentQuantity) {
         log.info("📤 Событие: низкий остаток [{}], кол-во: {}", productName, currentQuantity);
         Map<String, Object> event = Map.of(

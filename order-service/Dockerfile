@@ -17,7 +17,7 @@ COPY order-service/pom.xml order-service/
 
 RUN mvn -pl order-service -am -B -q -DskipTests dependency:go-offline || true
 
-COPY order-service/src order-service/src
+COPY order-service/ order-service/
 RUN mvn -pl order-service -am -B -DskipTests clean package
 
 # ─── Runtime ───────────────────────────────────────────────────

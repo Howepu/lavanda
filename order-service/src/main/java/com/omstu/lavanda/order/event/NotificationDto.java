@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 public class NotificationDto {
 
     private String id;
-    private String type;       // ORDER_CREATED, ORDER_STATUS_CHANGED, BOUQUET_ASSEMBLED, LOW_STOCK, FRESHNESS_DISCOUNT
+    private String type;       // ORDER_CREATED, ORDER_STATUS_CHANGED, BOUQUET_ASSEMBLED, LOW_STOCK, FRESHNESS_DISCOUNT, FRESHNESS_ALERT
     private String title;
     private String message;
     private String severity;   // info, warning, success, error

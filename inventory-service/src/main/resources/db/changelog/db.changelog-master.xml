@@ -48,6 +48,12 @@
     <!-- Исторические записи для обучения ML-модели скидок (сезонные данные, sold + unsold) -->
     <include file="db/changelog/018-ml-historical-training-data.xml"/>
 
+    <!-- Дополнительная историческая ML-выборка на 2025-2026 годы -->
+    <!-- <include file="db/changelog/043-ml-historical-training-data-extension.xml"/> -->
+
+    <!-- Большая историческая ML-выборка на 500 записей -->
+    <!-- <include file="db/changelog/044-ml-historical-training-data-500.xml"/> -->
+
     <!-- Добавление поля image_url для изображений товаров (MinIO) -->
     <include file="db/changelog/019-add-image-url-to-products.xml"/>
 
@@ -117,5 +123,11 @@
 
     <!-- Демонстрационный дефицит для страницы закупок: несколько цветков ниже min_stock -->
     <include file="db/changelog/041-seed-procurement-shortage-demo.xml"/>
+
+    <!-- Больше флористики, разнообразие свежести и усиленный спрос на закупки -->
+    <include file="db/changelog/045-boost-floristic-variety-and-procurement.xml"/>
+
+    <!-- Заполняем created_at/updated_at/closed_at для исторических партий, чтобы ML получил реальные даты -->
+    <!-- <include file="db/changelog/042-fill-created-updated-dates.xml"/> -->
 
 </databaseChangeLog>

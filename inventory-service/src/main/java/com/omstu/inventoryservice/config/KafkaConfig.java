@@ -11,6 +11,7 @@ import org.springframework.kafka.config.TopicBuilder;
  * Топики (inventory-service публикует):
  * - lavanda.freshness.discount-applied → Автоскидка применена к товару
  * - lavanda.freshness.expired          → Товар истёк (списание)
+ * - lavanda.freshness.alert            → Требуется скидка/свежесть ухудшилась
  * - lavanda.inventory.low-stock        → Критически низкий остаток
  *
  * Подписки (inventory-service слушает):
@@ -22,6 +23,7 @@ public class KafkaConfig {
     // ═══ Топики (inventory-service публикует) ═══
     public static final String TOPIC_FRESHNESS_DISCOUNT = "lavanda.freshness.discount-applied";
     public static final String TOPIC_FRESHNESS_EXPIRED = "lavanda.freshness.expired";
+    public static final String TOPIC_FRESHNESS_ALERT = "lavanda.freshness.alert";
     public static final String TOPIC_LOW_STOCK = "lavanda.inventory.low-stock";
 
     // ═══ Топики (inventory-service слушает) ═══
@@ -38,6 +40,11 @@ public class KafkaConfig {
     @Bean
     public NewTopic freshnessExpiredTopic() {
         return TopicBuilder.name(TOPIC_FRESHNESS_EXPIRED).partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic freshnessAlertTopic() {
+        return TopicBuilder.name(TOPIC_FRESHNESS_ALERT).partitions(3).replicas(1).build();
     }
 
     @Bean

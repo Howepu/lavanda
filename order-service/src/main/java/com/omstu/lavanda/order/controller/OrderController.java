@@ -200,6 +200,22 @@ public class OrderController {
         }
     }
 
+    @Operation(summary = "Оформить возврат", description = "Оформляет возврат по заказу")
+    @PatchMapping("/{id}/return")
+    public ResponseEntity<OrderDto> returnOrder(
+            @Parameter(description = "ID заказа") @PathVariable Long id,
+            @Parameter(description = "Причина возврата") @RequestParam(required = false) String reason) {
+        log.info("Возврат заказа {} по причине: {}", id, reason);
+
+        try {
+            Order returnedOrder = orderService.returnOrder(id, reason);
+            return ResponseEntity.ok(orderMapper.toDto(returnedOrder));
+        } catch (RuntimeException e) {
+            log.error("Ошибка при возврате заказа {}: {}", id, e.getMessage());
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
     @Operation(summary = "Удалить заказ", description = "Удаляет заказ из системы")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Заказ успешно удален"),

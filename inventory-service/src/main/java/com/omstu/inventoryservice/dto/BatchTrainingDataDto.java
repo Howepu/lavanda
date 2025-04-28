@@ -46,6 +46,9 @@ public class BatchTrainingDataDto {
     /** Была ли партия реально продана (true) или списана/просрочена (false). */
     private Boolean sold;
 
+    /** Реальное название цветка/товара (роза, тюльпан, пион и т.д.). */
+    private String flowerName;
+
     /** Название категории цветка (роза, лилия, хризантема и т.д.). */
     private String flowerCategory;
 

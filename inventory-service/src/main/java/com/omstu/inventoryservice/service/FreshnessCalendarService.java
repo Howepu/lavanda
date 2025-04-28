@@ -20,20 +20,31 @@ import com.omstu.inventoryservice.repository.FreshnessCalendarRepository;
 import com.omstu.inventoryservice.repository.FreshnessReservationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -46,6 +57,7 @@ public class FreshnessCalendarService {
     private final DiscountMlClient discountMlClient;
     private final InventoryEventPublisher inventoryEventPublisher;
     private final FreshnessReservationRepository freshnessReservationRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     @Transactional(readOnly = true)
     public List<FreshnessCalendarDto> getAllFreshness() {
@@ -165,10 +177,148 @@ public class FreshnessCalendarService {
         return freshnessMapper.toDto(saved);
     }
 
+    /**
+     * Массово импортирует исторические записи для ML-обучения.
+     * Сохраняет значения как есть, без пересчёта свежести по текущей дате.
+     */
+    @Transactional
+    public Map<String, Object> importHistoricalEntries(List<FreshnessCalendarDto> entries) {
+        if (entries == null || entries.isEmpty()) {
+            throw new IllegalArgumentException("Historical entries list must not be empty");
+        }
+
+        List<String> batchNumbers = entries.stream()
+                .map(FreshnessCalendarDto::getBatchNumber)
+                .filter(Objects::nonNull)
+                .toList();
+
+        Set<String> existingBatchNumbers = freshnessRepository.findByBatchNumberIn(batchNumbers).stream()
+                .map(FreshnessCalendar::getBatchNumber)
+                .collect(Collectors.toSet());
+
+        List<FreshnessCalendarDto> newEntries = entries.stream()
+                .filter(entry -> entry.getBatchNumber() != null && !existingBatchNumbers.contains(entry.getBatchNumber()))
+                .toList();
+
+        if (newEntries.isEmpty()) {
+            return Map.of(
+                    "imported", 0,
+                    "skipped", entries.size(),
+                    "message", "All batches already exist"
+            );
+        }
+
+        String sql = "INSERT INTO freshness_calendar (" +
+                "flower_id, batch_number, quantity, received_quantity, consumed_quantity, written_off_quantity, reserved_quantity, " +
+                "delivery_date, expiry_date, freshness_status, lifecycle_status, storage_conditions, temperature_celsius, humidity_percentage, " +
+                "discount_percentage, is_sold, sold_date, closed_at, closure_reason, notes, created_at, updated_at) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        int[] updated = jdbcTemplate.batchUpdate(sql, new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int index) throws SQLException {
+                FreshnessCalendarDto entry = newEntries.get(index);
+
+                FreshnessStatus freshnessStatus = resolveHistoricalFreshnessStatus(entry);
+                BatchLifecycleStatus lifecycleStatus = resolveHistoricalLifecycleStatus(entry, freshnessStatus);
+                Integer receivedQuantity = entry.getReceivedQuantity() != null ? entry.getReceivedQuantity() : entry.getQuantity();
+                Integer consumedQuantity = entry.getConsumedQuantity() != null ? entry.getConsumedQuantity() : 0;
+                Integer writtenOffQuantity = entry.getWrittenOffQuantity() != null ? entry.getWrittenOffQuantity() : 0;
+                Integer reservedQuantity = entry.getReservedQuantity() != null ? entry.getReservedQuantity() : 0;
+                LocalDateTime createdAt = entry.getCreatedAt() != null ? entry.getCreatedAt() : LocalDateTime.now();
+                LocalDateTime updatedAt = entry.getUpdatedAt() != null ? entry.getUpdatedAt() : createdAt;
+                LocalDateTime closedAt = entry.getClosedAt() != null
+                        ? entry.getClosedAt()
+                        : (entry.getSoldDate() != null ? entry.getSoldDate().atStartOfDay() : null);
+
+                ps.setObject(1, entry.getFlowerId());
+                ps.setString(2, entry.getBatchNumber());
+                ps.setObject(3, entry.getQuantity());
+                ps.setObject(4, receivedQuantity);
+                ps.setObject(5, consumedQuantity);
+                ps.setObject(6, writtenOffQuantity);
+                ps.setObject(7, reservedQuantity);
+                ps.setObject(8, entry.getDeliveryDate());
+                ps.setObject(9, entry.getExpiryDate());
+                ps.setString(10, freshnessStatus.name());
+                ps.setString(11, lifecycleStatus.name());
+                ps.setString(12, entry.getStorageConditions());
+                ps.setObject(13, entry.getTemperatureCelsius());
+                ps.setObject(14, entry.getHumidityPercentage());
+                ps.setObject(15, entry.getDiscountPercentage() != null ? entry.getDiscountPercentage() : 0);
+                ps.setObject(16, Boolean.TRUE.equals(entry.getIsSold()));
+                ps.setObject(17, entry.getSoldDate());
+                ps.setObject(18, closedAt != null ? Timestamp.valueOf(closedAt) : null);
+                ps.setString(19, entry.getClosureReason());
+                ps.setString(20, entry.getNotes());
+                ps.setObject(21, Timestamp.valueOf(createdAt));
+                ps.setObject(22, Timestamp.valueOf(updatedAt));
+            }
+
+            @Override
+            public int getBatchSize() {
+                return newEntries.size();
+            }
+        });
+
+        Set<Long> affectedFlowerIds = newEntries.stream()
+                .map(FreshnessCalendarDto::getFlowerId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        affectedFlowerIds.forEach(this::refreshProductState);
+
+        int imported = updated.length;
+        int skipped = entries.size() - imported;
+        log.info("Imported historical freshness data: imported={}, skipped={}", imported, skipped);
+
+        return Map.of(
+                "imported", imported,
+                "skipped", skipped,
+                "duplicates", existingBatchNumbers.size()
+        );
+    }
+
+    private FreshnessStatus resolveHistoricalFreshnessStatus(FreshnessCalendarDto entry) {
+        if (entry.getFreshnessStatus() != null) {
+            return entry.getFreshnessStatus();
+        }
+
+        if (entry.getExpiryDate() != null && entry.getExpiryDate().isBefore(LocalDate.now())) {
+            return FreshnessStatus.EXPIRED;
+        }
+
+        return FreshnessStatus.FRESH;
+    }
+
+    private BatchLifecycleStatus resolveHistoricalLifecycleStatus(
+            FreshnessCalendarDto entry,
+            FreshnessStatus freshnessStatus
+    ) {
+        if (entry.getLifecycleStatus() != null) {
+            return entry.getLifecycleStatus();
+        }
+
+        if (Boolean.TRUE.equals(entry.getIsSold())) {
+            if ((entry.getClosureReason() != null && entry.getClosureReason().toLowerCase().contains("спис"))
+                    || (entry.getNotes() != null && entry.getNotes().toLowerCase().contains("спис"))) {
+                return BatchLifecycleStatus.WRITTEN_OFF;
+            }
+            return BatchLifecycleStatus.CONSUMED;
+        }
+
+        if (freshnessStatus == FreshnessStatus.EXPIRED) {
+            return BatchLifecycleStatus.EXPIRED;
+        }
+
+        return BatchLifecycleStatus.RECEIVED;
+    }
+
     @Transactional
     public FreshnessCalendarDto update(Long id, FreshnessCalendarDto dto) {
         FreshnessCalendar existing = freshnessRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Freshness calendar entry not found: " + id));
+
+        FreshnessStatus previousStatus = existing.getFreshnessStatus();
 
         int reservedQuantity = Optional.ofNullable(existing.getReservedQuantity()).orElse(0);
         if (dto.getQuantity() != null && dto.getQuantity() < reservedQuantity) {
@@ -187,7 +337,7 @@ public class FreshnessCalendarService {
         log.info("Updated freshness calendar entry: id={}", id);
 
         refreshProductState(updated.getFlowerId());
-        publishFreshnessAlert(updated, null);
+        publishFreshnessAlert(updated, previousStatus);
         return freshnessMapper.toDto(updated);
     }
 
@@ -196,10 +346,12 @@ public class FreshnessCalendarService {
         FreshnessCalendar entry = freshnessRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Freshness calendar entry not found: " + id));
 
+        FreshnessStatus previousStatus = entry.getFreshnessStatus();
+
         entry.setDiscountPercentage(discountPercentage);
         freshnessRepository.save(entry);
         refreshProductState(entry.getFlowerId());
-        publishFreshnessAlert(entry, null);
+        publishFreshnessAlert(entry, previousStatus);
         
         log.info("Applied {}% discount to freshness entry id={}", discountPercentage, id);
     }
@@ -209,11 +361,13 @@ public class FreshnessCalendarService {
         FreshnessCalendar entry = freshnessRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Freshness calendar entry not found: " + id));
 
+        FreshnessStatus previousStatus = entry.getFreshnessStatus();
+
         int recommendedDiscount = entry.calculateRecommendedDiscount();
         entry.setDiscountPercentage(recommendedDiscount);
         freshnessRepository.save(entry);
         refreshProductState(entry.getFlowerId());
-        publishFreshnessAlert(entry, null);
+        publishFreshnessAlert(entry, previousStatus);
         
         log.info("Applied recommended {}% discount to freshness entry id={}", recommendedDiscount, id);
     }
@@ -228,6 +382,8 @@ public class FreshnessCalendarService {
     public DiscountPredictionResponse applyMlRecommendedDiscount(Long id) {
         FreshnessCalendar entry = freshnessRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Freshness calendar entry not found: " + id));
+
+        FreshnessStatus previousStatus = entry.getFreshnessStatus();
 
         DiscountPredictionRequest mlRequest = DiscountPredictionRequest.builder()
                 .freshnessPercentage((double) entry.calculateFreshnessPercentage())
@@ -247,7 +403,7 @@ public class FreshnessCalendarService {
             entry.setDiscountPercentage(mlDiscount);
             freshnessRepository.save(entry);
             refreshProductState(entry.getFlowerId());
-                publishFreshnessAlert(entry, null);
+            publishFreshnessAlert(entry, previousStatus);
             log.info("Applied ML discount {}% to freshness entry id={} (rule-based was {}%)",
                     mlDiscount, id, mlResponse.get().getRuleBasedDiscount());
             return mlResponse.get();
@@ -258,7 +414,7 @@ public class FreshnessCalendarService {
         entry.setDiscountPercentage(ruleDiscount);
         freshnessRepository.save(entry);
         refreshProductState(entry.getFlowerId());
-        publishFreshnessAlert(entry, null);
+        publishFreshnessAlert(entry, previousStatus);
         log.info("ML unavailable, applied rule-based {}% discount to freshness entry id={}", ruleDiscount, id);
         return null;
     }
@@ -286,12 +442,14 @@ public class FreshnessCalendarService {
         FreshnessCalendar entry = freshnessRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Freshness calendar entry not found: " + id));
 
+        FreshnessStatus previousStatus = entry.getFreshnessStatus();
+
         int requestedQuantity = resolveQuantity(entry, quantity);
         entry.consumeQuantity(requestedQuantity, reason);
         freshnessRepository.save(entry);
         
         refreshProductState(entry.getFlowerId());
-        publishFreshnessAlert(entry, null);
+        publishFreshnessAlert(entry, previousStatus);
         log.info("Consumed freshness entry: id={}, quantity={}, reason={}", id, requestedQuantity, reason);
         return freshnessMapper.toDto(entry);
     }
@@ -308,13 +466,15 @@ public class FreshnessCalendarService {
         FreshnessCalendar entry = freshnessRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Freshness calendar entry not found: " + id));
 
+        FreshnessStatus previousStatus = entry.getFreshnessStatus();
+
         int requestedQuantity = resolveQuantity(entry, quantity);
         String resolvedReason = (reason == null || reason.isBlank()) ? "Истек срок годности" : reason;
         entry.writeOffQuantity(requestedQuantity, resolvedReason);
         freshnessRepository.save(entry);
         
         refreshProductState(entry.getFlowerId());
-        publishFreshnessAlert(entry, null);
+        publishFreshnessAlert(entry, previousStatus);
         log.warn("Write-off freshness entry: id={}, quantity={}, reason={}", id, requestedQuantity, resolvedReason);
         return freshnessMapper.toDto(entry);
     }
@@ -337,8 +497,7 @@ public class FreshnessCalendarService {
         List<FreshnessCalendar> unsoldItems = freshnessRepository.findByIsSoldFalse();
         int updated = 0;
         Set<Long> affectedFlowerIds = new HashSet<>();
-        Set<Long> expiredAlertIds = new HashSet<>();
-        Set<Long> lowStockAlertIds = new HashSet<>();
+        Map<Long, FreshnessStatus> previousStatuses = new HashMap<>();
 
         for (FreshnessCalendar item : unsoldItems) {
             FreshnessStatus oldStatus = item.getFreshnessStatus();
@@ -348,15 +507,7 @@ public class FreshnessCalendarService {
                 updated++;
                 log.debug("Updated freshness status for id={}: {} -> {}", 
                     item.getId(), oldStatus, item.getFreshnessStatus());
-            }
-
-            if (oldStatus != item.getFreshnessStatus()) {
-                if (item.getFreshnessStatus() == FreshnessStatus.EXPIRED) {
-                    expiredAlertIds.add(item.getId());
-                }
-                if (item.getFreshnessStatus() == FreshnessStatus.CRITICAL || item.getFreshnessStatus() == FreshnessStatus.POOR) {
-                    lowStockAlertIds.add(item.getId());
-                }
+                previousStatuses.put(item.getId(), oldStatus);
             }
 
             if (item.getFlowerId() != null) {
@@ -371,8 +522,8 @@ public class FreshnessCalendarService {
         affectedFlowerIds.forEach(this::refreshProductState);
 
         unsoldItems.stream()
-            .filter(item -> expiredAlertIds.contains(item.getId()) || lowStockAlertIds.contains(item.getId()))
-            .forEach(item -> publishFreshnessAlert(item, null));
+            .filter(item -> previousStatuses.containsKey(item.getId()))
+            .forEach(item -> publishFreshnessAlert(item, previousStatuses.get(item.getId())));
 
         if (updated > 0) {
             log.info("Updated freshness statuses for {} items", updated);
@@ -462,8 +613,12 @@ public class FreshnessCalendarService {
                     ? Math.max(0, Math.min(100, (double) daysRemainingAtClose / totalDays * 100))
                     : 0;
 
-            // Категория цветка
+            // Реальное название цветка и его категория
+            String flowerName = null;
             String category = null;
+            if (entry.getFlower() != null) {
+                flowerName = entry.getFlower().getName();
+            }
             if (entry.getFlower() != null && entry.getFlower().getCategory() != null) {
                 category = entry.getFlower().getCategory().getName();
             }
@@ -479,6 +634,7 @@ public class FreshnessCalendarService {
                     .month(closedDate.getMonthValue())
                     .sold(entry.getIsSold() != null && entry.getIsSold()
                             && (entry.getNotes() == null || !entry.getNotes().contains("Списано")))
+                        .flowerName(flowerName)
                     .flowerCategory(category)
                     .flowerId(entry.getFlowerId())
                     .closedDate(closedDate)
@@ -548,6 +704,10 @@ public class FreshnessCalendarService {
             return;
         }
 
+        if (previousStatus != null && previousStatus == currentStatus) {
+            return;
+        }
+
         if (currentStatus == FreshnessStatus.EXPIRED && previousStatus != FreshnessStatus.EXPIRED) {
             String productName = entry.getFlower() != null ? entry.getFlower().getName() : "Unknown product";
             inventoryEventPublisher.publishProductExpired(entry.getFlowerId(), productName, entry.getAvailableQuantity());
@@ -556,7 +716,12 @@ public class FreshnessCalendarService {
         if ((currentStatus == FreshnessStatus.CRITICAL || currentStatus == FreshnessStatus.POOR)
                 && previousStatus != currentStatus) {
             String productName = entry.getFlower() != null ? entry.getFlower().getName() : "Unknown product";
-            inventoryEventPublisher.publishLowStock(entry.getFlowerId(), productName, entry.getAvailableQuantity());
+            inventoryEventPublisher.publishFreshnessAlert(
+                    entry.getFlowerId(),
+                    productName,
+                    currentStatus.name(),
+                    entry.getAvailableQuantity()
+            );
         }
     }
 
