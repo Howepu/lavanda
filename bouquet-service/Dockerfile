@@ -16,7 +16,7 @@ COPY order-service/pom.xml order-service/
 
 RUN mvn -pl bouquet-service -am -B -q -DskipTests dependency:go-offline || true
 
-COPY bouquet-service/src bouquet-service/src
+COPY bouquet-service/ bouquet-service/
 RUN mvn -pl bouquet-service -am -B -DskipTests clean package
 
 FROM eclipse-temurin:21-jre-alpine

@@ -16,7 +16,7 @@ COPY order-service/pom.xml order-service/
 
 RUN mvn -pl gateway-service -am -B -q -DskipTests dependency:go-offline || true
 
-COPY gateway-service/src gateway-service/src
+COPY gateway-service/ gateway-service/
 RUN mvn -pl gateway-service -am -B -DskipTests clean package
 
 FROM eclipse-temurin:21-jre-alpine

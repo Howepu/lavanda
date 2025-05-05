@@ -21,11 +21,13 @@
         <module>inventory-service</module>
         <module>order-service</module>
         <module>employee-service</module>
+        <module>finance-service</module>
         <module>discount-service</module>
         <module>bouquet-service</module>
         <module>auth-service</module>
         <module>notification-service</module>
         <module>gateway-service</module>
+        <module>procurement-service</module>
     </modules>
 
     <properties>

@@ -17,7 +17,8 @@ COPY order-service/pom.xml order-service/
 
 RUN mvn -pl auth-service -am -B -q -DskipTests dependency:go-offline || true
 
-COPY auth-service/src auth-service/src
+# Copy entire auth-service (including src and any resources)
+COPY auth-service/ auth-service/
 RUN mvn -pl auth-service -am -B -DskipTests clean package
 
 # ─── Runtime ───────────────────────────────────────────────────

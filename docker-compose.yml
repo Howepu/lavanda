@@ -1,4 +1,4 @@
-﻿
+
 services:
   # PostgreSQL Р±Р°Р·Р° РґР°РЅРЅС‹С… РґР»СЏ РІСЃРµС… РјРёРєСЂРѕСЃРµСЂРІРёСЃРѕРІ LAVANDA
   postgres:
@@ -9,7 +9,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-lavanda}
       POSTGRES_USER: ${POSTGRES_USER:-lavanda_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lavanda_password}
-      POSTGRES_MULTIPLE_DATABASES: ${POSTGRES_MULTIPLE_DATABASES:-lavanda_orders,lavanda_inventory,lavanda_finance,lavanda_employees,lavanda_discounts,lavanda_bouquet,lavanda_auth,lavanda_notifications}
+      POSTGRES_MULTIPLE_DATABASES: ${POSTGRES_MULTIPLE_DATABASES:-lavanda_orders,lavanda_inventory,lavanda_finance,lavanda_employees,lavanda_discounts,lavanda_bouquet,lavanda_auth,lavanda_notifications,lavanda_procurement}
     ports:
       - "5433:5432"
     volumes:
@@ -29,7 +29,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-lavanda_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lavanda_password}
-      POSTGRES_MULTIPLE_DATABASES: ${POSTGRES_MULTIPLE_DATABASES:-lavanda_orders,lavanda_inventory,lavanda_finance,lavanda_employees,lavanda_discounts,lavanda_bouquet,lavanda_auth,lavanda_notifications}
+      POSTGRES_MULTIPLE_DATABASES: ${POSTGRES_MULTIPLE_DATABASES:-lavanda_orders,lavanda_inventory,lavanda_finance,lavanda_employees,lavanda_discounts,lavanda_bouquet,lavanda_auth,lavanda_notifications,lavanda_procurement}
     networks:
       - lavanda-network
     depends_on:
@@ -315,6 +315,41 @@ services:
       retries: 3
       start_period: 40s
 
+  # Finance Service — финансовый учёт
+  finance-service:
+    build:
+      context: .
+      dockerfile: finance-service/Dockerfile
+    container_name: lavanda-finance
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: lavanda_finance
+      DB_USERNAME: lavanda_user
+      DB_PASSWORD: lavanda_password
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      ORDER_SERVICE_HOST: order-service
+      EMPLOYEE_SERVICE_HOST: employee-service
+      JWT_SECRET: ${JWT_SECRET:-lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
+    ports:
+      - "8088:8086"
+    networks:
+      - lavanda-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8086/finance-service/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
   # Discount Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ СЃРєРёРґРєР°РјРё Рё РїСЂРѕРјРѕРєРѕРґР°РјРё
   discount-service:
     build:
@@ -419,6 +454,39 @@ services:
       retries: 3
       start_period: 40s
 
+  # Procurement Service — управление поставщиками и закупками
+  procurement-service:
+    build:
+      context: .
+      dockerfile: procurement-service/Dockerfile
+    container_name: lavanda-procurement
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: lavanda_procurement
+      POSTGRES_USER: lavanda_user
+      POSTGRES_PASSWORD: lavanda_password
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_SECRET: ${JWT_SECRET:-lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
+    ports:
+      - "8089:8087"
+    networks:
+      - lavanda-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8087/procurement-service/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
   # API Gateway вЂ” РµРґРёРЅР°СЏ С‚РѕС‡РєР° РІС…РѕРґР° (JWT-РІР°Р»РёРґР°С†РёСЏ, Rate Limiting)
   gateway-service:
     build:
@@ -438,6 +506,7 @@ services:
       NOTIFICATION_HOST: notification-service
       BOUQUET_HOST: bouquet-service
       FORECAST_HOST: forecast-service
+      PROCUREMENT_HOST: procurement-service
     ports:
       - "8080:8080"
     networks:

@@ -16,7 +16,7 @@ COPY order-service/pom.xml order-service/
 
 RUN mvn -pl discount-service -am -B -q -DskipTests dependency:go-offline || true
 
-COPY discount-service/src discount-service/src
+COPY discount-service/ discount-service/
 RUN mvn -pl discount-service -am -B -DskipTests clean package
 
 FROM eclipse-temurin:21-jre-alpine
