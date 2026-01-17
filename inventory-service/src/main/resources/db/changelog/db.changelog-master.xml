@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Создание таблиц для флористического инвентаря -->
+    <include file="db/changelog/001-create-flowers-table.xml"/>
+    <include file="db/changelog/002-create-materials-table.xml"/>
+    <include file="db/changelog/003-create-freshness-calendar-table.xml"/>
+    <include file="db/changelog/004-create-indexes.xml"/>
+    <include file="db/changelog/005-insert-sample-data.xml"/>
+    
+    <!-- Создание таблиц для системы управления товарами -->
+    <include file="db/changelog/006-create-categories-table.xml"/>
+    <include file="db/changelog/007-create-products-table.xml"/>
+    <include file="db/changelog/008-create-floristic-products-table.xml"/>
+    
+    <!-- Создание таблиц для конструктора букетов -->
+    <include file="db/changelog/009-create-bouquet-templates-table.xml"/>
+    <include file="db/changelog/010-create-bouquet-template-items-table.xml"/>
+    <include file="db/changelog/011-create-bouquets-table.xml"/>
+    <include file="db/changelog/012-create-bouquet-items-table.xml"/>
+
+</databaseChangeLog>

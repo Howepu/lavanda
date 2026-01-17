@@ -1,0 +1,181 @@
+package com.omstu.inventoryservice.service;
+
+import com.omstu.inventoryservice.dto.FloristicProductDto;
+import com.omstu.inventoryservice.exception.ResourceNotFoundException;
+import com.omstu.inventoryservice.mapper.FloristicProductMapper;
+import com.omstu.inventoryservice.model.Category;
+import com.omstu.inventoryservice.model.FloristicProduct;
+import com.omstu.inventoryservice.model.MeasurementUnit;
+import com.omstu.inventoryservice.model.ProductStatus;
+import com.omstu.inventoryservice.model.Season;
+import com.omstu.inventoryservice.repository.CategoryRepository;
+import com.omstu.inventoryservice.repository.FloristicProductRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class FloristicProductService {
+
+    private final FloristicProductRepository floristicProductRepository;
+    private final CategoryRepository categoryRepository;
+    private final FloristicProductMapper floristicProductMapper;
+
+    @Transactional(readOnly = true)
+    public List<FloristicProductDto> getAllFloristicProducts() {
+        return floristicProductMapper.toDtoList(floristicProductRepository.findAll());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<FloristicProductDto> getAllFloristicProducts(Pageable pageable) {
+        return floristicProductRepository.findAll(pageable).map(floristicProductMapper::toDto);
+    }
+
+    @Transactional(readOnly = true)
+    public FloristicProductDto getFloristicProductById(Long id) {
+        FloristicProduct floristicProduct = floristicProductRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Floristic product not found with id: " + id));
+        return floristicProductMapper.toDto(floristicProduct);
+    }
+
+    @Transactional(readOnly = true)
+    public FloristicProductDto getFloristicProductByArticleNumber(String articleNumber) {
+        FloristicProduct floristicProduct = (FloristicProduct) floristicProductRepository.findByArticleNumber(articleNumber)
+                .orElseThrow(() -> new ResourceNotFoundException("Floristic product not found with article number: " + articleNumber));
+        return floristicProductMapper.toDto(floristicProduct);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FloristicProductDto> getFloristicProductsBySeason(Season season) {
+        return floristicProductMapper.toDtoList(floristicProductRepository.findBySeason(season));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<FloristicProductDto> getFloristicProductsBySeason(Season season, Pageable pageable) {
+        return floristicProductRepository.findBySeason(season, pageable).map(floristicProductMapper::toDto);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FloristicProductDto> getSeasonalFloristicProducts() {
+        return floristicProductMapper.toDtoList(floristicProductRepository.findByIsSeasonalTrue());
+    }
+
+    @Transactional(readOnly = true)
+    public List<FloristicProductDto> getLowStockProducts() {
+        return floristicProductMapper.toDtoList(floristicProductRepository.findLowStockProducts());
+    }
+
+    @Transactional(readOnly = true)
+    public List<FloristicProductDto> getProductsWithLimitedFreshness(Integer days) {
+        return floristicProductMapper.toDtoList(floristicProductRepository.findByFreshnessDaysLessThanEqual(days));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<FloristicProductDto> getFloristicProductsByCategoryAndMeasurementUnit(
+            Long categoryId, MeasurementUnit measurementUnit, Pageable pageable) {
+        Category category = categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + categoryId));
+        return floristicProductRepository.findByCategoryAndMeasurementUnit(category, measurementUnit, pageable)
+                .map(floristicProductMapper::toDto);
+    }
+
+    @Transactional
+    public FloristicProductDto createFloristicProduct(FloristicProductDto floristicProductDto) {
+        // Verify that the category exists and is floristic
+        if (floristicProductDto.getCategoryId() != null) {
+            Category category = categoryRepository.findById(floristicProductDto.getCategoryId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + floristicProductDto.getCategoryId()));
+            
+            if (!category.getIsFloristic()) {
+                throw new IllegalArgumentException("Category must be a floristic category");
+            }
+        }
+        
+        // Check if the article number already exists
+        if (floristicProductRepository.existsByArticleNumber(floristicProductDto.getArticleNumber())) {
+            throw new IllegalArgumentException("Product with article number " + floristicProductDto.getArticleNumber() + " already exists");
+        }
+
+        FloristicProduct floristicProduct = floristicProductMapper.toEntity(floristicProductDto);
+        
+        // Set default product status based on quantity if not provided
+        if (floristicProduct.getStatus() == null) {
+            floristicProduct.setStatus(determineProductStatus(floristicProduct.getQuantity()));
+        }
+        
+        FloristicProduct savedProduct = floristicProductRepository.save(floristicProduct);
+        return floristicProductMapper.toDto(savedProduct);
+    }
+
+    @Transactional
+    public FloristicProductDto updateFloristicProduct(Long id, FloristicProductDto floristicProductDto) {
+        FloristicProduct floristicProduct = floristicProductRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Floristic product not found with id: " + id));
+
+        // Verify that the category exists and is floristic if changing it
+        if (floristicProductDto.getCategoryId() != null && 
+            !floristicProductDto.getCategoryId().equals(floristicProduct.getCategory().getId())) {
+            
+            Category category = categoryRepository.findById(floristicProductDto.getCategoryId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + floristicProductDto.getCategoryId()));
+            
+            if (!category.getIsFloristic()) {
+                throw new IllegalArgumentException("Category must be a floristic category");
+            }
+        }
+
+        // Check if updating to an existing article number that's not the current product's
+        if (floristicProductDto.getArticleNumber() != null && 
+            !floristicProductDto.getArticleNumber().equals(floristicProduct.getArticleNumber()) && 
+            floristicProductRepository.existsByArticleNumber(floristicProductDto.getArticleNumber())) {
+            throw new IllegalArgumentException("Product with article number " + floristicProductDto.getArticleNumber() + " already exists");
+        }
+
+        floristicProductMapper.updateFloristicProductFromDto(floristicProductDto, floristicProduct);
+        
+        // Update status based on quantity if status is not provided
+        if (floristicProductDto.getStatus() == null) {
+            floristicProduct.setStatus(determineProductStatus(floristicProduct.getQuantity()));
+        }
+
+        FloristicProduct updatedProduct = floristicProductRepository.save(floristicProduct);
+        return floristicProductMapper.toDto(updatedProduct);
+    }
+
+    @Transactional
+    public void deleteFloristicProduct(Long id) {
+        if (!floristicProductRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Floristic product not found with id: " + id);
+        }
+        floristicProductRepository.deleteById(id);
+    }
+    
+    @Transactional
+    public FloristicProductDto updateFloristicProductQuantity(Long id, Integer quantity) {
+        FloristicProduct floristicProduct = floristicProductRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Floristic product not found with id: " + id));
+        
+        floristicProduct.setQuantity(quantity);
+        floristicProduct.setStatus(determineProductStatus(quantity));
+        
+        FloristicProduct updatedProduct = floristicProductRepository.save(floristicProduct);
+        return floristicProductMapper.toDto(updatedProduct);
+    }
+    
+    private ProductStatus determineProductStatus(Integer quantity) {
+        if (quantity == null || quantity == 0) {
+            return ProductStatus.OUT_OF_STOCK;
+        } else if (quantity < 5) {
+            return ProductStatus.LOW_STOCK;
+        } else if (quantity < 3) {
+            return ProductStatus.CRITICAL;
+        } else {
+            return ProductStatus.AVAILABLE;
+        }
+    }
+}

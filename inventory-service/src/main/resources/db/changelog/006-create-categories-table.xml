@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="006-create-categories-table" author="inventory-service">
+        <comment>Создание таблицы категорий товаров</comment>
+        
+        <createTable tableName="categories">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" primaryKeyName="pk_categories" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints unique="true" uniqueConstraintName="uk_category_name" nullable="false"/>
+            </column>
+            <column name="description" type="varchar(500)"/>
+            <column name="is_floristic" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        
+        <createSequence sequenceName="categories_seq" incrementBy="1" startValue="1"/>
+        
+        <addAutoIncrement 
+            tableName="categories"
+            columnName="id"
+            columnDataType="bigint"
+            incrementBy="1"
+            startWith="1"/>
+            
+        <!-- Добавление индекса для быстрого поиска по имени категории -->
+        <createIndex indexName="idx_category_name" tableName="categories">
+            <column name="name"/>
+        </createIndex>
+        
+        <!-- Добавление индекса для быстрого поиска флористических категорий -->
+        <createIndex indexName="idx_category_is_floristic" tableName="categories">
+            <column name="is_floristic"/>
+        </createIndex>
+        
+        <!-- Добавление базовых категорий -->
+        <insert tableName="categories">
+            <column name="name" value="Цветы"/>
+            <column name="description" value="Живые и искусственные цветы для букетов"/>
+            <column name="is_floristic" valueBoolean="true"/>
+        </insert>
+        
+        <insert tableName="categories">
+            <column name="name" value="Зелень"/>
+            <column name="description" value="Различные виды зелени для букетов"/>
+            <column name="is_floristic" valueBoolean="true"/>
+        </insert>
+        
+        <insert tableName="categories">
+            <column name="name" value="Ленты"/>
+            <column name="description" value="Декоративные ленты для украшения букетов"/>
+            <column name="is_floristic" valueBoolean="true"/>
+        </insert>
+        
+        <insert tableName="categories">
+            <column name="name" value="Упаковка"/>
+            <column name="description" value="Материалы для упаковки букетов"/>
+            <column name="is_floristic" valueBoolean="true"/>
+        </insert>
+        
+        <insert tableName="categories">
+            <column name="name" value="Материалы"/>
+            <column name="description" value="Дополнительные материалы для флористики"/>
+            <column name="is_floristic" valueBoolean="true"/>
+        </insert>
+        
+        <insert tableName="categories">
+            <column name="name" value="Разное"/>
+            <column name="description" value="Прочие товары"/>
+            <column name="is_floristic" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

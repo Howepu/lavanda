@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="007-create-products-table" author="inventory-service">
+        <comment>Создание таблицы товаров</comment>
+        
+        <createTable tableName="products">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" primaryKeyName="pk_products" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="article_number" type="varchar(50)">
+                <constraints unique="true" uniqueConstraintName="uk_product_article_number" nullable="false"/>
+            </column>
+            <column name="category_id" type="bigint">
+                <constraints nullable="false"
+                             foreignKeyName="fk_product_category"
+                             references="categories(id)"/>
+            </column>
+            <column name="price" type="decimal(19,2)"/>
+            <column name="quantity" type="int"/>
+            <column name="status" type="varchar(20)" defaultValue="AVAILABLE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="varchar(1000)"/>
+        </createTable>
+        
+        <createSequence sequenceName="products_seq" incrementBy="1" startValue="1"/>
+        
+        <addAutoIncrement 
+            tableName="products"
+            columnName="id"
+            columnDataType="bigint"
+            incrementBy="1"
+            startWith="1"/>
+            
+        <!-- Добавление индексов для быстрого поиска -->
+        <createIndex indexName="idx_product_name" tableName="products">
+            <column name="name"/>
+        </createIndex>
+        
+        <createIndex indexName="idx_product_article_number" tableName="products">
+            <column name="article_number"/>
+        </createIndex>
+        
+        <createIndex indexName="idx_product_category" tableName="products">
+            <column name="category_id"/>
+        </createIndex>
+        
+        <createIndex indexName="idx_product_status" tableName="products">
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

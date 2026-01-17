@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="009-create-bouquet-templates-table" author="inventory-service">
+        <comment>Создание таблицы шаблонов букетов</comment>
+        
+        <createTable tableName="bouquet_templates">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" primaryKeyName="pk_bouquet_templates" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="varchar(1000)"/>
+            <column name="base_price" type="decimal(19,2)"/>
+            <column name="rating" type="double" defaultValue="0.0"/>
+        </createTable>
+        
+        <createSequence sequenceName="bouquet_templates_seq" incrementBy="1" startValue="1"/>
+        
+        <addAutoIncrement 
+            tableName="bouquet_templates"
+            columnName="id"
+            columnDataType="bigint"
+            incrementBy="1"
+            startWith="1"/>
+            
+        <!-- Добавление индекса для быстрого поиска по имени -->
+        <createIndex indexName="idx_bouquet_template_name" tableName="bouquet_templates">
+            <column name="name"/>
+        </createIndex>
+        
+        <!-- Добавление индекса для сортировки по рейтингу -->
+        <createIndex indexName="idx_bouquet_template_rating" tableName="bouquet_templates">
+            <column name="rating"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

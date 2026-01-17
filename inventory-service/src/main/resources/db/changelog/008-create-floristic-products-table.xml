@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="008-create-floristic-products-table" author="inventory-service">
+        <comment>Создание таблицы флористических товаров</comment>
+        
+        <createTable tableName="floristic_products">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" primaryKeyName="pk_floristic_products" nullable="false"
+                             foreignKeyName="fk_floristic_product_product"
+                             references="products(id)"/>
+            </column>
+            <column name="measurement_unit" type="varchar(20)"/>
+            <column name="season" type="varchar(20)" defaultValue="ALL_YEAR"/>
+            <column name="freshness_days" type="int"/>
+            <column name="min_stock" type="decimal(19,2)"/>
+            <column name="is_seasonal" type="boolean" defaultValueBoolean="false"/>
+        </createTable>
+        
+        <!-- Добавление индексов для быстрого поиска -->
+        <createIndex indexName="idx_floristic_product_season" tableName="floristic_products">
+            <column name="season"/>
+        </createIndex>
+        
+        <createIndex indexName="idx_floristic_product_seasonal" tableName="floristic_products">
+            <column name="is_seasonal"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>
