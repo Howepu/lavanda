@@ -67,7 +67,7 @@
             baseTableName="freshness_calendar" 
             baseColumnNames="flower_id"
             constraintName="fk_freshness_calendar_flower"
-            referencedTableName="flowers"
+            referencedTableName="products"
             referencedColumnNames="id"
             onDelete="CASCADE"/>
 
@@ -92,38 +92,21 @@
             COMMENT ON COLUMN freshness_calendar.updated_at IS 'Дата и время последнего обновления';
         </sql>
 
-        <!-- Триггер для автоматического обновления updated_at -->
-        <sql>
+        <!-- Триггер для автоматического обновления updated_at и ограничения -->
+        <sql splitStatements="false">
             CREATE TRIGGER update_freshness_calendar_updated_at 
                 BEFORE UPDATE ON freshness_calendar 
                 FOR EACH ROW 
                 EXECUTE FUNCTION update_updated_at_column();
+
+            -- Ограничения
+            ALTER TABLE freshness_calendar ADD CONSTRAINT chk_freshness_quantity_positive CHECK (quantity > 0);
+            ALTER TABLE freshness_calendar ADD CONSTRAINT chk_freshness_expiry_after_delivery CHECK (expiry_date >= delivery_date);
+            ALTER TABLE freshness_calendar ADD CONSTRAINT chk_freshness_discount_valid CHECK (discount_percentage >= 0 AND discount_percentage &lt;= 100);
+            ALTER TABLE freshness_calendar ADD CONSTRAINT chk_freshness_temperature_valid CHECK (temperature_celsius IS NULL OR (temperature_celsius >= -20 AND temperature_celsius &lt;= 50));
+            ALTER TABLE freshness_calendar ADD CONSTRAINT chk_freshness_humidity_valid CHECK (humidity_percentage IS NULL OR (humidity_percentage >= 0 AND humidity_percentage &lt;= 100));
+            ALTER TABLE freshness_calendar ADD CONSTRAINT chk_freshness_sold_date_valid CHECK (sold_date IS NULL OR (is_sold = true AND sold_date >= delivery_date));
         </sql>
-
-        <!-- Ограничения -->
-        <addCheckConstraint tableName="freshness_calendar" constraintName="chk_freshness_quantity_positive">
-            <checkCondition>quantity > 0</checkCondition>
-        </addCheckConstraint>
-
-        <addCheckConstraint tableName="freshness_calendar" constraintName="chk_freshness_expiry_after_delivery">
-            <checkCondition>expiry_date >= delivery_date</checkCondition>
-        </addCheckConstraint>
-
-        <addCheckConstraint tableName="freshness_calendar" constraintName="chk_freshness_discount_valid">
-            <checkCondition>discount_percentage >= 0 AND discount_percentage <= 100</checkCondition>
-        </addCheckConstraint>
-
-        <addCheckConstraint tableName="freshness_calendar" constraintName="chk_freshness_temperature_valid">
-            <checkCondition>temperature_celsius IS NULL OR (temperature_celsius >= -20 AND temperature_celsius <= 50)</checkCondition>
-        </addCheckConstraint>
-
-        <addCheckConstraint tableName="freshness_calendar" constraintName="chk_freshness_humidity_valid">
-            <checkCondition>humidity_percentage IS NULL OR (humidity_percentage >= 0 AND humidity_percentage <= 100)</checkCondition>
-        </addCheckConstraint>
-
-        <addCheckConstraint tableName="freshness_calendar" constraintName="chk_freshness_sold_date_valid">
-            <checkCondition>sold_date IS NULL OR (is_sold = true AND sold_date >= delivery_date)</checkCondition>
-        </addCheckConstraint>
 
     </changeSet>
 

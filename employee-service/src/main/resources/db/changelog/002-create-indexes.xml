@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="002-create-indexes" author="lavanda">
+        <comment>Создание индексов для таблицы сотрудников</comment>
+        
+        <!-- Индекс по отделу -->
+        <createIndex indexName="idx_employees_department" tableName="employees">
+            <column name="department"/>
+        </createIndex>
+        
+        <!-- Индекс по статусу -->
+        <createIndex indexName="idx_employees_status" tableName="employees">
+            <column name="status"/>
+        </createIndex>
+        
+        <!-- Индекс по дате найма -->
+        <createIndex indexName="idx_employees_hire_date" tableName="employees">
+            <column name="hire_date"/>
+        </createIndex>
+        
+        <!-- Составной индекс для поиска активных сотрудников по отделу -->
+        <createIndex indexName="idx_employees_department_status" tableName="employees">
+            <column name="department"/>
+            <column name="status"/>
+        </createIndex>
+        
+        <!-- Индекс для полнотекстового поиска по имени -->
+        <createIndex indexName="idx_employees_full_name" tableName="employees">
+            <column name="full_name"/>
+        </createIndex>
+        
+        <rollback>
+            <dropIndex indexName="idx_employees_full_name" tableName="employees"/>
+            <dropIndex indexName="idx_employees_department_status" tableName="employees"/>
+            <dropIndex indexName="idx_employees_hire_date" tableName="employees"/>
+            <dropIndex indexName="idx_employees_status" tableName="employees"/>
+            <dropIndex indexName="idx_employees_department" tableName="employees"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

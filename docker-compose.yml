@@ -10,7 +10,7 @@ services:
       POSTGRES_DB: lavanda
       POSTGRES_USER: lavanda_user
       POSTGRES_PASSWORD: lavanda_password
-      POSTGRES_MULTIPLE_DATABASES: lavanda_orders,lavanda_inventory,lavanda_finance
+      POSTGRES_MULTIPLE_DATABASES: lavanda_orders,lavanda_inventory,lavanda_finance,lavanda_employees,lavanda_discounts
     ports:
       - "5433:5432"
     volumes:

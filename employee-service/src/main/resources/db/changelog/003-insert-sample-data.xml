@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="003-insert-sample-data" author="lavanda" context="dev">
+        <comment>Вставка тестовых данных сотрудников</comment>
+        
+        <!-- Анна Смирнова - Флорист -->
+        <insert tableName="employees">
+            <column name="full_name" value="Анна Смирнова"/>
+            <column name="position" value="Флорист"/>
+            <column name="department" value="PRODUCTION"/>
+            <column name="email" value="anna.smirnova@company.com"/>
+            <column name="phone" value="+7 (999) 111-22-33"/>
+            <column name="salary" value="45000.00"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="hire_date" value="2023-03-15"/>
+        </insert>
+        
+        <!-- Михаил Петров - Курьер -->
+        <insert tableName="employees">
+            <column name="full_name" value="Михаил Петров"/>
+            <column name="position" value="Курьер"/>
+            <column name="department" value="DELIVERY"/>
+            <column name="email" value="mikhail.petrov@company.com"/>
+            <column name="phone" value="+7 (999) 222-33-44"/>
+            <column name="salary" value="35000.00"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="hire_date" value="2023-06-01"/>
+        </insert>
+        
+        <!-- Елена Козлова - Менеджер по продажам -->
+        <insert tableName="employees">
+            <column name="full_name" value="Елена Козлова"/>
+            <column name="position" value="Менеджер по продажам"/>
+            <column name="department" value="SALES"/>
+            <column name="email" value="elena.kozlova@company.com"/>
+            <column name="phone" value="+7 (999) 333-44-55"/>
+            <column name="salary" value="55000.00"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="hire_date" value="2022-11-10"/>
+        </insert>
+        
+        <!-- Дмитрий Волков - Администратор -->
+        <insert tableName="employees">
+            <column name="full_name" value="Дмитрий Волков"/>
+            <column name="position" value="Администратор"/>
+            <column name="department" value="MANAGEMENT"/>
+            <column name="email" value="dmitry.volkov@company.com"/>
+            <column name="phone" value="+7 (999) 444-55-66"/>
+            <column name="salary" value="65000.00"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="hire_date" value="2022-01-20"/>
+        </insert>
+        
+        <!-- Ольга Морозова - Бухгалтер (в отпуске) -->
+        <insert tableName="employees">
+            <column name="full_name" value="Ольга Морозова"/>
+            <column name="position" value="Бухгалтер"/>
+            <column name="department" value="FINANCE"/>
+            <column name="email" value="olga.morozova@company.com"/>
+            <column name="phone" value="+7 (999) 555-66-77"/>
+            <column name="salary" value="50000.00"/>
+            <column name="status" value="ON_VACATION"/>
+            <column name="hire_date" value="2023-08-05"/>
+        </insert>
+        
+        <!-- Дополнительные сотрудники -->
+        <insert tableName="employees">
+            <column name="full_name" value="Мария Иванова"/>
+            <column name="position" value="Флорист"/>
+            <column name="department" value="PRODUCTION"/>
+            <column name="email" value="maria.ivanova@company.com"/>
+            <column name="phone" value="+7 (999) 666-77-88"/>
+            <column name="salary" value="42000.00"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="hire_date" value="2024-02-15"/>
+        </insert>
+        
+        <insert tableName="employees">
+            <column name="full_name" value="Алексей Соколов"/>
+            <column name="position" value="Курьер"/>
+            <column name="department" value="DELIVERY"/>
+            <column name="email" value="alexey.sokolov@company.com"/>
+            <column name="phone" value="+7 (999) 777-88-99"/>
+            <column name="salary" value="33000.00"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="hire_date" value="2024-01-10"/>
+        </insert>
+        
+        <insert tableName="employees">
+            <column name="full_name" value="Наталья Федорова"/>
+            <column name="position" value="Старший флорист"/>
+            <column name="department" value="PRODUCTION"/>
+            <column name="email" value="natalia.fedorova@company.com"/>
+            <column name="phone" value="+7 (999) 888-99-00"/>
+            <column name="salary" value="55000.00"/>
+            <column name="status" value="ON_VACATION"/>
+            <column name="hire_date" value="2021-09-01"/>
+        </insert>
+        
+        <rollback>
+            <delete tableName="employees">
+                <where>email IN (
+                    'anna.smirnova@company.com',
+                    'mikhail.petrov@company.com',
+                    'elena.kozlova@company.com',
+                    'dmitry.volkov@company.com',
+                    'olga.morozova@company.com',
+                    'maria.ivanova@company.com',
+                    'alexey.sokolov@company.com',
+                    'natalia.fedorova@company.com'
+                )</where>
+            </delete>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

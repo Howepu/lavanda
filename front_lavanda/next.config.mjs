@@ -1,0 +1,99 @@
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+  images: {
+    unoptimized: true,
+  },
+  async rewrites() {
+    return [
+      // Orders
+      {
+        source: '/api/orders',
+        destination: 'http://localhost:8081/order-service/api/orders',
+      },
+      {
+        source: '/api/orders/:path*',
+        destination: 'http://localhost:8081/order-service/api/orders/:path*',
+      },
+      // Products
+      {
+        source: '/api/products',
+        destination: 'http://localhost:8082/inventory-service/api/products',
+      },
+      {
+        source: '/api/products/:path*',
+        destination: 'http://localhost:8082/inventory-service/api/products/:path*',
+      },
+      // Categories
+      {
+        source: '/api/categories',
+        destination: 'http://localhost:8082/inventory-service/api/categories',
+      },
+      {
+        source: '/api/categories/:path*',
+        destination: 'http://localhost:8082/inventory-service/api/categories/:path*',
+      },
+      // Employees
+      {
+        source: '/api/employees',
+        destination: 'http://localhost:8083/employee-service/api/employees',
+      },
+      {
+        source: '/api/employees/:path*',
+        destination: 'http://localhost:8083/employee-service/api/employees/:path*',
+      },
+      // Discounts
+      {
+        source: '/api/discounts',
+        destination: 'http://localhost:8084/discount-service/api/discounts',
+      },
+      {
+        source: '/api/discounts/:path*',
+        destination: 'http://localhost:8084/discount-service/api/discounts/:path*',
+      },
+      // Analytics
+      {
+        source: '/api/analytics',
+        destination: 'http://localhost:8082/inventory-service/api/analytics',
+      },
+      {
+        source: '/api/analytics/:path*',
+        destination: 'http://localhost:8082/inventory-service/api/analytics/:path*',
+      },
+      // Floristic Products
+      {
+        source: '/api/floristic-products',
+        destination: 'http://localhost:8082/inventory-service/api/floristic-products',
+      },
+      {
+        source: '/api/floristic-products/:path*',
+        destination: 'http://localhost:8082/inventory-service/api/floristic-products/:path*',
+      },
+      // Bouquets
+      {
+        source: '/api/bouquets',
+        destination: 'http://localhost:8082/inventory-service/api/bouquets',
+      },
+      {
+        source: '/api/bouquets/:path*',
+        destination: 'http://localhost:8082/inventory-service/api/bouquets/:path*',
+      },
+      // Freshness Calendar
+      {
+        source: '/api/freshness',
+        destination: 'http://localhost:8082/inventory-service/api/freshness',
+      },
+      {
+        source: '/api/freshness/:path*',
+        destination: 'http://localhost:8082/inventory-service/api/freshness/:path*',
+      },
+    ]
+  },
+}
+
+export default nextConfig

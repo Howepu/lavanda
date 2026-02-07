@@ -90,8 +90,8 @@
             COMMENT ON COLUMN flowers.updated_at IS 'Дата и время последнего обновления';
         </sql>
 
-        <!-- Триггер для автоматического обновления updated_at -->
-        <sql>
+        <!-- Триггер для автоматического обновления updated_at и ограничения -->
+        <sql splitStatements="false">
             CREATE OR REPLACE FUNCTION update_updated_at_column()
             RETURNS TRIGGER AS $$
             BEGIN
@@ -104,24 +104,13 @@
                 BEFORE UPDATE ON flowers 
                 FOR EACH ROW 
                 EXECUTE FUNCTION update_updated_at_column();
+
+            -- Ограничения
+            ALTER TABLE flowers ADD CONSTRAINT chk_flowers_price_positive CHECK (price_per_piece > 0);
+            ALTER TABLE flowers ADD CONSTRAINT chk_flowers_stock_non_negative CHECK (stock_quantity >= 0);
+            ALTER TABLE flowers ADD CONSTRAINT chk_flowers_reserved_non_negative CHECK (reserved_quantity >= 0);
+            ALTER TABLE flowers ADD CONSTRAINT chk_flowers_reserved_not_exceed_stock CHECK (reserved_quantity &lt;= stock_quantity);
         </sql>
-
-        <!-- Ограничения -->
-        <addCheckConstraint tableName="flowers" constraintName="chk_flowers_price_positive">
-            <checkCondition>price_per_piece > 0</checkCondition>
-        </addCheckConstraint>
-
-        <addCheckConstraint tableName="flowers" constraintName="chk_flowers_stock_non_negative">
-            <checkCondition>stock_quantity >= 0</checkCondition>
-        </addCheckConstraint>
-
-        <addCheckConstraint tableName="flowers" constraintName="chk_flowers_reserved_non_negative">
-            <checkCondition>reserved_quantity >= 0</checkCondition>
-        </addCheckConstraint>
-
-        <addCheckConstraint tableName="flowers" constraintName="chk_flowers_reserved_not_exceed_stock">
-            <checkCondition>reserved_quantity &lt;= stock_quantity</checkCondition>
-        </addCheckConstraint>
 
     </changeSet>
 

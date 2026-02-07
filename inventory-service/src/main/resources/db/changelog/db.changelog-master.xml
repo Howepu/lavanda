@@ -22,5 +22,11 @@
     <include file="db/changelog/010-create-bouquet-template-items-table.xml"/>
     <include file="db/changelog/011-create-bouquets-table.xml"/>
     <include file="db/changelog/012-create-bouquet-items-table.xml"/>
+    
+    <!-- Добавление тестовых данных товаров -->
+    <include file="db/changelog/013-insert-products-sample-data.xml"/>
+    
+    <!-- Добавление тестовых данных календаря свежести -->
+    <include file="db/changelog/014-insert-freshness-calendar-sample-data.xml"/>
 
 </databaseChangeLog>

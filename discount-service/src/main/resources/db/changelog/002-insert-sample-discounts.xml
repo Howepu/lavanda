@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="002-insert-sample-discounts" author="lavanda-dev">
+        <comment>Добавление тестовых данных для скидок</comment>
+        
+        <!-- Весенняя распродажа - активная процентная скидка -->
+        <insert tableName="discounts">
+            <column name="name" value="Весенняя распродажа"/>
+            <column name="promo_code" value="SPRING25"/>
+            <column name="discount_type" value="PERCENTAGE"/>
+            <column name="discount_value" value="25.00"/>
+            <column name="start_date" value="2026-03-01"/>
+            <column name="end_date" value="2026-03-31"/>
+            <column name="usage_limit" value="500"/>
+            <column name="usage_count" value="156"/>
+            <column name="description" value="Весенняя скидка 25% на все товары"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="min_order_amount" value="1000.00"/>
+        </insert>
+
+        <!-- Скидка для VIP клиентов - активная процентная скидка -->
+        <insert tableName="discounts">
+            <column name="name" value="Скидка для VIP клиентов"/>
+            <column name="promo_code" value="VIP15"/>
+            <column name="discount_type" value="PERCENTAGE"/>
+            <column name="discount_value" value="15.00"/>
+            <column name="start_date" value="2026-01-01"/>
+            <column name="end_date" value="2026-12-31"/>
+            <column name="usage_count" value="89"/>
+            <column name="description" value="Постоянная скидка 15% для VIP клиентов"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+
+        <!-- Фиксированная скидка - приостановлена -->
+        <insert tableName="discounts">
+            <column name="name" value="Фиксированная скидка"/>
+            <column name="promo_code" value="SAVE500"/>
+            <column name="discount_type" value="FIXED_AMOUNT"/>
+            <column name="discount_value" value="500.00"/>
+            <column name="start_date" value="2026-02-15"/>
+            <column name="end_date" value="2026-04-15"/>
+            <column name="usage_limit" value="100"/>
+            <column name="usage_count" value="23"/>
+            <column name="description" value="Скидка 500 рублей на заказ от 3000 рублей"/>
+            <column name="status" value="PAUSED"/>
+            <column name="min_order_amount" value="3000.00"/>
+        </insert>
+
+        <!-- Скидка на букеты -->
+        <insert tableName="discounts">
+            <column name="name" value="Скидка на букеты"/>
+            <column name="promo_code" value="BOUQUET20"/>
+            <column name="discount_type" value="PERCENTAGE"/>
+            <column name="discount_value" value="20.00"/>
+            <column name="start_date" value="2026-02-01"/>
+            <column name="end_date" value="2026-02-28"/>
+            <column name="usage_limit" value="200"/>
+            <column name="usage_count" value="45"/>
+            <column name="description" value="Скидка 20% на все букеты"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="category_name" value="Букеты"/>
+            <column name="max_discount_amount" value="2000.00"/>
+        </insert>
+
+        <!-- Запланированная скидка на 8 марта -->
+        <insert tableName="discounts">
+            <column name="name" value="8 Марта"/>
+            <column name="promo_code" value="MARCH8"/>
+            <column name="discount_type" value="PERCENTAGE"/>
+            <column name="discount_value" value="10.00"/>
+            <column name="start_date" value="2026-03-06"/>
+            <column name="end_date" value="2026-03-08"/>
+            <column name="usage_limit" value="1000"/>
+            <column name="usage_count" value="0"/>
+            <column name="description" value="Праздничная скидка к 8 марта"/>
+            <column name="status" value="SCHEDULED"/>
+        </insert>
+
+        <!-- Новогодняя скидка - истекла -->
+        <insert tableName="discounts">
+            <column name="name" value="Новогодняя акция"/>
+            <column name="promo_code" value="NEWYEAR2026"/>
+            <column name="discount_type" value="PERCENTAGE"/>
+            <column name="discount_value" value="30.00"/>
+            <column name="start_date" value="2025-12-20"/>
+            <column name="end_date" value="2026-01-10"/>
+            <column name="usage_limit" value="300"/>
+            <column name="usage_count" value="287"/>
+            <column name="description" value="Новогодняя скидка 30%"/>
+            <column name="status" value="EXPIRED"/>
+            <column name="max_discount_amount" value="3000.00"/>
+        </insert>
+
+    </changeSet>
+
+</databaseChangeLog>

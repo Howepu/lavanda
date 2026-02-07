@@ -31,3 +31,20 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Node ###
+node_modules/
+.next/
+out/
+
+### Logs ###
+logs/
+*.log
+
+### Frontend build artifacts ###
+front_lavanda/.next/
+front_lavanda/node_modules/
+
+### Misc ###
+check-html.bat
+check-server.bat

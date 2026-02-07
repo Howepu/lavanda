@@ -20,6 +20,8 @@
     <modules>
         <module>inventory-service</module>
         <module>order-service</module>
+        <module>employee-service</module>
+        <module>discount-service</module>
     </modules>
 
     <properties>

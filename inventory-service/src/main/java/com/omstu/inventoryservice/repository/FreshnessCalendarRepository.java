@@ -1,0 +1,35 @@
+package com.omstu.inventoryservice.repository;
+
+import com.omstu.inventoryservice.model.FreshnessCalendar;
+import com.omstu.inventoryservice.model.FreshnessStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@Repository
+public interface FreshnessCalendarRepository extends JpaRepository<FreshnessCalendar, Long> {
+
+    List<FreshnessCalendar> findByFreshnessStatus(FreshnessStatus status);
+
+    List<FreshnessCalendar> findByIsSoldFalse();
+
+    List<FreshnessCalendar> findByIsSoldFalseAndFreshnessStatus(FreshnessStatus status);
+
+    @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.isSold = false AND fc.expiryDate BETWEEN :startDate AND :endDate ORDER BY fc.expiryDate ASC")
+    List<FreshnessCalendar> findExpiringSoon(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
+
+    @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.isSold = false AND fc.expiryDate < :date")
+    List<FreshnessCalendar> findExpired(@Param("date") LocalDate date);
+
+    @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.isSold = false ORDER BY fc.expiryDate ASC")
+    List<FreshnessCalendar> findAllUnsoldOrderByExpiry();
+
+    List<FreshnessCalendar> findByFlowerId(Long flowerId);
+
+    @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.isSold = false AND fc.freshnessStatus IN :statuses ORDER BY fc.expiryDate ASC")
+    List<FreshnessCalendar> findByStatusIn(@Param("statuses") List<FreshnessStatus> statuses);
+}

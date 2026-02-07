@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="013-insert-products-sample-data" author="inventory-service">
+        <comment>Добавление тестовых товаров в таблицу products</comment>
+
+        <!-- Цветы (категория ID 1) -->
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Роза красная 'Престиж'"/>
+            <column name="article_number" value="FL-R-001"/>
+            <column name="category_id" value="1"/>
+            <column name="price" value="150.00"/>
+            <column name="quantity" value="50"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Классическая красная роза высшего качества, длина стебля 70см"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Роза белая 'Снежная королева'"/>
+            <column name="article_number" value="FL-R-002"/>
+            <column name="category_id" value="1"/>
+            <column name="price" value="160.00"/>
+            <column name="quantity" value="35"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Элегантные белые розы для свадебных букетов"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Роза розовая 'Нежность'"/>
+            <column name="article_number" value="FL-R-003"/>
+            <column name="category_id" value="1"/>
+            <column name="price" value="145.00"/>
+            <column name="quantity" value="42"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Нежные розовые розы с тонким ароматом"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Тюльпан розовый"/>
+            <column name="article_number" value="FL-T-001"/>
+            <column name="category_id" value="1"/>
+            <column name="price" value="80.00"/>
+            <column name="quantity" value="100"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Голландские тюльпаны нежно-розового цвета"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Тюльпан желтый"/>
+            <column name="article_number" value="FL-T-002"/>
+            <column name="category_id" value="1"/>
+            <column name="price" value="75.00"/>
+            <column name="quantity" value="85"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Яркие желтые тюльпаны для весенних букетов"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Лилия белая"/>
+            <column name="article_number" value="FL-L-001"/>
+            <column name="category_id" value="1"/>
+            <column name="price" value="200.00"/>
+            <column name="quantity" value="28"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Ароматные белые лилии премиум класса"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Хризантема кустовая белая"/>
+            <column name="article_number" value="FL-C-001"/>
+            <column name="category_id" value="1"/>
+            <column name="price" value="120.00"/>
+            <column name="quantity" value="45"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Маленькие белые хризантемы для композиций"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Гербера розовая"/>
+            <column name="article_number" value="FL-G-001"/>
+            <column name="category_id" value="1"/>
+            <column name="price" value="95.00"/>
+            <column name="quantity" value="60"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Яркие герберы с крупными соцветиями"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Пион белый"/>
+            <column name="article_number" value="FL-P-001"/>
+            <column name="category_id" value="1"/>
+            <column name="price" value="250.00"/>
+            <column name="quantity" value="8"/>
+            <column name="status" value="LOW_STOCK"/>
+            <column name="description" value="Роскошные белые пионы, сезонный товар"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Орхидея фаленопсис"/>
+            <column name="article_number" value="FL-O-001"/>
+            <column name="category_id" value="1"/>
+            <column name="price" value="350.00"/>
+            <column name="quantity" value="15"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Экзотические орхидеи в горшках"/>
+        </insert>
+
+        <!-- Зелень (категория ID 2) -->
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Эвкалипт"/>
+            <column name="article_number" value="GR-E-001"/>
+            <column name="category_id" value="2"/>
+            <column name="price" value="50.00"/>
+            <column name="quantity" value="120"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Свежая зелень эвкалипта для композиций"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Папоротник"/>
+            <column name="article_number" value="GR-F-001"/>
+            <column name="category_id" value="2"/>
+            <column name="price" value="40.00"/>
+            <column name="quantity" value="95"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Зеленый папоротник для объема букетов"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Аспидистра"/>
+            <column name="article_number" value="GR-A-001"/>
+            <column name="category_id" value="2"/>
+            <column name="price" value="35.00"/>
+            <column name="quantity" value="80"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Широкие листья для декора"/>
+        </insert>
+
+        <!-- Ленты (категория ID 3) -->
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Лента атласная красная 5см"/>
+            <column name="article_number" value="RB-S-001"/>
+            <column name="category_id" value="3"/>
+            <column name="price" value="25.00"/>
+            <column name="quantity" value="200"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Атласная лента шириной 5см, продается метрами"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Лента органза белая 7см"/>
+            <column name="article_number" value="RB-O-001"/>
+            <column name="category_id" value="3"/>
+            <column name="price" value="30.00"/>
+            <column name="quantity" value="150"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Прозрачная лента из органзы для романтичных букетов"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Лента крафтовая с кружевом"/>
+            <column name="article_number" value="RB-K-001"/>
+            <column name="category_id" value="3"/>
+            <column name="price" value="35.00"/>
+            <column name="quantity" value="100"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Эко-стиль: крафтовая лента с кружевным краем"/>
+        </insert>
+
+        <!-- Упаковка (категория ID 4) -->
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Крафт-бумага натуральная"/>
+            <column name="article_number" value="PK-K-001"/>
+            <column name="category_id" value="4"/>
+            <column name="price" value="15.00"/>
+            <column name="quantity" value="300"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Натуральная крафт-бумага для упаковки, лист 60x80см"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Пленка прозрачная флористическая"/>
+            <column name="article_number" value="PK-F-001"/>
+            <column name="category_id" value="4"/>
+            <column name="price" value="20.00"/>
+            <column name="quantity" value="250"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Прозрачная пленка для защиты букетов"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Сетка декоративная розовая"/>
+            <column name="article_number" value="PK-M-001"/>
+            <column name="category_id" value="4"/>
+            <column name="price" value="18.00"/>
+            <column name="quantity" value="180"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Декоративная сетка для объемных букетов"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Коробка шляпная круглая"/>
+            <column name="article_number" value="PK-B-001"/>
+            <column name="category_id" value="4"/>
+            <column name="price" value="120.00"/>
+            <column name="quantity" value="50"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Круглая коробка для композиций, диаметр 25см"/>
+        </insert>
+
+        <!-- Материалы (категория ID 5) -->
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Оазис флористический"/>
+            <column name="article_number" value="MT-O-001"/>
+            <column name="category_id" value="5"/>
+            <column name="price" value="45.00"/>
+            <column name="quantity" value="75"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Флористическая губка для композиций"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Проволока флористическая 0.8мм"/>
+            <column name="article_number" value="MT-W-001"/>
+            <column name="category_id" value="5"/>
+            <column name="price" value="55.00"/>
+            <column name="quantity" value="90"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Зеленая проволока для крепления элементов"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Тейп-лента зеленая"/>
+            <column name="article_number" value="MT-T-001"/>
+            <column name="category_id" value="5"/>
+            <column name="price" value="40.00"/>
+            <column name="quantity" value="110"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Флористическая тейп-лента для обмотки стеблей"/>
+        </insert>
+
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Секатор профессиональный"/>
+            <column name="article_number" value="MT-S-001"/>
+            <column name="category_id" value="5"/>
+            <column name="price" value="450.00"/>
+            <column name="quantity" value="12"/>
+            <column name="status" value="AVAILABLE"/>
+            <column name="description" value="Профессиональный флористический секатор"/>
+        </insert>
+
+        <!-- Товар со статусом OUT_OF_STOCK -->
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Роза голубая 'Мечта'"/>
+            <column name="article_number" value="FL-R-999"/>
+            <column name="category_id" value="1"/>
+            <column name="price" value="300.00"/>
+            <column name="quantity" value="0"/>
+            <column name="status" value="OUT_OF_STOCK"/>
+            <column name="description" value="Редкая голубая роза, ожидается поставка"/>
+        </insert>
+
+        <!-- Товар со статусом DISCONTINUED -->
+        <insert tableName="products">
+            <column name="dtype" value="Product"/>
+            <column name="name" value="Лента с пайетками золотая"/>
+            <column name="article_number" value="RB-G-999"/>
+            <column name="category_id" value="3"/>
+            <column name="price" value="50.00"/>
+            <column name="quantity" value="5"/>
+            <column name="status" value="CRITICAL"/>
+            <column name="description" value="Снято с производства, остатки"/>
+        </insert>
+
+    </changeSet>
+</databaseChangeLog>

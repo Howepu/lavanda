@@ -1,0 +1,84 @@
+spring:
+  application:
+    name: discount-service
+  
+  # Конфигурация базы данных
+  datasource:
+    url: jdbc:postgresql://localhost:5433/lavanda_discounts
+    username: ${DB_USERNAME:lavanda_user}
+    password: ${DB_PASSWORD:lavanda_password}
+    driver-class-name: org.postgresql.Driver
+    
+  # Настройки JPA и Hibernate
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        use_sql_comments: true
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
+        
+  # Настройки Liquibase
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    enabled: true
+    
+  # Настройки Jackson для JSON
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: Asia/Omsk
+    
+# Настройки сервера
+server:
+  port: 8084
+  servlet:
+    context-path: /discount-service
+    
+# Настройки логирования
+logging:
+  level:
+    com.omstu.lavanda.discount: DEBUG
+    org.springframework.web: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/discount-service.log
+    
+# Настройки управления и мониторинга
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+  info:
+    env:
+      enabled: true
+
+# Информация о приложении
+info:
+  app:
+    name: LAVANDA Discount Service
+    description: Сервис управления скидками и промокодами
+    version: 0.0.1-SNAPSHOT
+
+# Настройки OpenAPI/Swagger
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha

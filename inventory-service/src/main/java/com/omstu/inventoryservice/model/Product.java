@@ -9,6 +9,9 @@ import java.math.BigDecimal;
 
 @Entity
 @Table(name = "products")
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+@DiscriminatorColumn(name = "dtype", discriminatorType = DiscriminatorType.STRING)
+@DiscriminatorValue("Product")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

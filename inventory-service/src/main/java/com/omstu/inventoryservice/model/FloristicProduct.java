@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 
 @Entity
+@DiscriminatorValue("FloristicProduct")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
