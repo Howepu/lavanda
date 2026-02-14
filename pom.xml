@@ -22,6 +22,7 @@
         <module>order-service</module>
         <module>employee-service</module>
         <module>discount-service</module>
+        <module>bouquet-service</module>
     </modules>
 
     <properties>

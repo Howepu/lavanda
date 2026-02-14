@@ -8,6 +8,7 @@ export const API_CONFIG = {
   INVENTORY_SERVICE: typeof window !== 'undefined' ? '' : (process.env.NEXT_PUBLIC_INVENTORY_SERVICE_URL || 'http://localhost:8082/inventory-service'),
   EMPLOYEE_SERVICE: typeof window !== 'undefined' ? '' : (process.env.NEXT_PUBLIC_EMPLOYEE_SERVICE_URL || 'http://localhost:8083/employee-service'),
   DISCOUNT_SERVICE: typeof window !== 'undefined' ? '' : (process.env.NEXT_PUBLIC_DISCOUNT_SERVICE_URL || 'http://localhost:8084/discount-service'),
+  BOUQUET_SERVICE: typeof window !== 'undefined' ? '' : (process.env.NEXT_PUBLIC_BOUQUET_SERVICE_URL || 'http://localhost:8085/bouquet-service'),
 } as const
 
 // API Endpoints
@@ -16,13 +17,19 @@ export const ENDPOINTS = {
   ORDERS: '/api/orders',
   ORDER_STATISTICS: '/api/orders/statistics',
   
-  // Inventory Service
+  // Inventory Service (Сырьё/Материалы)
+  MATERIALS: '/api/floristic-products',
+  MATERIAL_CATEGORIES: '/api/categories',
   PRODUCTS: '/api/products',
   CATEGORIES: '/api/categories',
-  BOUQUETS: '/api/bouquets',
   FLORISTIC_PRODUCTS: '/api/floristic-products',
   ANALYTICS: '/api/analytics',
   
+  // Bouquet Service (Готовая продукция)
+  BOUQUET_TEMPLATES: '/api/bouquet-templates',
+  BOUQUET_CATEGORIES: '/api/bouquet-categories',
+  BOUQUETS: '/api/bouquets',
+
   // Employee Service
   EMPLOYEES: '/api/employees',
   DEPARTMENTS: '/api/employees/departments',

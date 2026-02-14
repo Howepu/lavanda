@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Демо-данные: Шаблоны букетов -->
+    <changeSet id="007-insert-bouquet-templates" author="lavanda">
+        <!-- Свадебный букет "Нежность" -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Нежность'"/>
+            <column name="article_number" value="BQ-00001"/>
+            <column name="description" value="Нежный свадебный букет из белых роз и эустомы с зеленью эвкалипта"/>
+            <column name="category_id" value="1"/>
+            <column name="base_price" value="4500"/>
+            <column name="cost_price" value="2250"/>
+            <column name="markup_percent" value="100"/>
+            <column name="rating" value="4.9"/>
+            <column name="sales_count" value="156"/>
+            <column name="assembly_time_minutes" value="45"/>
+            <column name="complexity_level" value="3"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="false"/>
+        </insert>
+
+        <!-- Праздничный букет "Яркий день" -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Яркий день'"/>
+            <column name="article_number" value="BQ-00002"/>
+            <column name="description" value="Яркий праздничный букет из разноцветных тюльпанов"/>
+            <column name="category_id" value="2"/>
+            <column name="base_price" value="2800"/>
+            <column name="cost_price" value="1400"/>
+            <column name="markup_percent" value="100"/>
+            <column name="rating" value="4.7"/>
+            <column name="sales_count" value="234"/>
+            <column name="assembly_time_minutes" value="20"/>
+            <column name="complexity_level" value="1"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="true"/>
+            <column name="season" value="SPRING"/>
+        </insert>
+
+        <!-- Повседневный букет "Летний бриз" -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Летний бриз'"/>
+            <column name="article_number" value="BQ-00003"/>
+            <column name="description" value="Легкий летний букет из полевых цветов и ромашек"/>
+            <column name="category_id" value="3"/>
+            <column name="base_price" value="1800"/>
+            <column name="cost_price" value="800"/>
+            <column name="markup_percent" value="125"/>
+            <column name="rating" value="4.5"/>
+            <column name="sales_count" value="312"/>
+            <column name="assembly_time_minutes" value="15"/>
+            <column name="complexity_level" value="1"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="true"/>
+            <column name="season" value="SUMMER"/>
+        </insert>
+
+        <!-- Композиция "Роскошь" -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Композиция 'Роскошь'"/>
+            <column name="article_number" value="BQ-00004"/>
+            <column name="description" value="Роскошная композиция в шляпной коробке из пионовидных роз"/>
+            <column name="category_id" value="4"/>
+            <column name="base_price" value="8500"/>
+            <column name="cost_price" value="4000"/>
+            <column name="markup_percent" value="112.5"/>
+            <column name="rating" value="5.0"/>
+            <column name="sales_count" value="89"/>
+            <column name="assembly_time_minutes" value="60"/>
+            <column name="complexity_level" value="4"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="false"/>
+        </insert>
+
+        <!-- Букет "101 роза" -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет '101 роза'"/>
+            <column name="article_number" value="BQ-00005"/>
+            <column name="description" value="Великолепный букет из 101 красной розы - лучший подарок для любимой"/>
+            <column name="category_id" value="2"/>
+            <column name="base_price" value="15000"/>
+            <column name="cost_price" value="8000"/>
+            <column name="markup_percent" value="87.5"/>
+            <column name="rating" value="4.95"/>
+            <column name="sales_count" value="67"/>
+            <column name="assembly_time_minutes" value="90"/>
+            <column name="complexity_level" value="5"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="false"/>
+        </insert>
+
+        <!-- Мини-букет "Комплимент" -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Мини-букет 'Комплимент'"/>
+            <column name="article_number" value="BQ-00006"/>
+            <column name="description" value="Небольшой изящный букет - отличный комплимент"/>
+            <column name="category_id" value="3"/>
+            <column name="base_price" value="990"/>
+            <column name="cost_price" value="450"/>
+            <column name="markup_percent" value="120"/>
+            <column name="rating" value="4.3"/>
+            <column name="sales_count" value="567"/>
+            <column name="assembly_time_minutes" value="10"/>
+            <column name="complexity_level" value="1"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="false"/>
+        </insert>
+
+        <!-- Букет "Осенний вальс" -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Осенний вальс'"/>
+            <column name="article_number" value="BQ-00007"/>
+            <column name="description" value="Теплый осенний букет с хризантемами и сухоцветами"/>
+            <column name="category_id" value="3"/>
+            <column name="base_price" value="2200"/>
+            <column name="cost_price" value="1000"/>
+            <column name="markup_percent" value="120"/>
+            <column name="rating" value="4.6"/>
+            <column name="sales_count" value="145"/>
+            <column name="assembly_time_minutes" value="25"/>
+            <column name="complexity_level" value="2"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="true"/>
+            <column name="season" value="AUTUMN"/>
+        </insert>
+
+        <!-- Зимний букет "Снежная королева" -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Снежная королева'"/>
+            <column name="article_number" value="BQ-00008"/>
+            <column name="description" value="Элегантный зимний букет из белых цветов с серебристой зеленью"/>
+            <column name="category_id" value="2"/>
+            <column name="base_price" value="3800"/>
+            <column name="cost_price" value="1800"/>
+            <column name="markup_percent" value="111"/>
+            <column name="rating" value="4.8"/>
+            <column name="sales_count" value="98"/>
+            <column name="assembly_time_minutes" value="35"/>
+            <column name="complexity_level" value="3"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="true"/>
+            <column name="season" value="WINTER"/>
+        </insert>
+    </changeSet>
+
+    <!-- Демо-данные: Ингредиенты для букета "Нежность" (BQ-00001) -->
+    <changeSet id="008-insert-bouquet-ingredients" author="lavanda">
+        <!-- Букет "Нежность" -->
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="1"/>
+            <column name="material_id" value="1"/>
+            <column name="material_name" value="Роза белая Эквадор"/>
+            <column name="material_article" value="FL-001"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="11"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="120"/>
+            <column name="total_price" value="1320"/>
+            <column name="is_substitutable" valueBoolean="false"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="1"/>
+            <column name="material_id" value="2"/>
+            <column name="material_name" value="Эустома белая"/>
+            <column name="material_article" value="FL-002"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="5"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="180"/>
+            <column name="total_price" value="900"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+            <column name="notes" value="Можно заменить на альстромерию"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="1"/>
+            <column name="material_id" value="3"/>
+            <column name="material_name" value="Эвкалипт цинерия"/>
+            <column name="material_article" value="GR-001"/>
+            <column name="ingredient_type" value="GREENERY"/>
+            <column name="quantity" value="3"/>
+            <column name="measurement_unit" value="ветка"/>
+            <column name="unit_price" value="95"/>
+            <column name="total_price" value="285"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="1"/>
+            <column name="material_id" value="10"/>
+            <column name="material_name" value="Лента атласная белая"/>
+            <column name="material_article" value="RB-001"/>
+            <column name="ingredient_type" value="RIBBON"/>
+            <column name="quantity" value="1.5"/>
+            <column name="measurement_unit" value="м"/>
+            <column name="unit_price" value="25"/>
+            <column name="total_price" value="37.5"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+        </insert>
+
+        <!-- Букет "Яркий день" -->
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="2"/>
+            <column name="material_id" value="5"/>
+            <column name="material_name" value="Тюльпан красный"/>
+            <column name="material_article" value="FL-005"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="7"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="90"/>
+            <column name="total_price" value="630"/>
+            <column name="is_substitutable" valueBoolean="false"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="2"/>
+            <column name="material_id" value="6"/>
+            <column name="material_name" value="Тюльпан желтый"/>
+            <column name="material_article" value="FL-006"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="7"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="90"/>
+            <column name="total_price" value="630"/>
+            <column name="is_substitutable" valueBoolean="false"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="2"/>
+            <column name="material_id" value="11"/>
+            <column name="material_name" value="Упаковка крафт"/>
+            <column name="material_article" value="PK-001"/>
+            <column name="ingredient_type" value="PACKAGING"/>
+            <column name="quantity" value="1"/>
+            <column name="measurement_unit" value="лист"/>
+            <column name="unit_price" value="85"/>
+            <column name="total_price" value="85"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+        </insert>
+
+        <!-- Букет "101 роза" -->
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="5"/>
+            <column name="material_id" value="4"/>
+            <column name="material_name" value="Роза красная Эквадор"/>
+            <column name="material_article" value="FL-004"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="101"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="75"/>
+            <column name="total_price" value="7575"/>
+            <column name="is_substitutable" valueBoolean="false"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="5"/>
+            <column name="material_id" value="12"/>
+            <column name="material_name" value="Упаковка премиум"/>
+            <column name="material_article" value="PK-002"/>
+            <column name="ingredient_type" value="PACKAGING"/>
+            <column name="quantity" value="2"/>
+            <column name="measurement_unit" value="лист"/>
+            <column name="unit_price" value="150"/>
+            <column name="total_price" value="300"/>
+            <column name="is_substitutable" valueBoolean="false"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="5"/>
+            <column name="material_id" value="13"/>
+            <column name="material_name" value="Лента атласная красная"/>
+            <column name="material_article" value="RB-002"/>
+            <column name="ingredient_type" value="RIBBON"/>
+            <column name="quantity" value="3"/>
+            <column name="measurement_unit" value="м"/>
+            <column name="unit_price" value="25"/>
+            <column name="total_price" value="75"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+        </insert>
+
+        <!-- Мини-букет "Комплимент" -->
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="6"/>
+            <column name="material_id" value="1"/>
+            <column name="material_name" value="Роза белая Эквадор"/>
+            <column name="material_article" value="FL-001"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="3"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="120"/>
+            <column name="total_price" value="360"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="6"/>
+            <column name="material_id" value="3"/>
+            <column name="material_name" value="Эвкалипт цинерия"/>
+            <column name="material_article" value="GR-001"/>
+            <column name="ingredient_type" value="GREENERY"/>
+            <column name="quantity" value="1"/>
+            <column name="measurement_unit" value="ветка"/>
+            <column name="unit_price" value="95"/>
+            <column name="total_price" value="95"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+        </insert>
+    </changeSet>
+
+    <!-- Индексы для оптимизации запросов -->
+    <changeSet id="009-create-indexes" author="lavanda">
+        <createIndex indexName="idx_template_category" tableName="bouquet_templates">
+            <column name="category_id"/>
+        </createIndex>
+        <createIndex indexName="idx_template_active" tableName="bouquet_templates">
+            <column name="is_active"/>
+        </createIndex>
+        <createIndex indexName="idx_template_season" tableName="bouquet_templates">
+            <column name="season"/>
+        </createIndex>
+        <createIndex indexName="idx_ingredient_template" tableName="bouquet_ingredients">
+            <column name="bouquet_template_id"/>
+        </createIndex>
+        <createIndex indexName="idx_ingredient_material" tableName="bouquet_ingredients">
+            <column name="material_id"/>
+        </createIndex>
+        <createIndex indexName="idx_bouquet_order" tableName="bouquets">
+            <column name="order_id"/>
+        </createIndex>
+        <createIndex indexName="idx_bouquet_florist" tableName="bouquets">
+            <column name="florist_id"/>
+        </createIndex>
+        <createIndex indexName="idx_bouquet_status" tableName="bouquets">
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
+

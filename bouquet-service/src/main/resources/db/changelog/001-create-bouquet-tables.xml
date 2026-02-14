@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Bouquet Categories Table -->
+    <changeSet id="001-create-bouquet-categories" author="lavanda">
+        <createTable tableName="bouquet_categories">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            <column name="sort_order" type="INTEGER" defaultValue="0"/>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true"/>
+        </createTable>
+    </changeSet>
+
+    <!-- Bouquet Templates Table -->
+    <changeSet id="002-create-bouquet-templates" author="lavanda">
+        <createTable tableName="bouquet_templates">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="article_number" type="VARCHAR(50)">
+                <constraints unique="true"/>
+            </column>
+            <column name="description" type="VARCHAR(2000)"/>
+            <column name="category_id" type="BIGINT">
+                <constraints foreignKeyName="fk_template_category" references="bouquet_categories(id)"/>
+            </column>
+            <column name="base_price" type="DECIMAL(10,2)"/>
+            <column name="cost_price" type="DECIMAL(10,2)"/>
+            <column name="markup_percent" type="DECIMAL(5,2)" defaultValue="50"/>
+            <column name="rating" type="DOUBLE" defaultValue="0"/>
+            <column name="sales_count" type="INTEGER" defaultValue="0"/>
+            <column name="assembly_time_minutes" type="INTEGER"/>
+            <column name="complexity_level" type="INTEGER" defaultValue="1"/>
+            <column name="image_url" type="VARCHAR(500)"/>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="is_seasonal" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="season" type="VARCHAR(20)"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <!-- Bouquet Ingredients Table -->
+    <changeSet id="003-create-bouquet-ingredients" author="lavanda">
+        <createTable tableName="bouquet_ingredients">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="bouquet_template_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_ingredient_template" references="bouquet_templates(id)" deleteCascade="true"/>
+            </column>
+            <column name="material_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="material_name" type="VARCHAR(255)"/>
+            <column name="material_article" type="VARCHAR(50)"/>
+            <column name="ingredient_type" type="VARCHAR(20)"/>
+            <column name="quantity" type="DECIMAL(10,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="measurement_unit" type="VARCHAR(20)"/>
+            <column name="unit_price" type="DECIMAL(10,2)"/>
+            <column name="total_price" type="DECIMAL(10,2)"/>
+            <column name="is_substitutable" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="notes" type="VARCHAR(500)"/>
+        </createTable>
+    </changeSet>
+
+    <!-- Bouquets Table (assembled bouquets) -->
+    <changeSet id="004-create-bouquets" author="lavanda">
+        <createTable tableName="bouquets">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(1000)"/>
+            <column name="template_id" type="BIGINT">
+                <constraints foreignKeyName="fk_bouquet_template" references="bouquet_templates(id)"/>
+            </column>
+            <column name="is_custom" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="total_price" type="DECIMAL(10,2)"/>
+            <column name="cost_price" type="DECIMAL(10,2)"/>
+            <column name="order_id" type="BIGINT"/>
+            <column name="florist_id" type="BIGINT"/>
+            <column name="status" type="VARCHAR(20)" defaultValue="PENDING"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="assembled_at" type="TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <!-- Bouquet Items Table -->
+    <changeSet id="005-create-bouquet-items" author="lavanda">
+        <createTable tableName="bouquet_items">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="bouquet_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_item_bouquet" references="bouquets(id)" deleteCascade="true"/>
+            </column>
+            <column name="material_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="material_name" type="VARCHAR(255)"/>
+            <column name="ingredient_type" type="VARCHAR(20)"/>
+            <column name="quantity" type="DECIMAL(10,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_price" type="DECIMAL(10,2)"/>
+            <column name="total_price" type="DECIMAL(10,2)"/>
+        </createTable>
+    </changeSet>
+
+    <!-- Initial Data -->
+    <changeSet id="006-insert-initial-categories" author="lavanda">
+        <insert tableName="bouquet_categories">
+            <column name="name" value="Свадебные"/>
+            <column name="description" value="Букеты для свадебных церемоний"/>
+            <column name="sort_order" value="1"/>
+        </insert>
+        <insert tableName="bouquet_categories">
+            <column name="name" value="Праздничные"/>
+            <column name="description" value="Букеты для праздников и торжеств"/>
+            <column name="sort_order" value="2"/>
+        </insert>
+        <insert tableName="bouquet_categories">
+            <column name="name" value="Повседневные"/>
+            <column name="description" value="Букеты на каждый день"/>
+            <column name="sort_order" value="3"/>
+        </insert>
+        <insert tableName="bouquet_categories">
+            <column name="name" value="Композиции"/>
+            <column name="description" value="Цветочные композиции в корзинах и коробках"/>
+            <column name="sort_order" value="4"/>
+        </insert>
+        <insert tableName="bouquet_categories">
+            <column name="name" value="Траурные"/>
+            <column name="description" value="Траурные венки и букеты"/>
+            <column name="sort_order" value="5"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>
+

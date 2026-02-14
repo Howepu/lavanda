@@ -74,14 +74,32 @@ const nextConfig = {
         source: '/api/floristic-products/:path*',
         destination: 'http://localhost:8082/inventory-service/api/floristic-products/:path*',
       },
-      // Bouquets
+      // Bouquet Service - Bouquet Templates (товары/букеты)
+      {
+        source: '/api/bouquet-templates',
+        destination: 'http://localhost:8085/bouquet-service/api/bouquet-templates',
+      },
+      {
+        source: '/api/bouquet-templates/:path*',
+        destination: 'http://localhost:8085/bouquet-service/api/bouquet-templates/:path*',
+      },
+      // Bouquet Service - Bouquet Categories
+      {
+        source: '/api/bouquet-categories',
+        destination: 'http://localhost:8085/bouquet-service/api/bouquet-categories',
+      },
+      {
+        source: '/api/bouquet-categories/:path*',
+        destination: 'http://localhost:8085/bouquet-service/api/bouquet-categories/:path*',
+      },
+      // Bouquet Service - Assembled Bouquets
       {
         source: '/api/bouquets',
-        destination: 'http://localhost:8082/inventory-service/api/bouquets',
+        destination: 'http://localhost:8085/bouquet-service/api/bouquets',
       },
       {
         source: '/api/bouquets/:path*',
-        destination: 'http://localhost:8082/inventory-service/api/bouquets/:path*',
+        destination: 'http://localhost:8085/bouquet-service/api/bouquets/:path*',
       },
       // Freshness Calendar
       {

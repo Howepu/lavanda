@@ -30,39 +30,13 @@ const STATUS_LABELS: Record<ProductStatus, string> = {
   'CRITICAL': 'Критический',
 }
 
-// Fallback mock data when API is not available
+// Fallback mock data when API is not available - СЫРЬЁ для сборки букетов
 const MOCK_PRODUCTS: ProductDto[] = [
   {
     id: 1,
-    name: "Букет роз 'Классик'",
-    articleNumber: "BR-001",
+    name: "Роза красная Эквадор",
+    articleNumber: "FL-001",
     categoryId: 1,
-    categoryName: "Букеты",
-    quantity: 25,
-    price: 2500,
-    status: "AVAILABLE",
-    unit: "шт",
-    createdAt: "2024-01-01T00:00:00",
-    updatedAt: "2024-01-01T00:00:00",
-  },
-  {
-    id: 2,
-    name: "Композиция 'Весенняя'",
-    articleNumber: "KM-002",
-    categoryId: 2,
-    categoryName: "Композиции",
-    quantity: 8,
-    price: 3200,
-    status: "LOW_STOCK",
-    unit: "шт",
-    createdAt: "2024-01-01T00:00:00",
-    updatedAt: "2024-01-01T00:00:00",
-  },
-  {
-    id: 3,
-    name: "Роза красная (штука)",
-    articleNumber: "RZ-003",
-    categoryId: 3,
     categoryName: "Цветы",
     quantity: 150,
     price: 120,
@@ -72,28 +46,67 @@ const MOCK_PRODUCTS: ProductDto[] = [
     updatedAt: "2024-01-01T00:00:00",
   },
   {
-    id: 4,
-    name: "Упаковка премиум",
-    articleNumber: "UP-004",
-    categoryId: 4,
-    categoryName: "Упаковка",
-    quantity: 2,
-    price: 450,
-    status: "OUT_OF_STOCK",
+    id: 2,
+    name: "Эустома белая",
+    articleNumber: "FL-002",
+    categoryId: 1,
+    categoryName: "Цветы",
+    quantity: 45,
+    price: 180,
+    status: "AVAILABLE",
     unit: "шт",
     createdAt: "2024-01-01T00:00:00",
     updatedAt: "2024-01-01T00:00:00",
   },
   {
-    id: 5,
-    name: "Лента атласная",
-    articleNumber: "LT-005",
-    categoryId: 5,
-    categoryName: "Аксессуары",
-    quantity: 45,
+    id: 3,
+    name: "Эвкалипт цинерия",
+    articleNumber: "GR-001",
+    categoryId: 2,
+    categoryName: "Зелень",
+    quantity: 80,
+    price: 95,
+    status: "AVAILABLE",
+    unit: "ветка",
+    createdAt: "2024-01-01T00:00:00",
+    updatedAt: "2024-01-01T00:00:00",
+  },
+  {
+    id: 4,
+    name: "Упаковка крафт",
+    articleNumber: "PK-001",
+    categoryId: 3,
+    categoryName: "Упаковка",
+    quantity: 5,
     price: 85,
+    status: "LOW_STOCK",
+    unit: "лист",
+    createdAt: "2024-01-01T00:00:00",
+    updatedAt: "2024-01-01T00:00:00",
+  },
+  {
+    id: 5,
+    name: "Лента атласная белая",
+    articleNumber: "RB-001",
+    categoryId: 4,
+    categoryName: "Ленты",
+    quantity: 200,
+    price: 25,
     status: "AVAILABLE",
     unit: "м",
+    createdAt: "2024-01-01T00:00:00",
+    updatedAt: "2024-01-01T00:00:00",
+  },
+  {
+    id: 6,
+    name: "Оазис флористический",
+    articleNumber: "AC-001",
+    categoryId: 5,
+    categoryName: "Аксессуары",
+    quantity: 0,
+    price: 150,
+    status: "OUT_OF_STOCK",
+    unit: "шт",
     createdAt: "2024-01-01T00:00:00",
     updatedAt: "2024-01-01T00:00:00",
   },
@@ -262,9 +275,9 @@ export default function InventoryPage() {
           <main className="flex-1 p-6 space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h1 className="text-3xl font-bold text-balance">Управление товарами</h1>
+                <h1 className="text-3xl font-bold text-balance">Сырьё (Склад)</h1>
                 <p className="text-muted-foreground">
-                  Контроль остатков, цен и характеристик товаров
+                  Материалы для сборки букетов: цветы, зелень, упаковка, ленты
                   {useMockData && <span className="text-yellow-600 ml-2">(демо-данные)</span>}
                 </p>
               </div>
@@ -278,7 +291,7 @@ export default function InventoryPage() {
                 </Button>
                 <Button className="bg-primary hover:bg-primary/90" onClick={handleAddProduct}>
                   <Plus className="w-4 h-4 mr-2" />
-                  Добавить товар
+                  Добавить материал
                 </Button>
               </div>
             </div>

@@ -1,0 +1,84 @@
+server:
+  port: 8085
+  servlet:
+    context-path: /bouquet-service
+
+spring:
+  application:
+    name: bouquet-service
+
+  # Конфигурация базы данных PostgreSQL
+  datasource:
+    url: jdbc:postgresql://localhost:5433/lavanda_bouquet
+    username: ${DB_USERNAME:lavanda_user}
+    password: ${DB_PASSWORD:lavanda_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+      leak-detection-threshold: 60000
+      pool-name: BouquetServiceHikariCP
+
+  # Конфигурация JPA/Hibernate
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        use_sql_comments: true
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
+        generate_statistics: false
+    open-in-view: false
+
+  # Конфигурация Liquibase
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    drop-first: false
+    contexts: default
+
+  # Конфигурация Jackson для JSON
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+
+# Конфигурация логирования
+logging:
+  level:
+    root: INFO
+    com.omstu.bouquetservice: DEBUG
+    org.springframework.web: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  file:
+    name: logs/bouquet-service.log
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+# Springdoc OpenAPI Configuration
+springdoc:
+  api-docs:
+    enabled: true
+    path: /api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+
+# Внешние сервисы
+services:
+  inventory:
+    url: http://localhost:8082/inventory-service
+

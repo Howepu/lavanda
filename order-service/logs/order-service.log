@@ -1,9 +1,123 @@
-2026-02-08 01:37:46 [http-nio-8081-exec-7] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
-2026-02-08 01:37:46 [http-nio-8081-exec-10] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=10, sortBy=createdAt, sortDir=desc
-2026-02-08 01:37:46 [http-nio-8081-exec-7] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
-2026-02-08 01:37:46 [http-nio-8081-exec-10] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 10, sort: createdAt: DESC]
-2026-02-08 01:37:46 [http-nio-8081-exec-7] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-08T01:37:46.611837 по 2026-02-08T01:37:46.612387100
-2026-02-08 01:37:46 [http-nio-8081-exec-7] DEBUG org.hibernate.SQL - 
+2026-02-11 23:54:37 [main] INFO  c.o.l.order.OrderServiceApplication - Starting OrderServiceApplication v0.0.1-SNAPSHOT using Java 22.0.2 with PID 36604 (D:\lavanda\order-service\target\order-service-0.0.1-SNAPSHOT.jar started by gstit in D:\lavanda\order-service)
+2026-02-11 23:54:37 [main] DEBUG c.o.l.order.OrderServiceApplication - Running with Spring Boot v3.5.5, Spring v6.2.10
+2026-02-11 23:54:37 [main] INFO  c.o.l.order.OrderServiceApplication - No active profile set, falling back to 1 default profile: "default"
+2026-02-11 23:54:38 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-02-11 23:54:38 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 37 ms. Found 2 JPA repository interfaces.
+2026-02-11 23:54:39 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8081 (http)
+2026-02-11 23:54:39 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-02-11 23:54:39 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.44]
+2026-02-11 23:54:40 [main] INFO  o.a.c.c.C.[.[.[/order-service] - Initializing Spring embedded WebApplicationContext
+2026-02-11 23:54:40 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 2046 ms
+2026-02-11 23:54:40 [main] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-02-11 23:54:40 [main] INFO  com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@595814a1
+2026-02-11 23:54:40 [main] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-02-11 23:54:41 [main] INFO  liquibase.database - Set default schema name to public
+2026-02-11 23:54:41 [main] INFO  liquibase.changelog - Reading from public.databasechangelog
+2026-02-11 23:54:41 [main] INFO  liquibase.ui - Database is up to date, no changesets to execute
+2026-02-11 23:54:41 [main] INFO  liquibase.changelog - Reading from public.databasechangelog
+2026-02-11 23:54:41 [main] INFO  liquibase.util - UPDATE SUMMARY
+2026-02-11 23:54:41 [main] INFO  liquibase.util - Run:                          0
+2026-02-11 23:54:41 [main] INFO  liquibase.util - Previously run:               5
+2026-02-11 23:54:41 [main] INFO  liquibase.util - Filtered out:                 0
+2026-02-11 23:54:41 [main] INFO  liquibase.util - -------------------------------
+2026-02-11 23:54:41 [main] INFO  liquibase.util - Total change sets:            5
+2026-02-11 23:54:41 [main] INFO  liquibase.util - Update summary generated
+2026-02-11 23:54:41 [main] INFO  liquibase.lockservice - Successfully released change log lock
+2026-02-11 23:54:41 [main] INFO  liquibase.command - Command execution complete
+2026-02-11 23:54:42 [main] INFO  o.h.jpa.internal.util.LogHelper - HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-02-11 23:54:42 [main] INFO  org.hibernate.Version - HHH000412: Hibernate ORM core version 6.6.26.Final
+2026-02-11 23:54:42 [main] INFO  o.h.c.i.RegionFactoryInitiator - HHH000026: Second-level cache disabled
+2026-02-11 23:54:42 [main] INFO  o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-02-11 23:54:42 [main] WARN  org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-02-11 23:54:42 [main] INFO  o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-1)']
+	Database driver: undefined/unknown
+	Database version: 15.15
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-02-11 23:54:43 [main] INFO  o.h.e.t.j.p.i.JtaPlatformInitiator - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-02-11 23:54:43 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-02-11 23:54:43 [main] INFO  o.s.d.j.r.query.QueryEnhancerFactory - Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-02-11 23:54:44 [main] WARN  o.s.b.a.o.j.JpaBaseConfiguration$JpaWebConfiguration - spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-02-11 23:54:45 [main] INFO  o.s.b.a.e.web.EndpointLinksResolver - Exposing 3 endpoints beneath base path '/actuator'
+2026-02-11 23:54:45 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8081 (http) with context path '/order-service'
+2026-02-11 23:54:45 [main] INFO  c.o.l.order.OrderServiceApplication - Started OrderServiceApplication in 7.918 seconds (process running for 8.555)
+2026-02-11 23:55:41 [main] INFO  c.o.l.order.OrderServiceApplication - Starting OrderServiceApplication v0.0.1-SNAPSHOT using Java 22.0.2 with PID 14816 (D:\lavanda\order-service\target\order-service-0.0.1-SNAPSHOT.jar started by gstit in D:\lavanda\order-service)
+2026-02-11 23:55:41 [main] DEBUG c.o.l.order.OrderServiceApplication - Running with Spring Boot v3.5.5, Spring v6.2.10
+2026-02-11 23:55:41 [main] INFO  c.o.l.order.OrderServiceApplication - No active profile set, falling back to 1 default profile: "default"
+2026-02-11 23:55:42 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-02-11 23:55:42 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 39 ms. Found 2 JPA repository interfaces.
+2026-02-11 23:55:43 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8081 (http)
+2026-02-11 23:55:43 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-02-11 23:55:43 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.44]
+2026-02-11 23:55:43 [main] INFO  o.a.c.c.C.[.[.[/order-service] - Initializing Spring embedded WebApplicationContext
+2026-02-11 23:55:43 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1819 ms
+2026-02-11 23:55:43 [main] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-02-11 23:55:43 [main] INFO  com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@e881e46
+2026-02-11 23:55:43 [main] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-02-11 23:55:43 [main] INFO  liquibase.database - Set default schema name to public
+2026-02-11 23:55:44 [main] INFO  liquibase.changelog - Reading from public.databasechangelog
+2026-02-11 23:55:44 [main] INFO  liquibase.ui - Database is up to date, no changesets to execute
+2026-02-11 23:55:44 [main] INFO  liquibase.changelog - Reading from public.databasechangelog
+2026-02-11 23:55:44 [main] INFO  liquibase.util - UPDATE SUMMARY
+2026-02-11 23:55:44 [main] INFO  liquibase.util - Run:                          0
+2026-02-11 23:55:44 [main] INFO  liquibase.util - Previously run:               5
+2026-02-11 23:55:44 [main] INFO  liquibase.util - Filtered out:                 0
+2026-02-11 23:55:44 [main] INFO  liquibase.util - -------------------------------
+2026-02-11 23:55:44 [main] INFO  liquibase.util - Total change sets:            5
+2026-02-11 23:55:44 [main] INFO  liquibase.util - Update summary generated
+2026-02-11 23:55:44 [main] INFO  liquibase.lockservice - Successfully released change log lock
+2026-02-11 23:55:44 [main] INFO  liquibase.command - Command execution complete
+2026-02-11 23:55:44 [main] INFO  o.h.jpa.internal.util.LogHelper - HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-02-11 23:55:44 [main] INFO  org.hibernate.Version - HHH000412: Hibernate ORM core version 6.6.26.Final
+2026-02-11 23:55:44 [main] INFO  o.h.c.i.RegionFactoryInitiator - HHH000026: Second-level cache disabled
+2026-02-11 23:55:44 [main] INFO  o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-02-11 23:55:44 [main] WARN  org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-02-11 23:55:44 [main] INFO  o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-1)']
+	Database driver: undefined/unknown
+	Database version: 15.15
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-02-11 23:55:45 [main] INFO  o.h.e.t.j.p.i.JtaPlatformInitiator - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-02-11 23:55:45 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-02-11 23:55:46 [main] INFO  o.s.d.j.r.query.QueryEnhancerFactory - Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-02-11 23:55:48 [main] WARN  o.s.b.a.o.j.JpaBaseConfiguration$JpaWebConfiguration - spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-02-11 23:55:48 [main] INFO  o.s.b.a.e.web.EndpointLinksResolver - Exposing 3 endpoints beneath base path '/actuator'
+2026-02-11 23:55:49 [main] WARN  o.s.b.w.s.c.AnnotationConfigServletWebServerApplicationContext - Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Failed to start bean 'webServerStartStop'
+2026-02-11 23:55:49 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-02-11 23:55:49 [main] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown initiated...
+2026-02-11 23:55:49 [main] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown completed.
+2026-02-11 23:55:49 [main] INFO  o.s.b.a.l.ConditionEvaluationReportLogger - 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+2026-02-11 23:55:49 [main] ERROR o.s.b.d.LoggingFailureAnalysisReporter - 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Web server failed to start. Port 8081 was already in use.
+
+Action:
+
+Identify and stop the process that's listening on port 8081 or configure this application to listen on another port.
+
+2026-02-11 23:56:59 [http-nio-8081-exec-1] INFO  o.a.c.c.C.[.[.[/order-service] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-02-11 23:56:59 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-02-11 23:56:59 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 1 ms
+2026-02-11 23:57:12 [http-nio-8081-exec-4] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
+2026-02-11 23:57:12 [http-nio-8081-exec-3] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=20, sortBy=createdAt, sortDir=desc
+2026-02-11 23:57:12 [http-nio-8081-exec-4] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
+2026-02-11 23:57:12 [http-nio-8081-exec-3] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 20, sort: createdAt: DESC]
+2026-02-11 23:57:12 [http-nio-8081-exec-4] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-11T23:57:12.761525100 по 2026-02-11T23:57:12.761525100
+2026-02-11 23:57:12 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
     /* SELECT
         o 
     FROM
@@ -35,7 +149,7 @@
             o1_0.created_at between ? and ? 
         order by
             o1_0.created_at desc
-2026-02-08 01:37:46 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:12 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
     /* <criteria> */ select
         o1_0.id,
         o1_0.assigned_florist_id,
@@ -62,14 +176,54 @@
         ? rows 
     fetch
         first ? rows only
-2026-02-08 01:37:46 [http-nio-8081-exec-7] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:12 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
+    select
+        i1_0.order_id,
+        i1_0.id,
+        i1_0.discount_amount,
+        i1_0.is_bouquet_component,
+        i1_0.notes,
+        i1_0.parent_bouquet_id,
+        i1_0.product_id,
+        i1_0.product_name,
+        i1_0.product_sku,
+        i1_0.product_type,
+        i1_0.quantity,
+        i1_0.total_price,
+        i1_0.unit_of_measure,
+        i1_0.unit_price 
+    from
+        order_items i1_0 
+    where
+        i1_0.order_id=?
+2026-02-11 23:57:12 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
+    select
+        i1_0.order_id,
+        i1_0.id,
+        i1_0.discount_amount,
+        i1_0.is_bouquet_component,
+        i1_0.notes,
+        i1_0.parent_bouquet_id,
+        i1_0.product_id,
+        i1_0.product_name,
+        i1_0.product_sku,
+        i1_0.product_type,
+        i1_0.quantity,
+        i1_0.total_price,
+        i1_0.unit_of_measure,
+        i1_0.unit_price 
+    from
+        order_items i1_0 
+    where
+        i1_0.order_id=?
+2026-02-11 23:57:12 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
     /* dynamic native SQL query */ SELECT
         COUNT(*) 
     FROM
         orders 
     WHERE
         DATE(created_at) = CURRENT_DATE
-2026-02-08 01:37:46 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:12 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
     select
         i1_0.order_id,
         i1_0.id,
@@ -89,7 +243,7 @@
         order_items i1_0 
     where
         i1_0.order_id=?
-2026-02-08 01:37:46 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:12 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
     select
         i1_0.order_id,
         i1_0.id,
@@ -109,7 +263,7 @@
         order_items i1_0 
     where
         i1_0.order_id=?
-2026-02-08 01:37:46 [http-nio-8081-exec-7] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:12 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
     /* SELECT
         o 
     FROM
@@ -139,7 +293,7 @@
         where
             o1_0.delivery_date<? 
             and o1_0.status not in ('DELIVERED', 'CANCELLED', 'RETURNED')
-2026-02-08 01:37:46 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:12 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
     select
         i1_0.order_id,
         i1_0.id,
@@ -159,52 +313,14 @@
         order_items i1_0 
     where
         i1_0.order_id=?
-2026-02-08 01:37:46 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:46 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:46 [http-nio-8081-exec-9] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
-2026-02-08 01:37:46 [http-nio-8081-exec-3] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=10, sortBy=createdAt, sortDir=desc
-2026-02-08 01:37:46 [http-nio-8081-exec-9] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
-2026-02-08 01:37:46 [http-nio-8081-exec-9] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-08T01:37:46.680389100 по 2026-02-08T01:37:46.680389100
-2026-02-08 01:37:46 [http-nio-8081-exec-3] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 10, sort: createdAt: DESC]
-2026-02-08 01:37:46 [http-nio-8081-exec-9] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:12 [http-nio-8081-exec-3] WARN  o.s.d.w.c.SpringDataJacksonConfiguration$PageModule$WarningLoggingModifier - Serializing PageImpl instances as-is is not supported, meaning that there is no guarantee about the stability of the resulting JSON structure!
+	For a stable JSON structure, please use Spring Data's PagedModel (globally via @EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO))
+	or Spring HATEOAS and Spring Data's PagedResourcesAssembler as documented in https://docs.spring.io/spring-data/commons/reference/repositories/core-extensions.html#core.web.pageables.
+
+2026-02-11 23:57:13 [http-nio-8081-exec-2] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
+2026-02-11 23:57:13 [http-nio-8081-exec-2] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
+2026-02-11 23:57:13 [http-nio-8081-exec-2] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-11T23:57:13.008452500 по 2026-02-11T23:57:13.008452500
+2026-02-11 23:57:13 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
     /* SELECT
         o 
     FROM
@@ -236,61 +352,16 @@
             o1_0.created_at between ? and ? 
         order by
             o1_0.created_at desc
-2026-02-08 01:37:46 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
-    /* <criteria> */ select
-        o1_0.id,
-        o1_0.assigned_florist_id,
-        o1_0.created_at,
-        o1_0.customer_email,
-        o1_0.customer_name,
-        o1_0.customer_phone,
-        o1_0.delivery_address,
-        o1_0.delivery_date,
-        o1_0.discount_amount,
-        o1_0.final_amount,
-        o1_0.notes,
-        o1_0.order_number,
-        o1_0.payment_method,
-        o1_0.payment_status,
-        o1_0.status,
-        o1_0.total_amount,
-        o1_0.updated_at 
-    from
-        orders o1_0 
-    order by
-        o1_0.created_at desc 
-    offset
-        ? rows 
-    fetch
-        first ? rows only
-2026-02-08 01:37:46 [http-nio-8081-exec-9] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:13 [http-nio-8081-exec-5] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=20, sortBy=createdAt, sortDir=desc
+2026-02-11 23:57:13 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
     /* dynamic native SQL query */ SELECT
         COUNT(*) 
     FROM
         orders 
     WHERE
         DATE(created_at) = CURRENT_DATE
-2026-02-08 01:37:46 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:46 [http-nio-8081-exec-9] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:13 [http-nio-8081-exec-5] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 20, sort: createdAt: DESC]
+2026-02-11 23:57:13 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
     /* SELECT
         o 
     FROM
@@ -320,131 +391,7 @@
         where
             o1_0.delivery_date<? 
             and o1_0.status not in ('DELIVERED', 'CANCELLED', 'RETURNED')
-2026-02-08 01:37:46 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:46 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:46 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:46 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:51 [http-nio-8081-exec-1] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
-2026-02-08 01:37:51 [http-nio-8081-exec-1] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
-2026-02-08 01:37:51 [http-nio-8081-exec-1] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-08T01:37:51.390532 по 2026-02-08T01:37:51.390532
-2026-02-08 01:37:51 [http-nio-8081-exec-1] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.createdAt BETWEEN :startDate AND :endDate 
-    ORDER BY
-        o.createdAt DESC */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.created_at between ? and ? 
-        order by
-            o1_0.created_at desc
-2026-02-08 01:37:51 [http-nio-8081-exec-4] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=10, sortBy=createdAt, sortDir=desc
-2026-02-08 01:37:51 [http-nio-8081-exec-4] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 10, sort: createdAt: DESC]
-2026-02-08 01:37:51 [http-nio-8081-exec-1] DEBUG org.hibernate.SQL - 
-    /* dynamic native SQL query */ SELECT
-        COUNT(*) 
-    FROM
-        orders 
-    WHERE
-        DATE(created_at) = CURRENT_DATE
-2026-02-08 01:37:51 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:13 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
     /* <criteria> */ select
         o1_0.id,
         o1_0.assigned_florist_id,
@@ -471,37 +418,7 @@
         ? rows 
     fetch
         first ? rows only
-2026-02-08 01:37:51 [http-nio-8081-exec-1] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.deliveryDate < :currentTime 
-        AND o.status NOT IN (com.omstu.lavanda.order.model.OrderStatus.DELIVERED, com.omstu.lavanda.order.model.OrderStatus.CANCELLED, com.omstu.lavanda.order.model.OrderStatus.RETURNED) */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.delivery_date<? 
-            and o1_0.status not in ('DELIVERED', 'CANCELLED', 'RETURNED')
-2026-02-08 01:37:51 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:13 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
     select
         i1_0.order_id,
         i1_0.id,
@@ -521,7 +438,7 @@
         order_items i1_0 
     where
         i1_0.order_id=?
-2026-02-08 01:37:51 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:13 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
     select
         i1_0.order_id,
         i1_0.id,
@@ -541,7 +458,7 @@
         order_items i1_0 
     where
         i1_0.order_id=?
-2026-02-08 01:37:51 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:13 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
     select
         i1_0.order_id,
         i1_0.id,
@@ -561,7 +478,7 @@
         order_items i1_0 
     where
         i1_0.order_id=?
-2026-02-08 01:37:51 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:13 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
     select
         i1_0.order_id,
         i1_0.id,
@@ -581,1414 +498,7 @@
         order_items i1_0 
     where
         i1_0.order_id=?
-2026-02-08 01:37:51 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:51 [http-nio-8081-exec-6] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
-2026-02-08 01:37:51 [http-nio-8081-exec-6] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
-2026-02-08 01:37:51 [http-nio-8081-exec-6] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-08T01:37:51.419362 по 2026-02-08T01:37:51.419362
-2026-02-08 01:37:51 [http-nio-8081-exec-6] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.createdAt BETWEEN :startDate AND :endDate 
-    ORDER BY
-        o.createdAt DESC */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.created_at between ? and ? 
-        order by
-            o1_0.created_at desc
-2026-02-08 01:37:51 [http-nio-8081-exec-6] DEBUG org.hibernate.SQL - 
-    /* dynamic native SQL query */ SELECT
-        COUNT(*) 
-    FROM
-        orders 
-    WHERE
-        DATE(created_at) = CURRENT_DATE
-2026-02-08 01:37:51 [http-nio-8081-exec-6] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.deliveryDate < :currentTime 
-        AND o.status NOT IN (com.omstu.lavanda.order.model.OrderStatus.DELIVERED, com.omstu.lavanda.order.model.OrderStatus.CANCELLED, com.omstu.lavanda.order.model.OrderStatus.RETURNED) */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.delivery_date<? 
-            and o1_0.status not in ('DELIVERED', 'CANCELLED', 'RETURNED')
-2026-02-08 01:37:51 [http-nio-8081-exec-2] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=10, sortBy=createdAt, sortDir=desc
-2026-02-08 01:37:51 [http-nio-8081-exec-2] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 10, sort: createdAt: DESC]
-2026-02-08 01:37:51 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    /* <criteria> */ select
-        o1_0.id,
-        o1_0.assigned_florist_id,
-        o1_0.created_at,
-        o1_0.customer_email,
-        o1_0.customer_name,
-        o1_0.customer_phone,
-        o1_0.delivery_address,
-        o1_0.delivery_date,
-        o1_0.discount_amount,
-        o1_0.final_amount,
-        o1_0.notes,
-        o1_0.order_number,
-        o1_0.payment_method,
-        o1_0.payment_status,
-        o1_0.status,
-        o1_0.total_amount,
-        o1_0.updated_at 
-    from
-        orders o1_0 
-    order by
-        o1_0.created_at desc 
-    offset
-        ? rows 
-    fetch
-        first ? rows only
-2026-02-08 01:37:51 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:51 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:51 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:51 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:51 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:56 [http-nio-8081-exec-5] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=20, sortBy=createdAt, sortDir=desc
-2026-02-08 01:37:56 [http-nio-8081-exec-5] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 20, sort: createdAt: DESC]
-2026-02-08 01:37:56 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
-    /* <criteria> */ select
-        o1_0.id,
-        o1_0.assigned_florist_id,
-        o1_0.created_at,
-        o1_0.customer_email,
-        o1_0.customer_name,
-        o1_0.customer_phone,
-        o1_0.delivery_address,
-        o1_0.delivery_date,
-        o1_0.discount_amount,
-        o1_0.final_amount,
-        o1_0.notes,
-        o1_0.order_number,
-        o1_0.payment_method,
-        o1_0.payment_status,
-        o1_0.status,
-        o1_0.total_amount,
-        o1_0.updated_at 
-    from
-        orders o1_0 
-    order by
-        o1_0.created_at desc 
-    offset
-        ? rows 
-    fetch
-        first ? rows only
-2026-02-08 01:37:56 [http-nio-8081-exec-8] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
-2026-02-08 01:37:56 [http-nio-8081-exec-8] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
-2026-02-08 01:37:56 [http-nio-8081-exec-8] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-08T01:37:56.304787500 по 2026-02-08T01:37:56.304787500
-2026-02-08 01:37:56 [http-nio-8081-exec-8] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.createdAt BETWEEN :startDate AND :endDate 
-    ORDER BY
-        o.createdAt DESC */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.created_at between ? and ? 
-        order by
-            o1_0.created_at desc
-2026-02-08 01:37:56 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:56 [http-nio-8081-exec-8] DEBUG org.hibernate.SQL - 
-    /* dynamic native SQL query */ SELECT
-        COUNT(*) 
-    FROM
-        orders 
-    WHERE
-        DATE(created_at) = CURRENT_DATE
-2026-02-08 01:37:56 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:56 [http-nio-8081-exec-8] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.deliveryDate < :currentTime 
-        AND o.status NOT IN (com.omstu.lavanda.order.model.OrderStatus.DELIVERED, com.omstu.lavanda.order.model.OrderStatus.CANCELLED, com.omstu.lavanda.order.model.OrderStatus.RETURNED) */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.delivery_date<? 
-            and o1_0.status not in ('DELIVERED', 'CANCELLED', 'RETURNED')
-2026-02-08 01:37:56 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:56 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:56 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:56 [http-nio-8081-exec-7] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
-2026-02-08 01:37:56 [http-nio-8081-exec-7] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
-2026-02-08 01:37:56 [http-nio-8081-exec-7] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-08T01:37:56.321355600 по 2026-02-08T01:37:56.321355600
-2026-02-08 01:37:56 [http-nio-8081-exec-7] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.createdAt BETWEEN :startDate AND :endDate 
-    ORDER BY
-        o.createdAt DESC */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.created_at between ? and ? 
-        order by
-            o1_0.created_at desc
-2026-02-08 01:37:56 [http-nio-8081-exec-10] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=20, sortBy=createdAt, sortDir=desc
-2026-02-08 01:37:56 [http-nio-8081-exec-10] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 20, sort: createdAt: DESC]
-2026-02-08 01:37:56 [http-nio-8081-exec-7] DEBUG org.hibernate.SQL - 
-    /* dynamic native SQL query */ SELECT
-        COUNT(*) 
-    FROM
-        orders 
-    WHERE
-        DATE(created_at) = CURRENT_DATE
-2026-02-08 01:37:56 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
-    /* <criteria> */ select
-        o1_0.id,
-        o1_0.assigned_florist_id,
-        o1_0.created_at,
-        o1_0.customer_email,
-        o1_0.customer_name,
-        o1_0.customer_phone,
-        o1_0.delivery_address,
-        o1_0.delivery_date,
-        o1_0.discount_amount,
-        o1_0.final_amount,
-        o1_0.notes,
-        o1_0.order_number,
-        o1_0.payment_method,
-        o1_0.payment_status,
-        o1_0.status,
-        o1_0.total_amount,
-        o1_0.updated_at 
-    from
-        orders o1_0 
-    order by
-        o1_0.created_at desc 
-    offset
-        ? rows 
-    fetch
-        first ? rows only
-2026-02-08 01:37:56 [http-nio-8081-exec-7] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.deliveryDate < :currentTime 
-        AND o.status NOT IN (com.omstu.lavanda.order.model.OrderStatus.DELIVERED, com.omstu.lavanda.order.model.OrderStatus.CANCELLED, com.omstu.lavanda.order.model.OrderStatus.RETURNED) */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.delivery_date<? 
-            and o1_0.status not in ('DELIVERED', 'CANCELLED', 'RETURNED')
-2026-02-08 01:37:56 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:56 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:56 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:56 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:37:56 [http-nio-8081-exec-10] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:38:17 [http-nio-8081-exec-3] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
-2026-02-08 01:38:17 [http-nio-8081-exec-9] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=20, sortBy=createdAt, sortDir=desc
-2026-02-08 01:38:17 [http-nio-8081-exec-3] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
-2026-02-08 01:38:17 [http-nio-8081-exec-9] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 20, sort: createdAt: DESC]
-2026-02-08 01:38:17 [http-nio-8081-exec-3] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-08T01:38:17.160697700 по 2026-02-08T01:38:17.160697700
-2026-02-08 01:38:17 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.createdAt BETWEEN :startDate AND :endDate 
-    ORDER BY
-        o.createdAt DESC */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.created_at between ? and ? 
-        order by
-            o1_0.created_at desc
-2026-02-08 01:38:17 [http-nio-8081-exec-9] DEBUG org.hibernate.SQL - 
-    /* <criteria> */ select
-        o1_0.id,
-        o1_0.assigned_florist_id,
-        o1_0.created_at,
-        o1_0.customer_email,
-        o1_0.customer_name,
-        o1_0.customer_phone,
-        o1_0.delivery_address,
-        o1_0.delivery_date,
-        o1_0.discount_amount,
-        o1_0.final_amount,
-        o1_0.notes,
-        o1_0.order_number,
-        o1_0.payment_method,
-        o1_0.payment_status,
-        o1_0.status,
-        o1_0.total_amount,
-        o1_0.updated_at 
-    from
-        orders o1_0 
-    order by
-        o1_0.created_at desc 
-    offset
-        ? rows 
-    fetch
-        first ? rows only
-2026-02-08 01:38:17 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
-    /* dynamic native SQL query */ SELECT
-        COUNT(*) 
-    FROM
-        orders 
-    WHERE
-        DATE(created_at) = CURRENT_DATE
-2026-02-08 01:38:17 [http-nio-8081-exec-3] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.deliveryDate < :currentTime 
-        AND o.status NOT IN (com.omstu.lavanda.order.model.OrderStatus.DELIVERED, com.omstu.lavanda.order.model.OrderStatus.CANCELLED, com.omstu.lavanda.order.model.OrderStatus.RETURNED) */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.delivery_date<? 
-            and o1_0.status not in ('DELIVERED', 'CANCELLED', 'RETURNED')
-2026-02-08 01:38:17 [http-nio-8081-exec-9] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:38:17 [http-nio-8081-exec-9] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:38:17 [http-nio-8081-exec-9] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:38:17 [http-nio-8081-exec-9] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:38:17 [http-nio-8081-exec-1] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
-2026-02-08 01:38:17 [http-nio-8081-exec-9] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:38:17 [http-nio-8081-exec-1] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
-2026-02-08 01:38:17 [http-nio-8081-exec-1] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-08T01:38:17.177306500 по 2026-02-08T01:38:17.177306500
-2026-02-08 01:38:17 [http-nio-8081-exec-1] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.createdAt BETWEEN :startDate AND :endDate 
-    ORDER BY
-        o.createdAt DESC */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.created_at between ? and ? 
-        order by
-            o1_0.created_at desc
-2026-02-08 01:38:17 [http-nio-8081-exec-1] DEBUG org.hibernate.SQL - 
-    /* dynamic native SQL query */ SELECT
-        COUNT(*) 
-    FROM
-        orders 
-    WHERE
-        DATE(created_at) = CURRENT_DATE
-2026-02-08 01:38:17 [http-nio-8081-exec-1] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.deliveryDate < :currentTime 
-        AND o.status NOT IN (com.omstu.lavanda.order.model.OrderStatus.DELIVERED, com.omstu.lavanda.order.model.OrderStatus.CANCELLED, com.omstu.lavanda.order.model.OrderStatus.RETURNED) */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.delivery_date<? 
-            and o1_0.status not in ('DELIVERED', 'CANCELLED', 'RETURNED')
-2026-02-08 01:38:17 [http-nio-8081-exec-4] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=20, sortBy=createdAt, sortDir=desc
-2026-02-08 01:38:17 [http-nio-8081-exec-4] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 20, sort: createdAt: DESC]
-2026-02-08 01:38:17 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
-    /* <criteria> */ select
-        o1_0.id,
-        o1_0.assigned_florist_id,
-        o1_0.created_at,
-        o1_0.customer_email,
-        o1_0.customer_name,
-        o1_0.customer_phone,
-        o1_0.delivery_address,
-        o1_0.delivery_date,
-        o1_0.discount_amount,
-        o1_0.final_amount,
-        o1_0.notes,
-        o1_0.order_number,
-        o1_0.payment_method,
-        o1_0.payment_status,
-        o1_0.status,
-        o1_0.total_amount,
-        o1_0.updated_at 
-    from
-        orders o1_0 
-    order by
-        o1_0.created_at desc 
-    offset
-        ? rows 
-    fetch
-        first ? rows only
-2026-02-08 01:38:17 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:38:17 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:38:17 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:38:17 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:38:17 [http-nio-8081-exec-4] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:39:31 [http-nio-8081-exec-6] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
-2026-02-08 01:39:31 [http-nio-8081-exec-2] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=10, sortBy=createdAt, sortDir=desc
-2026-02-08 01:39:31 [http-nio-8081-exec-6] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
-2026-02-08 01:39:31 [http-nio-8081-exec-6] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-08T01:39:31.203846500 по 2026-02-08T01:39:31.203846500
-2026-02-08 01:39:31 [http-nio-8081-exec-2] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 10, sort: createdAt: DESC]
-2026-02-08 01:39:31 [http-nio-8081-exec-6] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.createdAt BETWEEN :startDate AND :endDate 
-    ORDER BY
-        o.createdAt DESC */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.created_at between ? and ? 
-        order by
-            o1_0.created_at desc
-2026-02-08 01:39:31 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    /* <criteria> */ select
-        o1_0.id,
-        o1_0.assigned_florist_id,
-        o1_0.created_at,
-        o1_0.customer_email,
-        o1_0.customer_name,
-        o1_0.customer_phone,
-        o1_0.delivery_address,
-        o1_0.delivery_date,
-        o1_0.discount_amount,
-        o1_0.final_amount,
-        o1_0.notes,
-        o1_0.order_number,
-        o1_0.payment_method,
-        o1_0.payment_status,
-        o1_0.status,
-        o1_0.total_amount,
-        o1_0.updated_at 
-    from
-        orders o1_0 
-    order by
-        o1_0.created_at desc 
-    offset
-        ? rows 
-    fetch
-        first ? rows only
-2026-02-08 01:39:31 [http-nio-8081-exec-6] DEBUG org.hibernate.SQL - 
-    /* dynamic native SQL query */ SELECT
-        COUNT(*) 
-    FROM
-        orders 
-    WHERE
-        DATE(created_at) = CURRENT_DATE
-2026-02-08 01:39:31 [http-nio-8081-exec-6] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.deliveryDate < :currentTime 
-        AND o.status NOT IN (com.omstu.lavanda.order.model.OrderStatus.DELIVERED, com.omstu.lavanda.order.model.OrderStatus.CANCELLED, com.omstu.lavanda.order.model.OrderStatus.RETURNED) */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.delivery_date<? 
-            and o1_0.status not in ('DELIVERED', 'CANCELLED', 'RETURNED')
-2026-02-08 01:39:31 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:39:31 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:39:31 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:39:31 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:39:31 [http-nio-8081-exec-2] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:39:31 [http-nio-8081-exec-8] DEBUG c.o.l.o.controller.OrderController - Получение статистики заказов
-2026-02-08 01:39:31 [http-nio-8081-exec-8] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение общей статистики заказов
-2026-02-08 01:39:31 [http-nio-8081-exec-8] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение статистики заказов за период с 2025-02-08T01:39:31.226337700 по 2026-02-08T01:39:31.226337700
-2026-02-08 01:39:31 [http-nio-8081-exec-8] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.createdAt BETWEEN :startDate AND :endDate 
-    ORDER BY
-        o.createdAt DESC */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.created_at between ? and ? 
-        order by
-            o1_0.created_at desc
-2026-02-08 01:39:31 [http-nio-8081-exec-8] DEBUG org.hibernate.SQL - 
-    /* dynamic native SQL query */ SELECT
-        COUNT(*) 
-    FROM
-        orders 
-    WHERE
-        DATE(created_at) = CURRENT_DATE
-2026-02-08 01:39:31 [http-nio-8081-exec-8] DEBUG org.hibernate.SQL - 
-    /* SELECT
-        o 
-    FROM
-        
-    Order o WHERE
-        o.deliveryDate < :currentTime 
-        AND o.status NOT IN (com.omstu.lavanda.order.model.OrderStatus.DELIVERED, com.omstu.lavanda.order.model.OrderStatus.CANCELLED, com.omstu.lavanda.order.model.OrderStatus.RETURNED) */ select
-            o1_0.id,
-            o1_0.assigned_florist_id,
-            o1_0.created_at,
-            o1_0.customer_email,
-            o1_0.customer_name,
-            o1_0.customer_phone,
-            o1_0.delivery_address,
-            o1_0.delivery_date,
-            o1_0.discount_amount,
-            o1_0.final_amount,
-            o1_0.notes,
-            o1_0.order_number,
-            o1_0.payment_method,
-            o1_0.payment_status,
-            o1_0.status,
-            o1_0.total_amount,
-            o1_0.updated_at 
-        from
-            orders o1_0 
-        where
-            o1_0.delivery_date<? 
-            and o1_0.status not in ('DELIVERED', 'CANCELLED', 'RETURNED')
-2026-02-08 01:39:31 [http-nio-8081-exec-5] DEBUG c.o.l.o.controller.OrderController - Получение всех заказов: page=0, size=10, sortBy=createdAt, sortDir=desc
-2026-02-08 01:39:31 [http-nio-8081-exec-5] DEBUG c.o.l.o.s.impl.OrderServiceImpl - Получение всех заказов с пагинацией: Page request [number: 0, size 10, sort: createdAt: DESC]
-2026-02-08 01:39:31 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
-    /* <criteria> */ select
-        o1_0.id,
-        o1_0.assigned_florist_id,
-        o1_0.created_at,
-        o1_0.customer_email,
-        o1_0.customer_name,
-        o1_0.customer_phone,
-        o1_0.delivery_address,
-        o1_0.delivery_date,
-        o1_0.discount_amount,
-        o1_0.final_amount,
-        o1_0.notes,
-        o1_0.order_number,
-        o1_0.payment_method,
-        o1_0.payment_status,
-        o1_0.status,
-        o1_0.total_amount,
-        o1_0.updated_at 
-    from
-        orders o1_0 
-    order by
-        o1_0.created_at desc 
-    offset
-        ? rows 
-    fetch
-        first ? rows only
-2026-02-08 01:39:31 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:39:31 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:39:31 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:39:31 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
-    select
-        i1_0.order_id,
-        i1_0.id,
-        i1_0.discount_amount,
-        i1_0.is_bouquet_component,
-        i1_0.notes,
-        i1_0.parent_bouquet_id,
-        i1_0.product_id,
-        i1_0.product_name,
-        i1_0.product_sku,
-        i1_0.product_type,
-        i1_0.quantity,
-        i1_0.total_price,
-        i1_0.unit_of_measure,
-        i1_0.unit_price 
-    from
-        order_items i1_0 
-    where
-        i1_0.order_id=?
-2026-02-08 01:39:31 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
+2026-02-11 23:57:13 [http-nio-8081-exec-5] DEBUG org.hibernate.SQL - 
     select
         i1_0.order_id,
         i1_0.id,
