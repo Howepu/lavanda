@@ -71,6 +71,24 @@ export async function applyRecommendedDiscount(id: number): Promise<void> {
   })
 }
 
+export interface MlDiscountResult {
+  optimal_discount: number
+  confidence_low: number
+  confidence_high: number
+  rule_based_discount: number
+  model_name: string
+  features_used: Record<string, number | null>
+  source?: string
+  message?: string
+}
+
+export async function applyMlDiscount(id: number): Promise<MlDiscountResult> {
+  const url = buildApiUrl(BASE_URL, `/api/freshness/${id}/ml-discount`)
+  return apiFetch<MlDiscountResult>(url, {
+    method: 'PATCH',
+  })
+}
+
 export async function markAsSold(id: number): Promise<void> {
   const url = buildApiUrl(BASE_URL, `/api/freshness/${id}/sell`)
   await apiFetch<void>(url, {

@@ -6,6 +6,7 @@ import {
   CategoryDto,
   BouquetDto,
   FloristicProductDto,
+  FreshnessCalendarDto,
   InventorySummary,
   InventoryValue,
   Page,
@@ -92,6 +93,11 @@ export async function updateProductQuantity(id: number, quantity: number): Promi
   return apiFetch<ProductDto>(url, {
     method: 'PATCH',
   })
+}
+
+export async function setProductDiscount(id: number, discountPercent: number): Promise<FloristicProductDto> {
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.FLORISTIC_PRODUCTS}/${id}/discount`, { discountPercent })
+  return apiFetch<FloristicProductDto>(url, { method: 'PATCH' })
 }
 
 export async function deleteProduct(id: number): Promise<void> {
@@ -267,6 +273,34 @@ export async function getInventoryValue(): Promise<InventoryValue> {
 export async function getBouquetProfitAnalytics(): Promise<Record<string, unknown>> {
   const url = buildApiUrl(BASE_URL, `${ENDPOINTS.ANALYTICS}/bouquet-profit`)
   return apiFetch<Record<string, unknown>>(url)
+}
+
+// ==================== Freshness Batches ====================
+
+export async function getBatchesByFlower(flowerId: number): Promise<FreshnessCalendarDto[]> {
+  const url = buildApiUrl(BASE_URL, `/api/freshness/by-flower/${flowerId}`)
+  return apiFetch<FreshnessCalendarDto[]>(url)
+}
+
+export async function createBatch(data: {
+  flowerId: number
+  batchNumber: string
+  quantity: number
+  deliveryDate: string
+  expiryDate: string
+}): Promise<FreshnessCalendarDto> {
+  const url = buildApiUrl(BASE_URL, `/api/freshness`)
+  return apiFetch<FreshnessCalendarDto>(url, { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } })
+}
+
+export async function applyBatchDiscount(batchId: number, percentage: number): Promise<void> {
+  const url = buildApiUrl(BASE_URL, `/api/freshness/${batchId}/discount`, { percentage })
+  return apiFetch<void>(url, { method: 'PATCH' })
+}
+
+export async function applyBatchMlDiscount(batchId: number): Promise<Record<string, unknown>> {
+  const url = buildApiUrl(BASE_URL, `/api/freshness/${batchId}/ml-discount`)
+  return apiFetch<Record<string, unknown>>(url, { method: 'PATCH' })
 }
 
 export async function calculateBouquetPrice(params: {

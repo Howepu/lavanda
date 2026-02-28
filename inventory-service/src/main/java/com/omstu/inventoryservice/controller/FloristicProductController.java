@@ -1,5 +1,6 @@
 package com.omstu.inventoryservice.controller;
 
+import com.omstu.inventoryservice.dto.EffectivePriceDto;
 import com.omstu.inventoryservice.dto.FloristicProductDto;
 import com.omstu.inventoryservice.model.MeasurementUnit;
 import com.omstu.inventoryservice.model.Season;
@@ -96,6 +97,18 @@ public class FloristicProductController {
             @PathVariable Long id, 
             @RequestParam Integer quantity) {
         return ResponseEntity.ok(floristicProductService.updateFloristicProductQuantity(id, quantity));
+    }
+
+    @GetMapping("/{id}/effective-price")
+    public ResponseEntity<EffectivePriceDto> getEffectivePrice(@PathVariable Long id) {
+        return ResponseEntity.ok(floristicProductService.getEffectivePrice(id));
+    }
+
+    @PatchMapping("/{id}/discount")
+    public ResponseEntity<FloristicProductDto> setDiscount(
+            @PathVariable Long id,
+            @RequestParam Integer discountPercent) {
+        return ResponseEntity.ok(floristicProductService.setDiscount(id, discountPercent));
     }
 
     @DeleteMapping("/{id}")

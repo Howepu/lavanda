@@ -9,4 +9,7 @@
     <include file="db/changelog/001-create-discounts-table.xml"/>
     <include file="db/changelog/002-insert-sample-discounts.xml"/>
 
+    <!-- Расширенный набор акций: +12 промокодов и скидок -->
+    <include file="db/changelog/003-more-discounts.xml"/>
+
 </databaseChangeLog>

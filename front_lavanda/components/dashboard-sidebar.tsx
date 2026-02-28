@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   BarChart3,
   Package,
@@ -20,34 +20,64 @@ import {
   Calendar,
   Warehouse,
   Leaf,
+  TrendingUp,
+  LogOut,
+  Shield,
+  User,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/hooks/use-auth"
 
+// Роли: ADMIN — всё, MANAGER — заказы/склад/сотрудники/аналитика, CASHIER — POS/заказы
 const navigation = [
-  { name: "Главная", href: "/", icon: Home },
-  { name: "Букеты (Товары)", href: "/products", icon: Flower },
-  { name: "Сырьё (Склад)", href: "/inventory", icon: Leaf },
-  { name: "Заказы", href: "/orders", icon: ShoppingCart },
-  { name: "Сотрудники", href: "/employees", icon: Users },
-  { name: "Финансы", href: "/finance", icon: DollarSign },
-  { name: "Скидки", href: "/discounts", icon: Percent },
-  { name: "Конструктор букетов", href: "/bouquet-builder", icon: Package },
-  { name: "Календарь свежести", href: "/freshness", icon: Calendar },
-  { name: "Веб-сайт", href: "#", icon: Globe },
-  { name: "Касса", href: "/pos", icon: Receipt },
-  { name: "Аналитика", href: "/analytics", icon: BarChart3 },
-  { name: "Настройки", href: "/settings", icon: Settings },
+  { name: "Главная", href: "/", icon: Home, roles: ["ADMIN", "MANAGER", "CASHIER"] },
+  { name: "Букеты (Товары)", href: "/products", icon: Flower, roles: ["ADMIN", "MANAGER"] },
+  { name: "Сырьё (Склад)", href: "/inventory", icon: Leaf, roles: ["ADMIN", "MANAGER"] },
+  { name: "Заказы", href: "/orders", icon: ShoppingCart, roles: ["ADMIN", "MANAGER", "CASHIER"] },
+  { name: "Сотрудники", href: "/employees", icon: Users, roles: ["ADMIN", "MANAGER"] },
+  { name: "Финансы", href: "/finance", icon: DollarSign, roles: ["ADMIN"] },
+  { name: "Скидки", href: "/discounts", icon: Percent, roles: ["ADMIN", "MANAGER"] },
+  { name: "Конструктор букетов", href: "/bouquet-builder", icon: Package, roles: ["ADMIN", "MANAGER"] },
+  { name: "Календарь свежести", href: "/freshness", icon: Calendar, roles: ["ADMIN", "MANAGER"] },
+  { name: "Касса", href: "/pos", icon: Receipt, roles: ["ADMIN", "MANAGER", "CASHIER"] },
+  { name: "Аналитика", href: "/analytics", icon: BarChart3, roles: ["ADMIN", "MANAGER"] },
+  { name: "Прогнозирование", href: "/forecast", icon: TrendingUp, roles: ["ADMIN", "MANAGER"] },
+  { name: "Настройки", href: "/settings", icon: Settings, roles: ["ADMIN"] },
 ]
+
+const roleLabels: Record<string, string> = {
+  ADMIN: "Администратор",
+  MANAGER: "Менеджер",
+  CASHIER: "Кассир",
+}
+
+const roleColors: Record<string, string> = {
+  ADMIN: "text-purple-600 dark:text-purple-400",
+  MANAGER: "text-blue-600 dark:text-blue-400",
+  CASHIER: "text-green-600 dark:text-green-400",
+}
 
 export function DashboardSidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false)
   const pathname = usePathname()
+  const router = useRouter()
+  const { user, logout, hasRole } = useAuth()
+
+  const handleLogout = async () => {
+    await logout()
+    router.push('/login')
+  }
+
+  // Фильтруем навигацию по роли пользователя
+  const filteredNavigation = navigation.filter(item =>
+    !user?.role || item.roles.includes(user.role)
+  )
 
   return (
     <div
       className={cn(
-        "bg-sidebar border-r border-sidebar-border transition-all duration-300",
+        "bg-sidebar border-r border-sidebar-border transition-all duration-300 flex flex-col",
         isCollapsed ? "w-16" : "w-64",
       )}
     >
@@ -62,8 +92,8 @@ export function DashboardSidebar() {
         )}
       </div>
 
-      <nav className="p-4 space-y-2">
-        {navigation.map((item) => {
+      <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+        {filteredNavigation.map((item) => {
           const isActive = pathname === item.href
           const content = (
             <Button
@@ -86,6 +116,32 @@ export function DashboardSidebar() {
           )
         })}
       </nav>
+
+      {/* Блок пользователя */}
+      <div className="border-t border-sidebar-border p-4">
+        {user && !isCollapsed && (
+          <div className="mb-3 px-2">
+            <div className="flex items-center gap-2 mb-1">
+              <User className="h-4 w-4 text-muted-foreground" />
+              <span className="text-sm font-medium truncate">{user.fullName}</span>
+            </div>
+            <div className="flex items-center gap-1.5 ml-6">
+              <Shield className="h-3 w-3" />
+              <span className={cn("text-xs font-medium", roleColors[user.role] || "text-muted-foreground")}>
+                {roleLabels[user.role] || user.role}
+              </span>
+            </div>
+          </div>
+        )}
+        <Button
+          variant="ghost"
+          onClick={handleLogout}
+          className={cn("w-full justify-start gap-3 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20", isCollapsed && "px-2")}
+        >
+          <LogOut className="h-5 w-5 flex-shrink-0" />
+          {!isCollapsed && <span>Выход</span>}
+        </Button>
+      </div>
     </div>
   )
 }

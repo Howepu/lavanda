@@ -42,4 +42,7 @@ public class ProductDto {
     
     @Size(max = 1000, message = "Description must be less than 1000 characters")
     private String description;
+
+    @Min(value = 0, message = "Discount percent must be non-negative")
+    private Integer discountPercent = 0;
 }

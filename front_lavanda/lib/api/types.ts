@@ -37,9 +37,10 @@ export type OrderStatus =
   | 'CONFIRMED' 
   | 'IN_PROGRESS' 
   | 'READY' 
-  | 'DELIVERING' 
+  | 'OUT_FOR_DELIVERY' 
   | 'DELIVERED' 
   | 'CANCELLED'
+  | 'RETURNED'
 
 export interface OrderItemDto {
   id?: number
@@ -141,6 +142,7 @@ export interface ProductDto {
   minQuantity?: number
   unit: string
   status: ProductStatus
+  discountPercent?: number
   imageUrl?: string
   createdAt: string
   updatedAt: string
@@ -159,6 +161,7 @@ export interface FloristicProductDto {
   minQuantity?: number
   unit: string
   status: ProductStatus
+  discountPercent?: number
   season: Season
   color?: string
   stemLength?: number

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
+import { ProtectedRoute } from "@/components/protected-route"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -22,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useBouquetTemplates, useBouquetCategories, useBouquetTemplateMutations } from "@/hooks/use-bouquets"
 import { useProducts } from "@/hooks/use-inventory"
-import { BouquetTemplateDto, CreateBouquetTemplateRequest, CreateBouquetIngredientRequest, IngredientType, Season } from "@/lib/api/bouquets"
+import { BouquetTemplateDto, CreateBouquetTemplateRequest, CreateBouquetIngredientRequest, IngredientType, Season, RecalculatedPriceDto } from "@/lib/api/bouquets"
 import { useToast } from "@/hooks/use-toast"
 
 // Типы ингредиентов
@@ -179,7 +180,8 @@ export default function ProductsPage() {
   const { toast } = useToast()
   const { data: templatesData, loading: templatesLoading, error: templatesError, refetch } = useBouquetTemplates({ page, size: 20 })
   const { data: categories } = useBouquetCategories()
-  const { createTemplate, deleteTemplate, toggleActive, loading: mutationLoading } = useBouquetTemplateMutations()
+  const { createTemplate, deleteTemplate, toggleActive, recalculateCost, loading: mutationLoading } = useBouquetTemplateMutations()
+  const [recalcResults, setRecalcResults] = useState<Record<number, RecalculatedPriceDto>>({})
 
   // Загружаем список сырья из inventory
   const { data: materialsData, loading: materialsLoading, error: materialsError } = useProducts()
@@ -227,6 +229,12 @@ export default function ProductsPage() {
     }).format(amount)
   }
 
+  // Пересчитать basePrice из себестоимости и наценки
+  const recalcBasePrice = (ingredients: CreateBouquetIngredientRequest[], markupPercent: number) => {
+    const costPrice = ingredients.reduce((sum, ing) => sum + (ing.quantity * (ing.unitPrice || 0)), 0)
+    return Math.round(costPrice * (1 + markupPercent / 100))
+  }
+
   // Добавить ингредиент в список
   const handleAddIngredient = () => {
     if (!newIngredient.materialName || newIngredient.quantity <= 0) {
@@ -239,9 +247,11 @@ export default function ProductsPage() {
       materialId: newIngredient.materialId || Date.now(),
     }
 
+    const updatedIngredients = [...(newProductData.ingredients || []), ingredient]
     setNewProductData(prev => ({
       ...prev,
-      ingredients: [...(prev.ingredients || []), ingredient]
+      ingredients: updatedIngredients,
+      basePrice: recalcBasePrice(updatedIngredients, prev.markupPercent || 50),
     }))
 
     // Сбросить форму ингредиента
@@ -258,9 +268,11 @@ export default function ProductsPage() {
 
   // Удалить ингредиент
   const handleRemoveIngredient = (index: number) => {
+    const updatedIngredients = newProductData.ingredients?.filter((_, i) => i !== index) || []
     setNewProductData(prev => ({
       ...prev,
-      ingredients: prev.ingredients?.filter((_, i) => i !== index) || []
+      ingredients: updatedIngredients,
+      basePrice: recalcBasePrice(updatedIngredients, prev.markupPercent || 50),
     }))
   }
 
@@ -270,8 +282,8 @@ export default function ProductsPage() {
   }
 
   const handleCreateProduct = async () => {
-    if (!newProductData.name || newProductData.basePrice <= 0) {
-      toast({ title: "Ошибка", description: "Заполните обязательные поля", variant: "destructive" })
+    if (!newProductData.name || !newProductData.ingredients?.length) {
+      toast({ title: "Ошибка", description: "Укажите название и добавьте ингредиенты", variant: "destructive" })
       return
     }
 
@@ -312,6 +324,28 @@ export default function ProductsPage() {
     }
   }
 
+  const handleRecalculateCost = async (id: number, name: string) => {
+    const result = await recalculateCost(id)
+    if (result) {
+      setRecalcResults(prev => ({ ...prev, [id]: result }))
+      if (result.discountedIngredientsCount > 0) {
+        const savings = result.originalBasePrice - result.newBasePrice
+        toast({
+          title: `Цена пересчитана: ${result.newBasePrice.toLocaleString()}₽`,
+          description: `${name}: было ${result.originalBasePrice.toLocaleString()}₽, экономия ${savings.toLocaleString()}₽ (${result.discountedIngredientsCount} ингр. со скидкой)`,
+        })
+      } else {
+        toast({
+          title: "Нет скидок на ингредиенты",
+          description: `${name}: цена не изменилась — цветы ещё свежие`,
+        })
+      }
+      refetch()
+    } else {
+      toast({ title: "Ошибка", description: "Не удалось пересчитать цену", variant: "destructive" })
+    }
+  }
+
   const filteredProducts = products.filter(product => {
     const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           product.articleNumber?.toLowerCase().includes(searchQuery.toLowerCase())
@@ -327,7 +361,7 @@ export default function ProductsPage() {
   }
 
   return (
-    <>
+    <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
       <div className="flex min-h-screen bg-background">
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
@@ -497,6 +531,7 @@ export default function ProductsPage() {
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
                       </div>
+
                     </CardContent>
                   </Card>
                 ))}
@@ -565,22 +600,19 @@ export default function ProductsPage() {
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="basePrice">Цена продажи *</Label>
-                  <Input
-                    id="basePrice"
-                    type="number"
-                    placeholder="3500"
-                    value={newProductData.basePrice || ""}
-                    onChange={(e) => setNewProductData(prev => ({ ...prev, basePrice: Number(e.target.value) }))}
-                  />
-                </div>
-                <div className="space-y-2">
                   <Label htmlFor="markupPercent">Наценка %</Label>
                   <Input
                     id="markupPercent"
                     type="number"
                     value={newProductData.markupPercent || 50}
-                    onChange={(e) => setNewProductData(prev => ({ ...prev, markupPercent: Number(e.target.value) }))}
+                    onChange={(e) => {
+                      const markup = Number(e.target.value)
+                      setNewProductData(prev => ({
+                        ...prev,
+                        markupPercent: markup,
+                        basePrice: recalcBasePrice(prev.ingredients || [], markup),
+                      }))
+                    }}
                   />
                 </div>
                 <div className="space-y-2">
@@ -600,6 +632,25 @@ export default function ProductsPage() {
                   </Select>
                 </div>
               </div>
+
+              {(newProductData.ingredients?.length || 0) > 0 && (
+                <div className="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg p-3">
+                  <div className="grid grid-cols-3 gap-4 text-sm">
+                    <div>
+                      <p className="text-muted-foreground">Себестоимость</p>
+                      <p className="text-lg font-bold">{formatCurrency(calculateCostPrice())}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Наценка {newProductData.markupPercent || 50}%</p>
+                      <p className="text-lg font-bold text-muted-foreground">+ {formatCurrency(Math.round(calculateCostPrice() * (newProductData.markupPercent || 50) / 100))}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Цена продажи</p>
+                      <p className="text-lg font-bold text-primary">{formatCurrency(newProductData.basePrice)}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="assemblyTime">Время сборки (мин)</Label>
@@ -859,7 +910,7 @@ export default function ProductsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </ProtectedRoute>
   )
 }
 

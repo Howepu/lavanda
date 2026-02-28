@@ -284,6 +284,20 @@ export function useProductMutations() {
     }
   }
 
+  const setDiscount = async (id: number, discountPercent: number): Promise<ProductDto | null> => {
+    try {
+      setLoading(true)
+      setError(null)
+      const result = await inventoryApi.setProductDiscount(id, discountPercent)
+      return result as unknown as ProductDto
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error('Failed to set discount'))
+      return null
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return {
     loading,
     error,
@@ -291,6 +305,7 @@ export function useProductMutations() {
     updateProduct,
     deleteProduct,
     updateQuantity,
+    setDiscount,
   }
 }
 

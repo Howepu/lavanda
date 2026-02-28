@@ -1,9 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { AlertTriangle, TrendingDown, Trash2, Package, Clock, DollarSign, RefreshCw, Tag, Loader2 } from "lucide-react"
+import { AlertTriangle, TrendingDown, Trash2, Package, Clock, DollarSign, RefreshCw, Tag, Loader2, Brain, Sparkles } from "lucide-react"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
+import { ProtectedRoute } from "@/components/protected-route"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -13,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useFreshnessCalendar, useFreshnessStats, useFreshnessMutations } from "@/hooks/use-freshness"
 import { FreshnessStatus } from "@/lib/api/types"
 import { useToast } from "@/hooks/use-toast"
+import { getFreshnessById } from "@/lib/api/freshness"
 
 const getStatusColor = (status: FreshnessStatus) => {
   switch (status) {
@@ -49,9 +51,11 @@ export default function FreshnessCalendar() {
   const [selectedStatus, setSelectedStatus] = useState<string>("all")
   const { toast } = useToast()
 
-  const { data: items, loading, error, refetch } = useFreshnessCalendar()
+  const [mlResults, setMlResults] = useState<Record<number, any>>({})
+
+  const { data: items, loading, error, refetch, updateItem } = useFreshnessCalendar()
   const { data: stats, loading: statsLoading, refetch: refetchStats } = useFreshnessStats()
-  const { applyRecommendedDiscount, writeOff, loading: mutationLoading } = useFreshnessMutations()
+  const { applyRecommendedDiscount, applyMlDiscount, writeOff, loading: mutationLoading } = useFreshnessMutations()
 
   const filteredItems = items.filter((item) => {
     const statusMatch = selectedStatus === "all" || item.freshnessStatus === selectedStatus
@@ -67,12 +71,38 @@ export default function FreshnessCalendar() {
         title: "Скидка применена",
         description: `Рекомендуемая скидка применена к партии: ${itemName}`,
       })
-      refetch()
+      try { const updated = await getFreshnessById(id); updateItem(updated) } catch { refetch() }
       refetchStats()
     } else {
       toast({
         title: "Ошибка",
         description: "Не удалось применить скидку",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleApplyMlDiscount = async (id: number, itemName: string) => {
+    const result = await applyMlDiscount(id)
+    if (result) {
+      if (result.source === "rule-based-fallback") {
+        toast({
+          title: "ML-сервис недоступен",
+          description: "Применены правила (fallback). Скидка установлена.",
+        })
+      } else {
+        setMlResults(prev => ({ ...prev, [id]: result }))
+        toast({
+          title: `ML-скидка: ${result.optimal_discount}%`,
+          description: `Модель ${result.model_name} | Правила дали бы ${result.rule_based_discount}%`,
+        })
+      }
+      try { const updated = await getFreshnessById(id); updateItem(updated) } catch { refetch() }
+      refetchStats()
+    } else {
+      toast({
+        title: "Ошибка",
+        description: "Не удалось получить ML-скидку",
         variant: "destructive",
       })
     }
@@ -142,6 +172,7 @@ export default function FreshnessCalendar() {
   }
 
   return (
+    <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
     <div className="flex min-h-screen bg-background">
       <DashboardSidebar />
       <div className="flex-1 flex flex-col">
@@ -301,48 +332,90 @@ export default function FreshnessCalendar() {
                             </div>
                           </div>
 
-                          {item.recommendedDiscount > 0 && (
-                            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                          {item.recommendedDiscount > 0 && item.freshnessStatus !== "EXPIRED" && (
+                            <div className="bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-lg p-3 space-y-2">
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                  <Tag className="h-4 w-4 text-yellow-600" />
-                                  <span className="text-sm font-medium text-yellow-800">
-                                    Рекомендуемая скидка: {item.recommendedDiscount}%
+                                  <Brain className="h-4 w-4 text-purple-600" />
+                                  <span className="text-sm font-medium text-purple-800">
+                                    Правила: {item.recommendedDiscount}% скидка
+                                    {item.discountPercentage > 0 && (
+                                      <span className="ml-2 text-xs text-gray-500">(текущая: {item.discountPercentage}%)</span>
+                                    )}
                                   </span>
                                 </div>
-                                <Button
-                                  onClick={() => handleApplyDiscount(item.id, item.flowerName)}
-                                  disabled={mutationLoading}
-                                  size="sm"
-                                  variant="outline"
-                                  className="text-yellow-700 border-yellow-300 hover:bg-yellow-100"
-                                >
-                                  Применить скидку
-                                </Button>
+                                <div className="flex gap-2">
+                                  <Button
+                                    onClick={() => handleApplyDiscount(item.id!, item.flowerName || '')}
+                                    disabled={mutationLoading}
+                                    size="sm"
+                                    variant="outline"
+                                    className="text-yellow-700 border-yellow-300 hover:bg-yellow-100"
+                                  >
+                                    <Tag className="h-3 w-3 mr-1" />
+                                    Правила
+                                  </Button>
+                                  <Button
+                                    onClick={() => handleApplyMlDiscount(item.id!, item.flowerName || '')}
+                                    disabled={mutationLoading}
+                                    size="sm"
+                                    className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+                                  >
+                                    <Sparkles className="h-3 w-3 mr-1" />
+                                    ML-скидка
+                                  </Button>
+                                </div>
                               </div>
+                              {mlResults[item.id!] && (
+                                <div className="bg-white/70 rounded-md p-2 text-xs space-y-1">
+                                  <div className="flex items-center gap-3">
+                                    <span className="font-semibold text-purple-700">
+                                      ML: {mlResults[item.id!].optimal_discount}%
+                                    </span>
+                                    <span className="text-gray-500">
+                                      Правила: {mlResults[item.id!].rule_based_discount}%
+                                    </span>
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-purple-300 text-purple-600">
+                                      {mlResults[item.id!].model_name}
+                                    </Badge>
+                                  </div>
+                                  <div className="text-gray-400">
+                                    Диапазон: {mlResults[item.id!].confidence_low}% — {mlResults[item.id!].confidence_high}%
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           )}
 
-                          {(item.freshnessStatus === "EXPIRED" || item.freshnessStatus === "CRITICAL") && (
+                          {item.freshnessStatus === "EXPIRED" && (
                             <div className="bg-red-50 border border-red-200 rounded-lg p-3">
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                   <Trash2 className="h-4 w-4 text-red-600" />
                                   <span className="text-sm font-medium text-red-800">
-                                    {item.freshnessStatus === "EXPIRED" ? "Требуется списание" : "Потенциальные потери"}: {(item.potentialLoss || 0).toLocaleString()} ₽
+                                    Требуется списание: {(item.potentialLoss || 0).toLocaleString()} ₽
                                   </span>
                                 </div>
-                                {item.freshnessStatus === "EXPIRED" && (
-                                  <Button
-                                    onClick={() => handleWriteOff(item.id, item.flowerName)}
-                                    disabled={mutationLoading}
-                                    size="sm"
-                                    variant="outline"
-                                    className="text-red-700 border-red-300 hover:bg-red-100"
-                                  >
-                                    Списать
-                                  </Button>
-                                )}
+                                <Button
+                                  onClick={() => handleWriteOff(item.id, item.flowerName)}
+                                  disabled={mutationLoading}
+                                  size="sm"
+                                  variant="outline"
+                                  className="text-red-700 border-red-300 hover:bg-red-100"
+                                >
+                                  Списать
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+
+                          {item.freshnessStatus === "CRITICAL" && (
+                            <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
+                              <div className="flex items-center gap-2">
+                                <AlertTriangle className="h-4 w-4 text-orange-600" />
+                                <span className="text-sm font-medium text-orange-800">
+                                  Срочная распродажа — потенциальные потери: {(item.potentialLoss || 0).toLocaleString()} ₽
+                                </span>
                               </div>
                             </div>
                           )}
@@ -494,5 +567,6 @@ export default function FreshnessCalendar() {
         </main>
       </div>
     </div>
+    </ProtectedRoute>
   )
 }

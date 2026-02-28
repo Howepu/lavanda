@@ -40,4 +40,7 @@ public class Product {
 
     @Column(length = 1000)
     private String description;
+
+    @Column(name = "discount_percent", nullable = false)
+    private Integer discountPercent = 0;
 }

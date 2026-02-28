@@ -11,5 +11,6 @@
     <include file="db/changelog/003-create-indexes.xml"/>
     <include file="db/changelog/004-insert-sample-data.xml"/>
     <include file="db/changelog/005-fix-sequences.xml"/>
+    <include file="db/changelog/006-insert-historical-orders.xml"/>
 
 </databaseChangeLog>

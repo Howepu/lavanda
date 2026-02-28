@@ -3,11 +3,12 @@
 import { useState } from "react"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
+import { ProtectedRoute } from "@/components/protected-route"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Search, Plus, Filter, ShoppingCart, Clock, CheckCircle, XCircle, Loader2, RefreshCw } from "lucide-react"
+import { Search, Plus, Filter, ShoppingCart, Clock, CheckCircle, XCircle, Loader2, RefreshCw, Download, Truck, ArrowRight, RotateCcw, Eye, Package } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,7 @@ import {
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { Separator } from "@/components/ui/separator"
 import { useOrders, useOrderStatistics, useOrderMutations } from "@/hooks/use-orders"
 import { useProducts } from "@/hooks/use-inventory"
 import { OrderDto, OrderStatus, CreateOrderRequest, CreateOrderItemRequest, ProductDto } from "@/lib/api/types"
@@ -30,9 +32,22 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
   'CONFIRMED': 'Подтвержден',
   'IN_PROGRESS': 'В работе',
   'READY': 'Готов',
-  'DELIVERING': 'Доставляется',
+  'OUT_FOR_DELIVERY': 'В доставке',
   'DELIVERED': 'Доставлен',
   'CANCELLED': 'Отменен',
+  'RETURNED': 'Возвращен',
+}
+
+// Допустимые переходы статусов (из backend OrderServiceImpl)
+const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  'NEW': ['CONFIRMED', 'CANCELLED'],
+  'CONFIRMED': ['IN_PROGRESS', 'CANCELLED'],
+  'IN_PROGRESS': ['READY', 'CANCELLED'],
+  'READY': ['OUT_FOR_DELIVERY', 'DELIVERED', 'RETURNED'],
+  'OUT_FOR_DELIVERY': ['DELIVERED', 'RETURNED'],
+  'DELIVERED': [],
+  'CANCELLED': [],
+  'RETURNED': ['CANCELLED'],
 }
 
 // Fallback mock data when API is not available
@@ -110,6 +125,9 @@ export default function OrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState<OrderDto | null>(null)
   const [page, setPage] = useState(0)
   const [searchQuery, setSearchQuery] = useState("")
+  const [filterStatus, setFilterStatus] = useState("all")
+  const [filterDateFrom, setFilterDateFrom] = useState("")
+  const [filterDateTo, setFilterDateTo] = useState("")
   
   // Form state for new order
   const [newOrderData, setNewOrderData] = useState({
@@ -127,8 +145,12 @@ export default function OrdersPage() {
   const { toast } = useToast()
   const { data: ordersData, loading: ordersLoading, error: ordersError, refetch: refetchOrders } = useOrders({ page, size: 20 })
   const { data: stats, loading: statsLoading } = useOrderStatistics()
-  const { createOrder, loading: mutationLoading } = useOrderMutations()
+  const { createOrder, updateOrderStatus, cancelOrder, loading: mutationLoading } = useOrderMutations()
   const { data: availableProducts } = useProducts()
+
+  // State for order detail modal
+  const [isDetailOpen, setIsDetailOpen] = useState(false)
+  const [statusChanging, setStatusChanging] = useState(false)
 
   // Use API data if available, otherwise fallback to mock data
   const orders = ordersError ? MOCK_ORDERS : (ordersData?.content || MOCK_ORDERS)
@@ -144,12 +166,14 @@ export default function OrdersPage() {
         return "bg-yellow-100 text-yellow-800"
       case "READY":
         return "bg-green-100 text-green-800"
-      case "DELIVERING":
+      case "OUT_FOR_DELIVERY":
         return "bg-orange-100 text-orange-800"
       case "DELIVERED":
         return "bg-emerald-100 text-emerald-800"
       case "CANCELLED":
         return "bg-red-100 text-red-800"
+      case "RETURNED":
+        return "bg-purple-100 text-purple-800"
       default:
         return "bg-gray-100 text-gray-800"
     }
@@ -159,13 +183,20 @@ export default function OrdersPage() {
     switch (status) {
       case "NEW":
         return <ShoppingCart className="w-4 h-4" />
+      case "CONFIRMED":
+        return <CheckCircle className="w-4 h-4" />
       case "IN_PROGRESS":
         return <Clock className="w-4 h-4" />
       case "READY":
+        return <Package className="w-4 h-4" />
+      case "OUT_FOR_DELIVERY":
+        return <Truck className="w-4 h-4" />
       case "DELIVERED":
         return <CheckCircle className="w-4 h-4" />
       case "CANCELLED":
         return <XCircle className="w-4 h-4" />
+      case "RETURNED":
+        return <RotateCcw className="w-4 h-4" />
       default:
         return <ShoppingCart className="w-4 h-4" />
     }
@@ -190,17 +221,79 @@ export default function OrdersPage() {
 
   const handleViewOrder = (order: OrderDto) => {
     setSelectedOrder(order)
-    toast({
-      title: `Заказ #${order.orderNumber}`,
-      description: `Клиент: ${order.customerName}, Сумма: ${formatCurrency(order.finalAmount)}`,
-    })
+    setIsDetailOpen(true)
   }
 
-  const handleExport = () => {
-    toast({
-      title: "Экспорт начат",
-      description: "Файл будет готов через несколько минут.",
-    })
+  const handleStatusChange = async (orderId: number, newStatus: OrderStatus) => {
+    setStatusChanging(true)
+    try {
+      const result = await updateOrderStatus(orderId, { newStatus })
+      if (result) {
+        toast({
+          title: "Статус обновлён",
+          description: `Заказ переведён в статус "${STATUS_LABELS[newStatus]}"`,
+        })
+        // Update selectedOrder in place to reflect change immediately
+        setSelectedOrder(prev => prev ? { ...prev, status: newStatus } : null)
+        refetchOrders()
+      } else {
+        toast({
+          title: "Ошибка",
+          description: "Не удалось обновить статус заказа",
+          variant: "destructive",
+        })
+      }
+    } catch {
+      toast({
+        title: "Ошибка",
+        description: "Не удалось обновить статус заказа",
+        variant: "destructive",
+      })
+    } finally {
+      setStatusChanging(false)
+    }
+  }
+
+  const handleCancelOrder = async (orderId: number) => {
+    setStatusChanging(true)
+    try {
+      const result = await cancelOrder(orderId, "Отменено оператором")
+      if (result) {
+        toast({ title: "Заказ отменён" })
+        setSelectedOrder(prev => prev ? { ...prev, status: 'CANCELLED' as OrderStatus } : null)
+        refetchOrders()
+      } else {
+        toast({ title: "Ошибка", description: "Не удалось отменить заказ", variant: "destructive" })
+      }
+    } catch {
+      toast({ title: "Ошибка", description: "Не удалось отменить заказ", variant: "destructive" })
+    } finally {
+      setStatusChanging(false)
+    }
+  }
+
+  const handleExport = async () => {
+    try {
+      const now = new Date()
+      const startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().split("T")[0]
+      const endDate = now.toISOString().split("T")[0]
+
+      const response = await fetch(`/api/reports/orders/excel?startDate=${startDate}&endDate=${endDate}`)
+      if (!response.ok) throw new Error("Ошибка")
+
+      const blob = await response.blob()
+      const a = document.createElement("a")
+      a.href = URL.createObjectURL(blob)
+      a.download = `orders_${startDate}_${endDate}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(a.href)
+
+      toast({ title: "Экспорт завершён", description: "Файл Excel загружен" })
+    } catch (e) {
+      toast({ title: "Ошибка экспорта", description: "Не удалось сгенерировать Excel", variant: "destructive" })
+    }
   }
 
   const handleCreateOrder = async () => {
@@ -215,9 +308,12 @@ export default function OrdersPage() {
       deliveryDate = deliveryDate + ":00"
     }
 
+    // Sanitize phone: remove spaces, parentheses, dashes — backend expects +79991234567 format
+    const sanitizedPhone = newOrderData.customerPhone.replace(/[\s\-\(\)]/g, "")
+
     const orderRequest: CreateOrderRequest = {
       customerName: newOrderData.customerName,
-      customerPhone: newOrderData.customerPhone,
+      customerPhone: sanitizedPhone,
       customerEmail: newOrderData.customerEmail || undefined,
       deliveryAddress: newOrderData.deliveryAddress || undefined,
       deliveryDate,
@@ -278,7 +374,7 @@ export default function OrdersPage() {
   }
 
   return (
-    <>
+    <ProtectedRoute allowedRoles={["ADMIN", "MANAGER", "CASHIER"]}>
       <div className="flex min-h-screen bg-background">
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
@@ -298,7 +394,8 @@ export default function OrdersPage() {
                   Обновить
                 </Button>
                 <Button variant="outline" onClick={handleExport}>
-                  Экспорт
+                  <Download className="w-4 h-4 mr-2" />
+                  Экспорт Excel
                 </Button>
                 <Button className="bg-primary hover:bg-primary/90" onClick={handleNewOrder}>
                   <Plus className="w-4 h-4 mr-2" />
@@ -435,11 +532,22 @@ export default function OrdersPage() {
                           </thead>
                           <tbody>
                             {orders
-                              .filter(order => 
-                                !searchQuery || 
-                                order.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                order.customerName.toLowerCase().includes(searchQuery.toLowerCase())
-                              )
+                              .filter(order => {
+                                if (searchQuery && 
+                                  !order.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) &&
+                                  !order.customerName.toLowerCase().includes(searchQuery.toLowerCase())
+                                ) return false
+                                if (filterStatus !== "all" && order.status !== filterStatus) return false
+                                if (filterDateFrom) {
+                                  const orderDate = new Date(order.createdAt).toISOString().split("T")[0]
+                                  if (orderDate < filterDateFrom) return false
+                                }
+                                if (filterDateTo) {
+                                  const orderDate = new Date(order.createdAt).toISOString().split("T")[0]
+                                  if (orderDate > filterDateTo) return false
+                                }
+                                return true
+                              })
                               .map((order) => (
                               <tr key={order.id} className="border-b hover:bg-muted/50">
                                 <td className="p-4">
@@ -476,6 +584,7 @@ export default function OrdersPage() {
                                 <td className="p-4">
                                   <div className="flex gap-2">
                                     <Button variant="ghost" size="sm" onClick={() => handleViewOrder(order)}>
+                                      <Eye className="w-4 h-4 mr-1" />
                                       Просмотр
                                     </Button>
                                   </div>
@@ -684,6 +793,186 @@ export default function OrdersPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Modal: Order Detail */}
+      <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          {selectedOrder && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  Заказ #{selectedOrder.orderNumber}
+                  <Badge className={`${getStatusColor(selectedOrder.status)} ml-2`}>
+                    {getStatusIcon(selectedOrder.status)}
+                    <span className="ml-1">{STATUS_LABELS[selectedOrder.status]}</span>
+                  </Badge>
+                </DialogTitle>
+                <DialogDescription>
+                  Создан: {formatDate(selectedOrder.createdAt)}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 py-2">
+                {/* Информация о клиенте */}
+                <div>
+                  <h4 className="text-sm font-semibold mb-2">Информация о клиенте</h4>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Имя:</span>
+                      <span className="ml-2 font-medium">{selectedOrder.customerName}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Телефон:</span>
+                      <span className="ml-2 font-medium">{selectedOrder.customerPhone}</span>
+                    </div>
+                    {selectedOrder.customerEmail && (
+                      <div>
+                        <span className="text-muted-foreground">Email:</span>
+                        <span className="ml-2">{selectedOrder.customerEmail}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Доставка */}
+                <div>
+                  <h4 className="text-sm font-semibold mb-2">Доставка</h4>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Дата доставки:</span>
+                      <span className="ml-2">{selectedOrder.deliveryDate ? formatDate(selectedOrder.deliveryDate) : 'Не указано'}</span>
+                    </div>
+                    {selectedOrder.deliveryAddress && (
+                      <div className="col-span-2">
+                        <span className="text-muted-foreground">Адрес:</span>
+                        <span className="ml-2">{selectedOrder.deliveryAddress}</span>
+                      </div>
+                    )}
+                    {selectedOrder.assignedFloristName && (
+                      <div>
+                        <span className="text-muted-foreground">Флорист:</span>
+                        <span className="ml-2">{selectedOrder.assignedFloristName}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Товары в заказе */}
+                <div>
+                  <h4 className="text-sm font-semibold mb-2">Товары в заказе</h4>
+                  {selectedOrder.items && selectedOrder.items.length > 0 ? (
+                    <div className="border rounded-md divide-y">
+                      {selectedOrder.items.map((item, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-3">
+                          <div className="flex-1">
+                            <div className="font-medium text-sm">{item.productName}</div>
+                            {item.productSku && (
+                              <div className="text-xs text-muted-foreground">Арт. {item.productSku}</div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-4 text-sm">
+                            <span className="text-muted-foreground">{item.quantity} шт. × {formatCurrency(item.unitPrice)}</span>
+                            <span className="font-medium w-24 text-right">{formatCurrency(item.totalPrice)}</span>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="p-3 bg-muted/50 space-y-1">
+                        <div className="flex justify-between text-sm">
+                          <span>Сумма:</span>
+                          <span>{formatCurrency(selectedOrder.totalAmount)}</span>
+                        </div>
+                        {selectedOrder.discountAmount != null && selectedOrder.discountAmount > 0 && (
+                          <div className="flex justify-between text-sm text-green-600">
+                            <span>Скидка:</span>
+                            <span>-{formatCurrency(selectedOrder.discountAmount)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between font-semibold text-sm">
+                          <span>Итого:</span>
+                          <span>{formatCurrency(selectedOrder.finalAmount)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-sm text-muted-foreground">Нет товаров</div>
+                  )}
+                </div>
+
+                {/* Примечания */}
+                {selectedOrder.notes && (
+                  <>
+                    <Separator />
+                    <div>
+                      <h4 className="text-sm font-semibold mb-1">Примечания</h4>
+                      <p className="text-sm text-muted-foreground">{selectedOrder.notes}</p>
+                    </div>
+                  </>
+                )}
+
+                <Separator />
+
+                {/* Изменение статуса */}
+                <div>
+                  <h4 className="text-sm font-semibold mb-3">Изменить статус</h4>
+                  {STATUS_TRANSITIONS[selectedOrder.status].length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {STATUS_TRANSITIONS[selectedOrder.status]
+                        .filter(s => s !== 'CANCELLED')
+                        .map((nextStatus) => (
+                        <Button
+                          key={nextStatus}
+                          size="sm"
+                          variant="outline"
+                          disabled={statusChanging}
+                          className="gap-1"
+                          onClick={() => handleStatusChange(selectedOrder.id, nextStatus)}
+                        >
+                          {statusChanging ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <ArrowRight className="w-3 h-3" />
+                          )}
+                          {STATUS_LABELS[nextStatus]}
+                        </Button>
+                      ))}
+                      {STATUS_TRANSITIONS[selectedOrder.status].includes('CANCELLED') && (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={statusChanging}
+                          className="gap-1"
+                          onClick={() => handleCancelOrder(selectedOrder.id)}
+                        >
+                          {statusChanging ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <XCircle className="w-3 h-3" />
+                          )}
+                          Отменить заказ
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Статус «{STATUS_LABELS[selectedOrder.status]}» — финальный, изменение невозможно.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsDetailOpen(false)}>
+                  Закрыть
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {/* Modal: Filters */}
       <Dialog open={isFilterOpen} onOpenChange={setIsFilterOpen}>
         <DialogContent>
@@ -694,7 +983,7 @@ export default function OrdersPage() {
           <div className="grid gap-4 py-4">
             <div className="space-y-2">
               <Label>Статус заказа</Label>
-              <Select>
+              <Select value={filterStatus} onValueChange={setFilterStatus}>
                 <SelectTrigger>
                   <SelectValue placeholder="Все статусы" />
                 </SelectTrigger>
@@ -704,25 +993,26 @@ export default function OrdersPage() {
                   <SelectItem value="CONFIRMED">Подтвержден</SelectItem>
                   <SelectItem value="IN_PROGRESS">В работе</SelectItem>
                   <SelectItem value="READY">Готов</SelectItem>
-                  <SelectItem value="DELIVERING">Доставляется</SelectItem>
+                  <SelectItem value="OUT_FOR_DELIVERY">В доставке</SelectItem>
                   <SelectItem value="DELIVERED">Доставлен</SelectItem>
                   <SelectItem value="CANCELLED">Отменен</SelectItem>
+                  <SelectItem value="RETURNED">Возвращен</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Дата от</Label>
-                <Input type="date" />
+                <Input type="date" value={filterDateFrom} onChange={(e) => setFilterDateFrom(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label>Дата до</Label>
-                <Input type="date" />
+                <Input type="date" value={filterDateTo} onChange={(e) => setFilterDateTo(e.target.value)} />
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsFilterOpen(false)}>
+            <Button variant="outline" onClick={() => { setFilterStatus("all"); setFilterDateFrom(""); setFilterDateTo(""); setIsFilterOpen(false) }}>
               Сбросить
             </Button>
             <Button onClick={() => setIsFilterOpen(false)}>
@@ -731,6 +1021,6 @@ export default function OrdersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </ProtectedRoute>
   )
 }

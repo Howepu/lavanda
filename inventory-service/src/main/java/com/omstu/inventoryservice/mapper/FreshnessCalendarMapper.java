@@ -59,8 +59,8 @@ public class FreshnessCalendarMapper {
         entity.setStorageConditions(dto.getStorageConditions());
         entity.setTemperatureCelsius(dto.getTemperatureCelsius());
         entity.setHumidityPercentage(dto.getHumidityPercentage());
-        entity.setDiscountPercentage(dto.getDiscountPercentage());
-        entity.setIsSold(dto.getIsSold());
+        entity.setDiscountPercentage(dto.getDiscountPercentage() != null ? dto.getDiscountPercentage() : 0);
+        entity.setIsSold(dto.getIsSold() != null ? dto.getIsSold() : false);
         entity.setSoldDate(dto.getSoldDate());
         entity.setNotes(dto.getNotes());
 

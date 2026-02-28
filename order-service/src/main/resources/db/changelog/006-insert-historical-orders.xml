@@ -1,0 +1,673 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="006-insert-historical-orders" author="lavanda-dev" context="dev">
+        <comment>Генерация исторических заказов за 18 месяцев для прогнозирования спроса</comment>
+
+        <sql splitStatements="false"><![CDATA[
+            -- Удаляем старые тестовые данные перед генерацией
+            DELETE FROM order_items;
+            DELETE FROM orders;
+        ]]></sql>
+
+        <sql splitStatements="false"><![CDATA[
+            DO $$
+            DECLARE
+                -- Переменные для генерации
+                v_current_date DATE := '2024-07-01';
+                v_end_date DATE := '2026-02-18';
+                v_order_id BIGINT := 100;
+                v_item_id BIGINT := 100;
+                v_orders_per_day INT;
+                v_day_of_week INT;
+                v_month INT;
+                v_day INT;
+                v_order_num INT := 0;
+                v_daily_order_idx INT;
+                v_bouquet_type INT;
+                v_qty INT;
+                v_total DECIMAL(10,2);
+                v_discount DECIMAL(10,2);
+                v_final DECIMAL(10,2);
+                v_hour INT;
+                v_minute INT;
+                v_order_number VARCHAR(50);
+                v_customer_idx INT;
+                v_florist_id BIGINT;
+                v_status VARCHAR(20);
+                v_payment_method VARCHAR(50);
+                v_payment_status VARCHAR(20);
+                v_is_holiday BOOLEAN;
+                v_holiday_multiplier DECIMAL := 1.0;
+                v_seasonal_factor DECIMAL := 1.0;
+                v_base_orders INT;
+                v_item_total DECIMAL(10,2);
+                v_item_qty DECIMAL(10,3);
+                v_item_price DECIMAL(10,2);
+                v_created_ts TIMESTAMP;
+
+                -- Массивы клиентов
+                v_names TEXT[] := ARRAY[
+                    'Анна Петрова', 'Михаил Иванов', 'Елена Сидорова', 'Дмитрий Козлов',
+                    'Ольга Новикова', 'Алексей Морозов', 'Наталья Волкова', 'Сергей Лебедев',
+                    'Мария Соколова', 'Андрей Попов', 'Татьяна Кузнецова', 'Павел Николаев',
+                    'Екатерина Романова', 'Владимир Захаров', 'Ирина Федорова', 'Артем Белов',
+                    'Юлия Комарова', 'Денис Орлов', 'Светлана Макарова', 'Игорь Тимофеев',
+                    'Виктория Григорьева', 'Роман Васильев', 'Кристина Павлова', 'Максим Семенов',
+                    'Дарья Степанова', 'Никита Королев', 'Полина Андреева', 'Евгений Киселев',
+                    'Алина Медведева', 'Вадим Гусев', 'Марина Ильина', 'Олег Титов',
+                    'Валерия Крылова', 'Тимур Богданов', 'Людмила Егорова', 'Александр Сорокин',
+                    'Анастасия Жукова', 'Константин Фролов', 'Яна Давыдова', 'Борис Калинин'
+                ];
+
+                v_phones TEXT[] := ARRAY[
+                    '+79991234567', '+79991234568', '+79991234569', '+79991234570',
+                    '+79991234571', '+79991234572', '+79991234573', '+79991234574',
+                    '+79991234575', '+79991234576', '+79991234577', '+79991234578',
+                    '+79991234579', '+79991234580', '+79991234581', '+79991234582',
+                    '+79991234583', '+79991234584', '+79991234585', '+79991234586',
+                    '+79991234587', '+79991234588', '+79991234589', '+79991234590',
+                    '+79991234591', '+79991234592', '+79991234593', '+79991234594',
+                    '+79991234595', '+79991234596', '+79991234597', '+79991234598',
+                    '+79991234599', '+79991234600', '+79991234601', '+79991234602',
+                    '+79991234603', '+79991234604', '+79991234605', '+79991234606'
+                ];
+
+                v_addresses TEXT[] := ARRAY[
+                    'г. Омск, ул. Ленина, д. 12', 'г. Омск, пр. Мира, д. 25',
+                    'г. Омск, ул. Красный Путь, д. 88', 'г. Омск, ул. Герцена, д. 15',
+                    'г. Омск, ул. Маршала Жукова, д. 5', 'г. Омск, ул. 10 лет Октября, д. 42',
+                    'г. Омск, ул. Масленникова, д. 72', 'г. Омск, ул. Гагарина, д. 33',
+                    'г. Омск, пр. Карла Маркса, д. 18', 'г. Омск, ул. Декабристов, д. 91',
+                    'г. Омск, ул. Краснофлотская, д. 7', 'г. Омск, ул. Бульварная, д. 14',
+                    'г. Омск, ул. Иртышская Набережная, д. 29', 'г. Омск, ул. Фрунзе, д. 56',
+                    'г. Омск, ул. Куйбышева, д. 44', 'г. Омск, ул. Пушкина, д. 61',
+                    'г. Омск, ул. Орджоникидзе, д. 38', 'г. Омск, ул. Химиков, д. 8',
+                    'г. Омск, ул. Лукашевича, д. 23', 'г. Омск, ул. 70 лет Октября, д. 17'
+                ];
+
+            BEGIN
+                WHILE v_current_date <= v_end_date LOOP
+                    v_day_of_week := EXTRACT(DOW FROM v_current_date)::INT; -- 0=Sun, 6=Sat
+                    v_month := EXTRACT(MONTH FROM v_current_date)::INT;
+                    v_day := EXTRACT(DAY FROM v_current_date)::INT;
+
+                    -- Базовое количество заказов в зависимости от дня недели
+                    CASE v_day_of_week
+                        WHEN 0 THEN v_base_orders := 2;  -- Воскресенье
+                        WHEN 1 THEN v_base_orders := 3;  -- Понедельник
+                        WHEN 2 THEN v_base_orders := 3;  -- Вторник
+                        WHEN 3 THEN v_base_orders := 4;  -- Среда
+                        WHEN 4 THEN v_base_orders := 4;  -- Четверг
+                        WHEN 5 THEN v_base_orders := 6;  -- Пятница
+                        WHEN 6 THEN v_base_orders := 5;  -- Суббота
+                        ELSE v_base_orders := 3;
+                    END CASE;
+
+                    -- Сезонный фактор
+                    CASE v_month
+                        WHEN 1 THEN v_seasonal_factor := 0.7;   -- Январь (после НГ спад)
+                        WHEN 2 THEN v_seasonal_factor := 1.3;   -- Февраль (14 февраля)
+                        WHEN 3 THEN v_seasonal_factor := 1.8;   -- Март (8 марта!)
+                        WHEN 4 THEN v_seasonal_factor := 1.1;   -- Апрель (весна)
+                        WHEN 5 THEN v_seasonal_factor := 1.2;   -- Май (выпускные, праздники)
+                        WHEN 6 THEN v_seasonal_factor := 1.0;   -- Июнь (свадьбы)
+                        WHEN 7 THEN v_seasonal_factor := 0.8;   -- Июль (отпуска)
+                        WHEN 8 THEN v_seasonal_factor := 0.9;   -- Август
+                        WHEN 9 THEN v_seasonal_factor := 1.3;   -- Сентябрь (1 сентября)
+                        WHEN 10 THEN v_seasonal_factor := 1.0;  -- Октябрь
+                        WHEN 11 THEN v_seasonal_factor := 1.1;  -- Ноябрь
+                        WHEN 12 THEN v_seasonal_factor := 1.4;  -- Декабрь (НГ)
+                        ELSE v_seasonal_factor := 1.0;
+                    END CASE;
+
+                    -- Праздничные дни (огромные пики)
+                    v_is_holiday := FALSE;
+                    v_holiday_multiplier := 1.0;
+
+                    -- 14 февраля (День Св. Валентина)
+                    IF v_month = 2 AND v_day = 14 THEN
+                        v_is_holiday := TRUE;
+                        v_holiday_multiplier := 5.0;
+                    ELSIF v_month = 2 AND v_day BETWEEN 12 AND 13 THEN
+                        v_holiday_multiplier := 2.5;
+                    END IF;
+
+                    -- 8 марта (Международный женский день) — главный праздник для цветов!
+                    IF v_month = 3 AND v_day = 8 THEN
+                        v_is_holiday := TRUE;
+                        v_holiday_multiplier := 8.0;
+                    ELSIF v_month = 3 AND v_day BETWEEN 5 AND 7 THEN
+                        v_holiday_multiplier := 4.0;
+                    END IF;
+
+                    -- 1 сентября (День знаний)
+                    IF v_month = 9 AND v_day = 1 THEN
+                        v_is_holiday := TRUE;
+                        v_holiday_multiplier := 3.5;
+                    ELSIF v_month = 8 AND v_day BETWEEN 29 AND 31 THEN
+                        v_holiday_multiplier := 2.0;
+                    END IF;
+
+                    -- День учителя (5 октября)
+                    IF v_month = 10 AND v_day = 5 THEN
+                        v_is_holiday := TRUE;
+                        v_holiday_multiplier := 3.0;
+                    ELSIF v_month = 10 AND v_day BETWEEN 3 AND 4 THEN
+                        v_holiday_multiplier := 1.8;
+                    END IF;
+
+                    -- Новый год (25-31 декабря)
+                    IF v_month = 12 AND v_day BETWEEN 25 AND 31 THEN
+                        v_holiday_multiplier := 2.5;
+                    END IF;
+
+                    -- 9 мая (День Победы)
+                    IF v_month = 5 AND v_day = 9 THEN
+                        v_holiday_multiplier := 2.0;
+                    END IF;
+
+                    -- Итоговое количество заказов за день
+                    v_orders_per_day := GREATEST(1,
+                        (v_base_orders * v_seasonal_factor * v_holiday_multiplier +
+                         (random() * 2 - 1))::INT
+                    );
+
+                    -- Генерируем заказы за этот день
+                    FOR v_daily_order_idx IN 1..v_orders_per_day LOOP
+                        v_order_id := v_order_id + 1;
+                        v_order_num := v_order_num + 1;
+
+                        -- Время заказа (рабочие часы 8:00 - 20:00)
+                        v_hour := 8 + (random() * 12)::INT;
+                        v_minute := (random() * 59)::INT;
+                        v_created_ts := v_current_date + (v_hour || ' hours')::INTERVAL + (v_minute || ' minutes')::INTERVAL;
+
+                        -- Клиент
+                        v_customer_idx := 1 + (random() * (array_length(v_names, 1) - 1))::INT;
+
+                        -- Флорист (1-3)
+                        v_florist_id := 1 + (random() * 2)::INT;
+
+                        -- Статус (большинство заказов завершены)
+                        IF v_current_date < CURRENT_DATE - INTERVAL '14 days' THEN
+                            -- Старые заказы — завершены или отменены
+                            IF random() < 0.08 THEN
+                                v_status := 'CANCELLED';
+                            ELSIF random() < 0.02 THEN
+                                v_status := 'RETURNED';
+                            ELSE
+                                v_status := 'DELIVERED';
+                            END IF;
+                        ELSIF v_current_date < CURRENT_DATE - INTERVAL '3 days' THEN
+                            IF random() < 0.05 THEN
+                                v_status := 'CANCELLED';
+                            ELSE
+                                v_status := 'DELIVERED';
+                            END IF;
+                        ELSIF v_current_date < CURRENT_DATE THEN
+                            CASE (random() * 3)::INT
+                                WHEN 0 THEN v_status := 'DELIVERED';
+                                WHEN 1 THEN v_status := 'READY';
+                                WHEN 2 THEN v_status := 'IN_PROGRESS';
+                                ELSE v_status := 'CONFIRMED';
+                            END CASE;
+                        ELSE
+                            CASE (random() * 2)::INT
+                                WHEN 0 THEN v_status := 'NEW';
+                                WHEN 1 THEN v_status := 'CONFIRMED';
+                                ELSE v_status := 'NEW';
+                            END CASE;
+                        END IF;
+
+                        -- Оплата
+                        CASE (random() * 2)::INT
+                            WHEN 0 THEN v_payment_method := 'CARD';
+                            WHEN 1 THEN v_payment_method := 'CASH';
+                            ELSE v_payment_method := 'TRANSFER';
+                        END CASE;
+
+                        IF v_status IN ('DELIVERED', 'READY', 'OUT_FOR_DELIVERY') THEN
+                            v_payment_status := 'PAID';
+                        ELSIF v_status = 'CANCELLED' THEN
+                            v_payment_status := 'REFUNDED';
+                        ELSE
+                            IF random() < 0.5 THEN v_payment_status := 'PAID';
+                            ELSE v_payment_status := 'PENDING';
+                            END IF;
+                        END IF;
+
+                        -- Выбираем тип букета (влияет на состав)
+                        -- 1=розы, 2=тюльпаны, 3=лилии, 4=микс, 5=коробка, 6=премиум, 7=хризантемы, 8=герберы
+                        v_bouquet_type := 1 + (random() * 7)::INT;
+
+                        -- Тюльпаны чаще весной
+                        IF v_month BETWEEN 2 AND 4 AND random() < 0.4 THEN
+                            v_bouquet_type := 2;
+                        END IF;
+                        -- Пионы только летом
+                        IF v_month BETWEEN 5 AND 7 AND random() < 0.25 THEN
+                            v_bouquet_type := 6;
+                        END IF;
+
+                        -- Номер заказа
+                        v_order_number := 'LV-' || TO_CHAR(v_current_date, 'YYYYMMDD') || '-' || LPAD(v_daily_order_idx::TEXT, 4, '0');
+
+                        -- === Вставка заказа (сначала с нулевыми суммами, обновим после) ===
+                        INSERT INTO orders (id, order_number, status, customer_name, customer_phone,
+                                            customer_email, delivery_address, delivery_date,
+                                            total_amount, discount_amount, final_amount,
+                                            notes, payment_method, payment_status,
+                                            assigned_florist_id, created_at, updated_at)
+                        VALUES (v_order_id, v_order_number, v_status,
+                                v_names[v_customer_idx],
+                                v_phones[v_customer_idx],
+                                LOWER(REPLACE(REPLACE(v_names[v_customer_idx], ' ', '.'), '''', '')) || '@email.com',
+                                v_addresses[1 + (random() * (array_length(v_addresses, 1) - 1))::INT],
+                                v_created_ts + INTERVAL '1 day',
+                                0, 0, 0,
+                                CASE v_bouquet_type
+                                    WHEN 1 THEN 'Букет из роз'
+                                    WHEN 2 THEN 'Букет из тюльпанов'
+                                    WHEN 3 THEN 'Букет из лилий'
+                                    WHEN 4 THEN 'Микс-букет'
+                                    WHEN 5 THEN 'Композиция в коробке'
+                                    WHEN 6 THEN 'Премиум-букет'
+                                    WHEN 7 THEN 'Букет из хризантем'
+                                    ELSE 'Букет из гербер'
+                                END,
+                                v_payment_method, v_payment_status,
+                                v_florist_id, v_created_ts, v_created_ts);
+
+                        -- === Вставка позиций и подсчет итого ===
+                        v_total := 0;
+
+                        -- Тип 1: Букет из роз
+                        IF v_bouquet_type = 1 THEN
+                            -- Розы (случайный цвет: красные/белые/розовые)
+                            v_qty := CASE WHEN random() < 0.3 THEN 25
+                                          WHEN random() < 0.6 THEN 15
+                                          WHEN random() < 0.8 THEN 11
+                                          ELSE 7 END;
+                            v_item_price := CASE (random() * 2)::INT
+                                WHEN 0 THEN 150.00  -- красные
+                                WHEN 1 THEN 160.00  -- белые
+                                ELSE 145.00 END;    -- розовые
+                            v_item_total := v_qty * v_item_price;
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id,
+                                    CASE WHEN v_item_price = 150 THEN 1 WHEN v_item_price = 160 THEN 2 ELSE 3 END,
+                                    CASE WHEN v_item_price = 150 THEN 'Роза красная ''Престиж'''
+                                         WHEN v_item_price = 160 THEN 'Роза белая ''Снежная королева'''
+                                         ELSE 'Роза розовая ''Нежность''' END,
+                                    CASE WHEN v_item_price = 150 THEN 'FL-R-001'
+                                         WHEN v_item_price = 160 THEN 'FL-R-002'
+                                         ELSE 'FL-R-003' END,
+                                    'FLOWER', v_qty, 'шт', v_item_price, v_item_total, 0, FALSE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Зелень (50% шанс)
+                            IF random() < 0.5 THEN
+                                v_item_id := v_item_id + 1;
+                                v_item_qty := 3 + (random() * 4)::INT;
+                                v_item_total := v_item_qty * 50.00;
+                                INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                         quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                         is_bouquet_component, parent_bouquet_id)
+                                VALUES (v_item_id, v_order_id, 11, 'Эвкалипт', 'GR-E-001', 'GREENERY',
+                                        v_item_qty, 'шт', 50.00, v_item_total, 0, FALSE, NULL);
+                                v_total := v_total + v_item_total;
+                            END IF;
+
+                            -- Упаковка
+                            v_item_id := v_item_id + 1;
+                            IF random() < 0.6 THEN
+                                INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                         quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                         is_bouquet_component, parent_bouquet_id)
+                                VALUES (v_item_id, v_order_id, 17, 'Крафт-бумага натуральная', 'PK-K-001', 'PACKAGING',
+                                        2, 'шт', 15.00, 30.00, 0, FALSE, NULL);
+                                v_total := v_total + 30.00;
+                            ELSE
+                                INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                         quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                         is_bouquet_component, parent_bouquet_id)
+                                VALUES (v_item_id, v_order_id, 18, 'Пленка прозрачная флористическая', 'PK-F-001', 'PACKAGING',
+                                        1, 'шт', 20.00, 20.00, 0, FALSE, NULL);
+                                v_total := v_total + 20.00;
+                            END IF;
+
+                            -- Лента
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 14, 'Лента атласная красная 5см', 'RB-S-001', 'MATERIAL',
+                                    1.5, 'м', 25.00, 37.50, 0, FALSE, NULL);
+                            v_total := v_total + 37.50;
+
+                        -- Тип 2: Тюльпаны
+                        ELSIF v_bouquet_type = 2 THEN
+                            v_qty := CASE WHEN random() < 0.4 THEN 15
+                                          WHEN random() < 0.7 THEN 11
+                                          ELSE 9 END;
+                            v_item_price := CASE WHEN random() < 0.5 THEN 80.00 ELSE 75.00 END;
+                            v_item_total := v_qty * v_item_price;
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id,
+                                    CASE WHEN v_item_price = 80 THEN 4 ELSE 5 END,
+                                    CASE WHEN v_item_price = 80 THEN 'Тюльпан розовый' ELSE 'Тюльпан желтый' END,
+                                    CASE WHEN v_item_price = 80 THEN 'FL-T-001' ELSE 'FL-T-002' END,
+                                    'FLOWER', v_qty, 'шт', v_item_price, v_item_total, 0, FALSE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Крафт-упаковка
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 17, 'Крафт-бумага натуральная', 'PK-K-001', 'PACKAGING',
+                                    2, 'шт', 15.00, 30.00, 0, FALSE, NULL);
+                            v_total := v_total + 30.00;
+
+                            -- Лента крафтовая
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 16, 'Лента крафтовая с кружевом', 'RB-K-001', 'MATERIAL',
+                                    1, 'м', 35.00, 35.00, 0, FALSE, NULL);
+                            v_total := v_total + 35.00;
+
+                        -- Тип 3: Лилии
+                        ELSIF v_bouquet_type = 3 THEN
+                            v_qty := 3 + (random() * 4)::INT;
+                            v_item_total := v_qty * 200.00;
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 6, 'Лилия белая', 'FL-L-001', 'FLOWER',
+                                    v_qty, 'шт', 200.00, v_item_total, 0, FALSE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Зелень
+                            v_item_id := v_item_id + 1;
+                            v_item_qty := 2 + (random() * 3)::INT;
+                            v_item_total := v_item_qty * 40.00;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 12, 'Папоротник', 'GR-F-001', 'GREENERY',
+                                    v_item_qty, 'шт', 40.00, v_item_total, 0, FALSE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Пленка
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 18, 'Пленка прозрачная флористическая', 'PK-F-001', 'PACKAGING',
+                                    1, 'шт', 20.00, 20.00, 0, FALSE, NULL);
+                            v_total := v_total + 20.00;
+
+                            -- Органза
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 15, 'Лента органза белая 7см', 'RB-O-001', 'MATERIAL',
+                                    2, 'м', 30.00, 60.00, 0, FALSE, NULL);
+                            v_total := v_total + 60.00;
+
+                        -- Тип 4: Микс-букет
+                        ELSIF v_bouquet_type = 4 THEN
+                            -- Розы
+                            v_qty := 3 + (random() * 4)::INT;
+                            v_item_total := v_qty * 150.00;
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 1, 'Роза красная ''Престиж''', 'FL-R-001', 'FLOWER',
+                                    v_qty, 'шт', 150.00, v_item_total, 0, TRUE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Хризантемы
+                            v_qty := 2 + (random() * 3)::INT;
+                            v_item_total := v_qty * 120.00;
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 7, 'Хризантема кустовая белая', 'FL-C-001', 'FLOWER',
+                                    v_qty, 'шт', 120.00, v_item_total, 0, TRUE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Эвкалипт
+                            v_item_id := v_item_id + 1;
+                            v_item_qty := 3 + (random() * 3)::INT;
+                            v_item_total := v_item_qty * 50.00;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 11, 'Эвкалипт', 'GR-E-001', 'GREENERY',
+                                    v_item_qty, 'шт', 50.00, v_item_total, 0, TRUE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Сетка
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 19, 'Сетка декоративная розовая', 'PK-M-001', 'PACKAGING',
+                                    2, 'шт', 18.00, 36.00, 0, FALSE, NULL);
+                            v_total := v_total + 36.00;
+
+                            -- Лента
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 14, 'Лента атласная красная 5см', 'RB-S-001', 'MATERIAL',
+                                    2, 'м', 25.00, 50.00, 0, FALSE, NULL);
+                            v_total := v_total + 50.00;
+
+                        -- Тип 5: Коробка-композиция
+                        ELSIF v_bouquet_type = 5 THEN
+                            -- Розы в коробке
+                            v_qty := 9 + (random() * 12)::INT;
+                            v_item_price := CASE (random() * 2)::INT
+                                WHEN 0 THEN 150.00 WHEN 1 THEN 160.00 ELSE 145.00 END;
+                            v_item_total := v_qty * v_item_price;
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id,
+                                    CASE WHEN v_item_price = 150 THEN 1 WHEN v_item_price = 160 THEN 2 ELSE 3 END,
+                                    CASE WHEN v_item_price = 150 THEN 'Роза красная ''Престиж'''
+                                         WHEN v_item_price = 160 THEN 'Роза белая ''Снежная королева'''
+                                         ELSE 'Роза розовая ''Нежность''' END,
+                                    CASE WHEN v_item_price = 150 THEN 'FL-R-001'
+                                         WHEN v_item_price = 160 THEN 'FL-R-002'
+                                         ELSE 'FL-R-003' END,
+                                    'FLOWER', v_qty, 'шт', v_item_price, v_item_total, 0, TRUE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Коробка
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 20, 'Коробка шляпная круглая', 'PK-B-001', 'CONTAINER',
+                                    1, 'шт', 120.00, 120.00, 0, FALSE, NULL);
+                            v_total := v_total + 120.00;
+
+                            -- Оазис
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 21, 'Оазис флористический', 'MT-O-001', 'MATERIAL',
+                                    1, 'шт', 45.00, 45.00, 0, FALSE, NULL);
+                            v_total := v_total + 45.00;
+
+                        -- Тип 6: Премиум (пионы/орхидеи)
+                        ELSIF v_bouquet_type = 6 THEN
+                            IF random() < 0.6 THEN
+                                -- Пионы
+                                v_qty := 5 + (random() * 10)::INT;
+                                v_item_total := v_qty * 250.00;
+                                v_item_id := v_item_id + 1;
+                                INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                         quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                         is_bouquet_component, parent_bouquet_id)
+                                VALUES (v_item_id, v_order_id, 9, 'Пион белый', 'FL-P-001', 'FLOWER',
+                                        v_qty, 'шт', 250.00, v_item_total, 0, FALSE, NULL);
+                                v_total := v_total + v_item_total;
+                            ELSE
+                                -- Орхидея
+                                v_item_id := v_item_id + 1;
+                                INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                         quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                         is_bouquet_component, parent_bouquet_id)
+                                VALUES (v_item_id, v_order_id, 10, 'Орхидея фаленопсис', 'FL-O-001', 'FLOWER',
+                                        1, 'шт', 350.00, 350.00, 0, FALSE, NULL);
+                                v_total := v_total + 350.00;
+                            END IF;
+
+                            -- Зелень
+                            v_item_id := v_item_id + 1;
+                            v_item_qty := 3 + (random() * 5)::INT;
+                            v_item_total := v_item_qty * 50.00;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 11, 'Эвкалипт', 'GR-E-001', 'GREENERY',
+                                    v_item_qty, 'шт', 50.00, v_item_total, 0, FALSE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Премиум упаковка
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 18, 'Пленка прозрачная флористическая', 'PK-F-001', 'PACKAGING',
+                                    2, 'шт', 20.00, 40.00, 0, FALSE, NULL);
+                            v_total := v_total + 40.00;
+
+                            -- Органза
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 15, 'Лента органза белая 7см', 'RB-O-001', 'MATERIAL',
+                                    2.5, 'м', 30.00, 75.00, 0, FALSE, NULL);
+                            v_total := v_total + 75.00;
+
+                        -- Тип 7: Хризантемы
+                        ELSIF v_bouquet_type = 7 THEN
+                            v_qty := 5 + (random() * 8)::INT;
+                            v_item_total := v_qty * 120.00;
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 7, 'Хризантема кустовая белая', 'FL-C-001', 'FLOWER',
+                                    v_qty, 'шт', 120.00, v_item_total, 0, FALSE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Аспидистра
+                            v_item_id := v_item_id + 1;
+                            v_item_qty := 2 + (random() * 3)::INT;
+                            v_item_total := v_item_qty * 35.00;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 13, 'Аспидистра', 'GR-A-001', 'GREENERY',
+                                    v_item_qty, 'шт', 35.00, v_item_total, 0, FALSE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Крафт
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 17, 'Крафт-бумага натуральная', 'PK-K-001', 'PACKAGING',
+                                    2, 'шт', 15.00, 30.00, 0, FALSE, NULL);
+                            v_total := v_total + 30.00;
+
+                        -- Тип 8: Герберы
+                        ELSE
+                            v_qty := 5 + (random() * 10)::INT;
+                            v_item_total := v_qty * 95.00;
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 8, 'Гербера розовая', 'FL-G-001', 'FLOWER',
+                                    v_qty, 'шт', 95.00, v_item_total, 0, FALSE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Папоротник
+                            v_item_id := v_item_id + 1;
+                            v_item_qty := 3 + (random() * 3)::INT;
+                            v_item_total := v_item_qty * 40.00;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 12, 'Папоротник', 'GR-F-001', 'GREENERY',
+                                    v_item_qty, 'шт', 40.00, v_item_total, 0, FALSE, NULL);
+                            v_total := v_total + v_item_total;
+
+                            -- Сетка
+                            v_item_id := v_item_id + 1;
+                            INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, product_type,
+                                                     quantity, unit_of_measure, unit_price, total_price, discount_amount,
+                                                     is_bouquet_component, parent_bouquet_id)
+                            VALUES (v_item_id, v_order_id, 19, 'Сетка декоративная розовая', 'PK-M-001', 'PACKAGING',
+                                    2, 'шт', 18.00, 36.00, 0, FALSE, NULL);
+                            v_total := v_total + 36.00;
+                        END IF;
+
+                        -- Скидка (15% заказов получают скидку)
+                        IF random() < 0.15 THEN
+                            v_discount := ROUND((v_total * (5 + (random() * 10)::INT) / 100)::NUMERIC, 2);
+                        ELSE
+                            v_discount := 0;
+                        END IF;
+                        v_final := v_total - v_discount;
+
+                        -- Обновляем суммы заказа после вставки позиций
+                        UPDATE orders
+                        SET total_amount = v_total,
+                            discount_amount = v_discount,
+                            final_amount = v_final
+                        WHERE id = v_order_id;
+
+                    END LOOP; -- orders per day
+
+                    v_current_date := v_current_date + 1;
+                END LOOP; -- days
+
+                -- Обновление последовательностей
+                PERFORM setval('orders_id_seq', (SELECT MAX(id) FROM orders), true);
+                PERFORM setval('order_items_id_seq', (SELECT MAX(id) FROM order_items), true);
+
+                RAISE NOTICE 'Generated % orders with items from 2024-07-01 to 2026-02-18', v_order_num;
+            END $$;
+        ]]></sql>
+    </changeSet>
+
+</databaseChangeLog>

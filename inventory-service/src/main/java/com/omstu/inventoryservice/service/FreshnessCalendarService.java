@@ -1,5 +1,8 @@
 package com.omstu.inventoryservice.service;
 
+import com.omstu.inventoryservice.dto.BatchTrainingDataDto;
+import com.omstu.inventoryservice.dto.DiscountPredictionRequest;
+import com.omstu.inventoryservice.dto.DiscountPredictionResponse;
 import com.omstu.inventoryservice.dto.FreshnessCalendarDto;
 import com.omstu.inventoryservice.dto.FreshnessStatsDto;
 import com.omstu.inventoryservice.mapper.FreshnessCalendarMapper;
@@ -15,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +31,7 @@ public class FreshnessCalendarService {
     private final FreshnessCalendarRepository freshnessRepository;
     private final FloristicProductRepository floristicProductRepository;
     private final FreshnessCalendarMapper freshnessMapper;
+    private final DiscountMlClient discountMlClient;
 
     @Transactional(readOnly = true)
     public List<FreshnessCalendarDto> getAllFreshness() {
@@ -36,6 +41,11 @@ public class FreshnessCalendarService {
     @Transactional(readOnly = true)
     public List<FreshnessCalendarDto> getByStatus(FreshnessStatus status) {
         return freshnessMapper.toDtoList(freshnessRepository.findByIsSoldFalseAndFreshnessStatus(status));
+    }
+
+    @Transactional(readOnly = true)
+    public List<FreshnessCalendarDto> getByFlowerId(Long flowerId) {
+        return freshnessMapper.toDtoList(freshnessRepository.findByFlowerId(flowerId));
     }
 
     @Transactional(readOnly = true)
@@ -97,6 +107,7 @@ public class FreshnessCalendarService {
 
         entry.setDiscountPercentage(discountPercentage);
         freshnessRepository.save(entry);
+        syncDiscountToProduct(entry.getFlowerId(), discountPercentage);
         
         log.info("Applied {}% discount to freshness entry id={}", discountPercentage, id);
     }
@@ -109,8 +120,52 @@ public class FreshnessCalendarService {
         int recommendedDiscount = entry.calculateRecommendedDiscount();
         entry.setDiscountPercentage(recommendedDiscount);
         freshnessRepository.save(entry);
+        syncDiscountToProduct(entry.getFlowerId(), recommendedDiscount);
         
         log.info("Applied recommended {}% discount to freshness entry id={}", recommendedDiscount, id);
+    }
+
+    /**
+     * Применяет скидку, рассчитанную ML-моделью (LightGBM).
+     * При недоступности ML-сервиса — fallback на правила.
+     *
+     * @return DiscountPredictionResponse с деталями или null если использован fallback
+     */
+    @Transactional
+    public DiscountPredictionResponse applyMlRecommendedDiscount(Long id) {
+        FreshnessCalendar entry = freshnessRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Freshness calendar entry not found: " + id));
+
+        DiscountPredictionRequest mlRequest = DiscountPredictionRequest.builder()
+                .freshnessPercentage((double) entry.calculateFreshnessPercentage())
+                .temperature(entry.getTemperatureCelsius() != null ? entry.getTemperatureCelsius().doubleValue() : null)
+                .humidity(entry.getHumidityPercentage() != null ? entry.getHumidityPercentage().doubleValue() : null)
+                .stockQuantity(entry.getQuantity())
+                .daysRemaining((double) entry.getDaysRemaining())
+                .flowerId(entry.getFlowerId())
+                .flowerCategory(entry.getFlower() != null && entry.getFlower().getCategory() != null
+                        ? entry.getFlower().getCategory().getName() : null)
+                .build();
+
+        Optional<DiscountPredictionResponse> mlResponse = discountMlClient.predictDiscount(mlRequest);
+
+        if (mlResponse.isPresent()) {
+            int mlDiscount = mlResponse.get().getOptimalDiscount();
+            entry.setDiscountPercentage(mlDiscount);
+            freshnessRepository.save(entry);
+            syncDiscountToProduct(entry.getFlowerId(), mlDiscount);
+            log.info("Applied ML discount {}% to freshness entry id={} (rule-based was {}%)",
+                    mlDiscount, id, mlResponse.get().getRuleBasedDiscount());
+            return mlResponse.get();
+        }
+
+        // Fallback на правила
+        int ruleDiscount = entry.calculateRecommendedDiscount();
+        entry.setDiscountPercentage(ruleDiscount);
+        freshnessRepository.save(entry);
+        syncDiscountToProduct(entry.getFlowerId(), ruleDiscount);
+        log.info("ML unavailable, applied rule-based {}% discount to freshness entry id={}", ruleDiscount, id);
+        return null;
     }
 
     @Transactional
@@ -226,6 +281,64 @@ public class FreshnessCalendarService {
         stats.setTotalInventoryValue(totalValue);
 
         return stats;
+    }
+
+    /**
+     * Возвращает обучающие данные для ML-модели из завершённых партий.
+     * Каждая запись — факт: «партия с параметрами X при скидке Y → продана / не продана».
+     */
+    @Transactional(readOnly = true)
+    public List<BatchTrainingDataDto> getTrainingData() {
+        List<FreshnessCalendar> completed = freshnessRepository.findCompletedBatches(LocalDate.now());
+        log.info("Found {} completed batches for ML training data", completed.size());
+
+        return completed.stream().map(entry -> {
+            // Дата закрытия: soldDate (если продано) или expiryDate (если истекло)
+            LocalDate closedDate = entry.getIsSold() != null && entry.getIsSold()
+                    ? (entry.getSoldDate() != null ? entry.getSoldDate() : LocalDate.now())
+                    : entry.getExpiryDate();
+
+            // Рассчитываем свежесть на момент закрытия
+            long totalDays = ChronoUnit.DAYS.between(entry.getDeliveryDate(), entry.getExpiryDate());
+            long daysRemainingAtClose = ChronoUnit.DAYS.between(closedDate, entry.getExpiryDate());
+            double freshnessPct = totalDays > 0
+                    ? Math.max(0, Math.min(100, (double) daysRemainingAtClose / totalDays * 100))
+                    : 0;
+
+            // Категория цветка
+            String category = null;
+            if (entry.getFlower() != null && entry.getFlower().getCategory() != null) {
+                category = entry.getFlower().getCategory().getName();
+            }
+
+            return BatchTrainingDataDto.builder()
+                    .freshnessPercentage(Math.round(freshnessPct * 10.0) / 10.0)
+                    .temperature(entry.getTemperatureCelsius() != null ? entry.getTemperatureCelsius().doubleValue() : null)
+                    .humidity(entry.getHumidityPercentage() != null ? entry.getHumidityPercentage().doubleValue() : null)
+                    .stockQuantity(entry.getQuantity())
+                    .daysRemaining(Math.max(0, (double) daysRemainingAtClose))
+                    .discountApplied(entry.getDiscountPercentage() != null ? entry.getDiscountPercentage() : 0)
+                    .dayOfWeek(closedDate.getDayOfWeek().getValue() - 1) // 0=пн
+                    .month(closedDate.getMonthValue())
+                    .sold(entry.getIsSold() != null && entry.getIsSold()
+                            && (entry.getNotes() == null || !entry.getNotes().contains("Списано")))
+                    .flowerCategory(category)
+                    .flowerId(entry.getFlowerId())
+                    .closedDate(closedDate)
+                    .build();
+        }).toList();
+    }
+
+    /**
+     * Синхронизирует скидку с партии на сам продукт FloristicProduct.discountPercent
+     */
+    private void syncDiscountToProduct(Long flowerId, int discountPercent) {
+        if (flowerId == null) return;
+        floristicProductRepository.findById(flowerId).ifPresent(product -> {
+            product.setDiscountPercent(discountPercent);
+            floristicProductRepository.save(product);
+            log.info("Synced discount {}% to FloristicProduct id={}", discountPercent, flowerId);
+        });
     }
 
     private int countByStatus(List<FreshnessCalendar> items, FreshnessStatus status) {

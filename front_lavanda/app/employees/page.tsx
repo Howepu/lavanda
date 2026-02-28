@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
+import { ProtectedRoute } from "@/components/protected-route"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -116,6 +117,10 @@ export default function EmployeesPage() {
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeDto | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
   const [page, setPage] = useState(0)
+  const [filterDept, setFilterDept] = useState("all")
+  const [filterStatus, setFilterStatus] = useState("all")
+  const [filterSalaryFrom, setFilterSalaryFrom] = useState("")
+  const [filterSalaryTo, setFilterSalaryTo] = useState("")
   
   // Form state for new employee
   const [newEmployeeData, setNewEmployeeData] = useState({
@@ -276,7 +281,7 @@ export default function EmployeesPage() {
   }
 
   return (
-    <>
+    <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
       <div className="flex min-h-screen bg-background">
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
@@ -400,7 +405,17 @@ export default function EmployeesPage() {
                               <p className="mt-2 text-muted-foreground">Загрузка сотрудников...</p>
                             </td>
                           </tr>
-                        ) : employees.map((employee) => (
+                        ) : employees.filter(emp => {
+                          if (searchQuery && !emp.fullName.toLowerCase().includes(searchQuery.toLowerCase()) && !emp.position.toLowerCase().includes(searchQuery.toLowerCase())) return false
+                          if (filterDept !== "all" && emp.department.toLowerCase() !== filterDept) return false
+                          if (filterStatus !== "all") {
+                            const statusMap: Record<string, string> = { active: "ACTIVE", vacation: "ON_VACATION", inactive: "INACTIVE" }
+                            if (emp.status !== statusMap[filterStatus]) return false
+                          }
+                          if (filterSalaryFrom && (emp.salary || 0) < Number(filterSalaryFrom)) return false
+                          if (filterSalaryTo && (emp.salary || 0) > Number(filterSalaryTo)) return false
+                          return true
+                        }).map((employee) => (
                           <tr key={employee.id} className="border-b hover:bg-muted/50">
                             <td className="p-4">
                               <div className="flex items-center gap-3">
@@ -575,7 +590,7 @@ export default function EmployeesPage() {
           <div className="grid gap-4 py-4">
             <div className="space-y-2">
               <Label>Отдел</Label>
-              <Select>
+              <Select value={filterDept} onValueChange={setFilterDept}>
                 <SelectTrigger>
                   <SelectValue placeholder="Все отделы" />
                 </SelectTrigger>
@@ -591,7 +606,7 @@ export default function EmployeesPage() {
             </div>
             <div className="space-y-2">
               <Label>Статус</Label>
-              <Select>
+              <Select value={filterStatus} onValueChange={setFilterStatus}>
                 <SelectTrigger>
                   <SelectValue placeholder="Все статусы" />
                 </SelectTrigger>
@@ -606,29 +621,24 @@ export default function EmployeesPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Зарплата от</Label>
-                <Input type="number" placeholder="30000" />
+                <Input type="number" placeholder="30000" value={filterSalaryFrom} onChange={(e) => setFilterSalaryFrom(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label>Зарплата до</Label>
-                <Input type="number" placeholder="100000" />
+                <Input type="number" placeholder="100000" value={filterSalaryTo} onChange={(e) => setFilterSalaryTo(e.target.value)} />
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsFilterOpen(false)}>
+            <Button variant="outline" onClick={() => { setFilterDept("all"); setFilterStatus("all"); setFilterSalaryFrom(""); setFilterSalaryTo(""); setIsFilterOpen(false) }}>
               Сбросить
             </Button>
-            <Button
-              onClick={() => {
-                alert("Фильтры применены!")
-                setIsFilterOpen(false)
-              }}
-            >
+            <Button onClick={() => setIsFilterOpen(false)}>
               Применить
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </ProtectedRoute>
   )
 }

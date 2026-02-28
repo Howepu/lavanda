@@ -10,4 +10,7 @@
     <include file="db/changelog/002-create-indexes.xml"/>
     <include file="db/changelog/003-insert-sample-data.xml"/>
 
+    <!-- Расширенный штат: +14 сотрудников -->
+    <include file="db/changelog/004-more-employees.xml"/>
+
 </databaseChangeLog>

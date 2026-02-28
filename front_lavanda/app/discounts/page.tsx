@@ -23,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Plus, Edit, Trash2, Percent, Users, Package, Loader2, RefreshCw } from "lucide-react"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
+import { ProtectedRoute } from "@/components/protected-route"
 import { useDiscounts, useDiscountMutations } from "@/hooks/use-discounts"
 import { DiscountDto, DiscountType, DiscountStatus, CreateDiscountRequest, UpdateDiscountRequest } from "@/lib/api/types"
 import { useToast } from "@/hooks/use-toast"
@@ -237,7 +238,7 @@ export default function DiscountsPage() {
   }
 
   return (
-    <>
+    <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
       <div className="flex min-h-screen bg-background">
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
@@ -681,6 +682,6 @@ export default function DiscountsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </ProtectedRoute>
   )
 }

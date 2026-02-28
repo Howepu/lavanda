@@ -258,7 +258,21 @@ export function useBouquetTemplateMutations() {
     }
   }, [])
 
-  return { createTemplate, updateTemplate, deleteTemplate, toggleActive, loading, error }
+  const recalculateCost = useCallback(async (id: number): Promise<bouquetsApi.RecalculatedPriceDto | null> => {
+    try {
+      setLoading(true)
+      setError(null)
+      const result = await bouquetsApi.recalculateBouquetCost(id)
+      return result
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error('Failed to recalculate cost'))
+      return null
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  return { createTemplate, updateTemplate, deleteTemplate, toggleActive, recalculateCost, loading, error }
 }
 
 // ==================== useBouquetCategoryMutations Hook ====================

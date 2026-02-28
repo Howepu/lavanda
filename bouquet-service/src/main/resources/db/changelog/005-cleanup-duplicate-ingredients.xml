@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!--
+        Удаляем ингредиенты с некорректными material_article (FL-001, FL-002 и т.д.
+        из старых демо-данных), которые попали в шаблон 1 с неправильными артикулами.
+    -->
+    <changeSet id="012-cleanup-duplicate-ingredients" author="lavanda">
+        <delete tableName="bouquet_ingredients">
+            <where>material_article IN ('FL-001','FL-002','FL-003','FL-004','FL-005','FL-006','GR-001','RB-001','RB-002','PK-001','PK-002')</where>
+        </delete>
+    </changeSet>
+
+</databaseChangeLog>

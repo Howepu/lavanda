@@ -1,5 +1,6 @@
 package com.omstu.bouquetservice.service;
 
+import com.omstu.bouquetservice.client.InventoryClient;
 import com.omstu.bouquetservice.dto.*;
 import com.omstu.bouquetservice.mapper.BouquetMapper;
 import com.omstu.bouquetservice.model.*;
@@ -15,7 +16,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +31,7 @@ public class BouquetTemplateService {
     private final BouquetCategoryRepository categoryRepository;
     private final BouquetIngredientRepository ingredientRepository;
     private final BouquetMapper mapper;
+    private final InventoryClient inventoryClient;
 
     @Transactional(readOnly = true)
     public Page<BouquetTemplateDto> getAllTemplates(int page, int size, String sortBy, String sortDir) {
@@ -232,6 +237,111 @@ public class BouquetTemplateService {
         template = templateRepository.save(template);
 
         return mapper.toTemplateDto(template);
+    }
+
+    /**
+     * Пересчитывает себестоимость и цену букета с учётом скидок на цветы за свежесть.
+     * Запрашивает effective-price из inventory-service для каждого ингредиента типа FLOWER.
+     */
+    public RecalculatedPriceDto recalculateCostWithFreshness(Long templateId) {
+        log.info("Пересчёт себестоимости букета с учётом свежести: templateId={}", templateId);
+
+        BouquetTemplate template = templateRepository.findById(templateId)
+                .orElseThrow(() -> new EntityNotFoundException("Шаблон букета не найден: " + templateId));
+
+        BigDecimal originalCostPrice = template.getCostPrice() != null ? template.getCostPrice() : BigDecimal.ZERO;
+        BigDecimal originalBasePrice = template.getBasePrice() != null ? template.getBasePrice() : BigDecimal.ZERO;
+
+        List<RecalculatedPriceDto.IngredientPriceChange> changes = new ArrayList<>();
+        BigDecimal newCostPrice = BigDecimal.ZERO;
+        int discountedCount = 0;
+
+        for (BouquetIngredient ingredient : template.getIngredients()) {
+            BigDecimal originalUnitPrice = ingredient.getUnitPrice() != null ? ingredient.getUnitPrice() : BigDecimal.ZERO;
+            BigDecimal quantity = ingredient.getQuantity() != null ? ingredient.getQuantity() : BigDecimal.ONE;
+            BigDecimal effectiveUnitPrice = originalUnitPrice;
+            int discount = 0;
+
+            Optional<InventoryClient.EffectivePriceResponse> priceOpt =
+                    inventoryClient.getEffectivePrice(ingredient.getMaterialId());
+
+            if (priceOpt.isPresent()) {
+                effectiveUnitPrice = priceOpt.get().getEffectivePrice();
+                discount = priceOpt.get().getDiscountPercentage();
+                if (discount > 0) {
+                    discountedCount++;
+                }
+                ingredient.setUnitPrice(effectiveUnitPrice);
+                ingredient.setTotalPrice(effectiveUnitPrice.multiply(quantity));
+            }
+
+            BigDecimal originalTotal = originalUnitPrice.multiply(quantity);
+            BigDecimal newTotal = effectiveUnitPrice.multiply(quantity);
+            newCostPrice = newCostPrice.add(newTotal);
+
+            changes.add(RecalculatedPriceDto.IngredientPriceChange.builder()
+                    .materialId(ingredient.getMaterialId())
+                    .materialName(ingredient.getMaterialName())
+                    .ingredientType(ingredient.getIngredientType() != null ? ingredient.getIngredientType().name() : "UNKNOWN")
+                    .originalUnitPrice(originalUnitPrice)
+                    .effectiveUnitPrice(effectiveUnitPrice)
+                    .discountPercentage(discount)
+                    .quantity(quantity)
+                    .originalTotal(originalTotal)
+                    .newTotal(newTotal)
+                    .build());
+        }
+
+        template.setCostPrice(newCostPrice);
+
+        BigDecimal markup = template.getMarkupPercent() != null ? template.getMarkupPercent() : BigDecimal.valueOf(50);
+        BigDecimal newBasePrice = newCostPrice.add(
+                newCostPrice.multiply(markup).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+        );
+        template.setBasePrice(newBasePrice);
+
+        templateRepository.save(template);
+
+        log.info("Букет {} пересчитан: costPrice {} → {}, basePrice {} → {} ({} ингредиентов со скидкой)",
+                template.getName(), originalCostPrice, newCostPrice, originalBasePrice, newBasePrice, discountedCount);
+
+        return RecalculatedPriceDto.builder()
+                .templateId(templateId)
+                .templateName(template.getName())
+                .originalCostPrice(originalCostPrice)
+                .newCostPrice(newCostPrice)
+                .originalBasePrice(originalBasePrice)
+                .newBasePrice(newBasePrice)
+                .markupPercent(markup)
+                .discountedIngredientsCount(discountedCount)
+                .ingredientChanges(changes)
+                .build();
+    }
+
+    /**
+     * Пересчитывает все букеты, содержащие указанный материал.
+     * Вызывается после изменения скидки на цветок.
+     */
+    public List<RecalculatedPriceDto> recalculateByMaterial(Long materialId) {
+        log.info("Пересчёт всех букетов с материалом: materialId={}", materialId);
+
+        List<BouquetIngredient> ingredients = ingredientRepository.findByMaterialId(materialId);
+        List<Long> templateIds = ingredients.stream()
+                .map(i -> i.getBouquetTemplate().getId())
+                .distinct()
+                .toList();
+
+        List<RecalculatedPriceDto> results = new ArrayList<>();
+        for (Long templateId : templateIds) {
+            try {
+                results.add(recalculateCostWithFreshness(templateId));
+            } catch (Exception e) {
+                log.warn("Не удалось пересчитать букет {}: {}", templateId, e.getMessage());
+            }
+        }
+
+        log.info("Пересчитано {} букетов для материала {}", results.size(), materialId);
+        return results;
     }
 
     private String generateArticleNumber() {

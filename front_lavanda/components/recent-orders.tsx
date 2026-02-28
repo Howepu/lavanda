@@ -25,7 +25,7 @@ const MOCK_ORDERS = [
     customerName: "Михаил Иванов",
     items: [{ productName: "Композиция с лилиями", quantity: 1 }],
     totalAmount: 3200,
-    status: "PROCESSING" as OrderStatus,
+    status: "IN_PROGRESS" as OrderStatus,
     createdAt: "2024-01-15T09:30:00",
   },
   {
@@ -33,7 +33,7 @@ const MOCK_ORDERS = [
     customerName: "Елена Сидорова",
     items: [{ productName: "Свадебный букет", quantity: 1 }],
     totalAmount: 8900,
-    status: "PENDING" as OrderStatus,
+    status: "NEW" as OrderStatus,
     createdAt: "2024-01-14T16:00:00",
   },
   {
@@ -47,23 +47,25 @@ const MOCK_ORDERS = [
 ]
 
 const statusColors: Record<OrderStatus, string> = {
-  PENDING: "bg-yellow-100 text-yellow-800",
-  CONFIRMED: "bg-blue-100 text-blue-800",
-  PROCESSING: "bg-blue-100 text-blue-800",
-  READY: "bg-purple-100 text-purple-800",
-  DELIVERING: "bg-orange-100 text-orange-800",
+  NEW: "bg-blue-100 text-blue-800",
+  CONFIRMED: "bg-indigo-100 text-indigo-800",
+  IN_PROGRESS: "bg-yellow-100 text-yellow-800",
+  READY: "bg-green-100 text-green-800",
+  OUT_FOR_DELIVERY: "bg-orange-100 text-orange-800",
   DELIVERED: "bg-emerald-100 text-emerald-800",
   CANCELLED: "bg-red-100 text-red-800",
+  RETURNED: "bg-purple-100 text-purple-800",
 }
 
 const statusLabels: Record<OrderStatus, string> = {
-  PENDING: "Ожидает",
+  NEW: "Новый",
   CONFIRMED: "Подтверждён",
-  PROCESSING: "В работе",
+  IN_PROGRESS: "В работе",
   READY: "Готов",
-  DELIVERING: "Доставка",
+  OUT_FOR_DELIVERY: "В доставке",
   DELIVERED: "Выполнен",
   CANCELLED: "Отменён",
+  RETURNED: "Возвращен",
 }
 
 export function RecentOrders() {

@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="006-insert-more-bouquet-templates" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_templates WHERE article_number = 'BQ-00010'
+            </sqlCheck>
+        </preConditions>
+        <comment>Расширенный каталог шаблонов букетов — 12 новых позиций разного сегмента</comment>
+
+        <!-- Эконом-сегмент -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Искра'"/>
+            <column name="article_number" value="BQ-00010"/>
+            <column name="description" value="Яркий маленький букет из альстромерий и ромашек — отличный подарок без повода"/>
+            <column name="category_id" value="3"/>
+            <column name="base_price" value="1200"/>
+            <column name="cost_price" value="550"/>
+            <column name="markup_percent" value="118"/>
+            <column name="rating" value="4.4"/>
+            <column name="sales_count" value="412"/>
+            <column name="assembly_time_minutes" value="10"/>
+            <column name="complexity_level" value="1"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="false"/>
+        </insert>
+
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Нива'"/>
+            <column name="article_number" value="BQ-00011"/>
+            <column name="description" value="Полевой букет из ромашек, васильков и лаванды — уютный сельский стиль"/>
+            <column name="category_id" value="3"/>
+            <column name="base_price" value="1500"/>
+            <column name="cost_price" value="650"/>
+            <column name="markup_percent" value="131"/>
+            <column name="rating" value="4.6"/>
+            <column name="sales_count" value="287"/>
+            <column name="assembly_time_minutes" value="15"/>
+            <column name="complexity_level" value="1"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="true"/>
+            <column name="season" value="SUMMER"/>
+        </insert>
+
+        <!-- Средний сегмент -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Сиреневый туман'"/>
+            <column name="article_number" value="BQ-00012"/>
+            <column name="description" value="Нежный букет из ирисов, фрезии и эвкалипта в сиреневой гамме"/>
+            <column name="category_id" value="2"/>
+            <column name="base_price" value="3200"/>
+            <column name="cost_price" value="1500"/>
+            <column name="markup_percent" value="113"/>
+            <column name="rating" value="4.8"/>
+            <column name="sales_count" value="178"/>
+            <column name="assembly_time_minutes" value="30"/>
+            <column name="complexity_level" value="2"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="true"/>
+            <column name="season" value="SPRING"/>
+        </insert>
+
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Монохром'"/>
+            <column name="article_number" value="BQ-00013"/>
+            <column name="description" value="Стильный монохромный букет из белых роз, хризантем и гипсофилы"/>
+            <column name="category_id" value="2"/>
+            <column name="base_price" value="3800"/>
+            <column name="cost_price" value="1800"/>
+            <column name="markup_percent" value="111"/>
+            <column name="rating" value="4.7"/>
+            <column name="sales_count" value="134"/>
+            <column name="assembly_time_minutes" value="35"/>
+            <column name="complexity_level" value="2"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="false"/>
+        </insert>
+
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Коралл'"/>
+            <column name="article_number" value="BQ-00014"/>
+            <column name="description" value="Тёплый коралловый букет из роз и герберы с лентой из органзы"/>
+            <column name="category_id" value="2"/>
+            <column name="base_price" value="4200"/>
+            <column name="cost_price" value="2000"/>
+            <column name="markup_percent" value="110"/>
+            <column name="rating" value="4.9"/>
+            <column name="sales_count" value="201"/>
+            <column name="assembly_time_minutes" value="40"/>
+            <column name="complexity_level" value="3"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="false"/>
+        </insert>
+
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет '25 роз'"/>
+            <column name="article_number" value="BQ-00015"/>
+            <column name="description" value="Классический букет из 25 красных роз — универсальный подарок"/>
+            <column name="category_id" value="2"/>
+            <column name="base_price" value="5500"/>
+            <column name="cost_price" value="2800"/>
+            <column name="markup_percent" value="96"/>
+            <column name="rating" value="4.95"/>
+            <column name="sales_count" value="523"/>
+            <column name="assembly_time_minutes" value="25"/>
+            <column name="complexity_level" value="2"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="false"/>
+        </insert>
+
+        <!-- Сезонные к 8 марта -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет '8 марта'"/>
+            <column name="article_number" value="BQ-00016"/>
+            <column name="description" value="Праздничный букет из тюльпанов, мимозы и фрезии — символ весны"/>
+            <column name="category_id" value="2"/>
+            <column name="base_price" value="3500"/>
+            <column name="cost_price" value="1600"/>
+            <column name="markup_percent" value="119"/>
+            <column name="rating" value="4.85"/>
+            <column name="sales_count" value="876"/>
+            <column name="assembly_time_minutes" value="20"/>
+            <column name="complexity_level" value="2"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="true"/>
+            <column name="season" value="SPRING"/>
+        </insert>
+
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Корзина 'Весенний сад'"/>
+            <column name="article_number" value="BQ-00017"/>
+            <column name="description" value="Плетёная корзина с тюльпанами, нарциссами и зеленью — весенняя коллекция"/>
+            <column name="category_id" value="4"/>
+            <column name="base_price" value="6500"/>
+            <column name="cost_price" value="3200"/>
+            <column name="markup_percent" value="103"/>
+            <column name="rating" value="4.8"/>
+            <column name="sales_count" value="112"/>
+            <column name="assembly_time_minutes" value="50"/>
+            <column name="complexity_level" value="3"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="true"/>
+            <column name="season" value="SPRING"/>
+        </insert>
+
+        <!-- Премиум-сегмент -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Гранд Бланш'"/>
+            <column name="article_number" value="BQ-00018"/>
+            <column name="description" value="Роскошный белый букет из пионовидных роз, пионов и орхидей"/>
+            <column name="category_id" value="1"/>
+            <column name="base_price" value="12000"/>
+            <column name="cost_price" value="6000"/>
+            <column name="markup_percent" value="100"/>
+            <column name="rating" value="5.0"/>
+            <column name="sales_count" value="43"/>
+            <column name="assembly_time_minutes" value="75"/>
+            <column name="complexity_level" value="5"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="false"/>
+        </insert>
+
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Шляпная коробка 'Бархат'"/>
+            <column name="article_number" value="BQ-00019"/>
+            <column name="description" value="Бархатная шляпная коробка с разноцветными розами и флористическим мхом"/>
+            <column name="category_id" value="4"/>
+            <column name="base_price" value="9500"/>
+            <column name="cost_price" value="4800"/>
+            <column name="markup_percent" value="98"/>
+            <column name="rating" value="4.95"/>
+            <column name="sales_count" value="67"/>
+            <column name="assembly_time_minutes" value="65"/>
+            <column name="complexity_level" value="4"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="false"/>
+        </insert>
+
+        <!-- Свадьба -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Свадебный букет 'Романтика'"/>
+            <column name="article_number" value="BQ-00020"/>
+            <column name="description" value="Классический свадебный букет cascade из белых роз и ландышей"/>
+            <column name="category_id" value="1"/>
+            <column name="base_price" value="7000"/>
+            <column name="cost_price" value="3500"/>
+            <column name="markup_percent" value="100"/>
+            <column name="rating" value="4.9"/>
+            <column name="sales_count" value="98"/>
+            <column name="assembly_time_minutes" value="60"/>
+            <column name="complexity_level" value="4"/>
+            <column name="is_active" valueBoolean="true"/>
+            <column name="is_seasonal" valueBoolean="false"/>
+        </insert>
+
+        <!-- Неактивный / снят с продажи -->
+        <insert tableName="bouquet_templates">
+            <column name="name" value="Букет 'Осенний листопад'"/>
+            <column name="article_number" value="BQ-00021"/>
+            <column name="description" value="Осенний букет из хризантем и рябины — временно снят с продажи"/>
+            <column name="category_id" value="3"/>
+            <column name="base_price" value="2500"/>
+            <column name="cost_price" value="1100"/>
+            <column name="markup_percent" value="127"/>
+            <column name="rating" value="4.3"/>
+            <column name="sales_count" value="67"/>
+            <column name="assembly_time_minutes" value="20"/>
+            <column name="complexity_level" value="2"/>
+            <column name="is_active" valueBoolean="false"/>
+            <column name="is_seasonal" valueBoolean="true"/>
+            <column name="season" value="AUTUMN"/>
+        </insert>
+
+    </changeSet>
+
+</databaseChangeLog>

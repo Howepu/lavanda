@@ -29,4 +29,16 @@
     <!-- Добавление тестовых данных календаря свежести -->
     <include file="db/changelog/014-insert-freshness-calendar-sample-data.xml"/>
 
+    <!-- Добавление поля скидки на продукт -->
+    <include file="db/changelog/015-add-discount-percent-to-products.xml"/>
+
+    <!-- Партии для цветков без записей в календаре свежести -->
+    <include file="db/changelog/016-insert-missing-freshness-batches.xml"/>
+
+    <!-- Расширенные данные: 35+ партий свежести + 6 новых цветков (для ML и UI) -->
+    <include file="db/changelog/017-extended-freshness-data.xml"/>
+
+    <!-- 400 исторических записей для обучения ML-модели скидок -->
+    <include file="db/changelog/018-ml-training-data.xml"/>
+
 </databaseChangeLog>

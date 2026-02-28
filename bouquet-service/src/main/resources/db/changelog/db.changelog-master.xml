@@ -7,6 +7,11 @@
 
     <include file="db/changelog/001-create-bouquet-tables.xml"/>
     <include file="db/changelog/002-insert-demo-data.xml"/>
+    <include file="db/changelog/003-insert-missing-ingredients.xml"/>
+    <include file="db/changelog/004-fix-ingredient-material-ids.xml"/>
+    <include file="db/changelog/005-cleanup-duplicate-ingredients.xml"/>
+
+    <!-- Расширенный каталог: +12 шаблонов букетов -->
+    <include file="db/changelog/006-more-bouquet-templates.xml"/>
 
 </databaseChangeLog>
-

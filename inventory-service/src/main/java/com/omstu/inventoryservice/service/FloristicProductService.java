@@ -1,21 +1,26 @@
 package com.omstu.inventoryservice.service;
 
+import com.omstu.inventoryservice.dto.EffectivePriceDto;
 import com.omstu.inventoryservice.dto.FloristicProductDto;
 import com.omstu.inventoryservice.exception.ResourceNotFoundException;
 import com.omstu.inventoryservice.mapper.FloristicProductMapper;
 import com.omstu.inventoryservice.model.Category;
 import com.omstu.inventoryservice.model.FloristicProduct;
+import com.omstu.inventoryservice.model.FreshnessCalendar;
 import com.omstu.inventoryservice.model.MeasurementUnit;
 import com.omstu.inventoryservice.model.ProductStatus;
 import com.omstu.inventoryservice.model.Season;
 import com.omstu.inventoryservice.repository.CategoryRepository;
 import com.omstu.inventoryservice.repository.FloristicProductRepository;
+import com.omstu.inventoryservice.repository.FreshnessCalendarRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 @Service
@@ -24,6 +29,7 @@ public class FloristicProductService {
 
     private final FloristicProductRepository floristicProductRepository;
     private final CategoryRepository categoryRepository;
+    private final FreshnessCalendarRepository freshnessCalendarRepository;
     private final FloristicProductMapper floristicProductMapper;
 
     @Transactional(readOnly = true)
@@ -167,6 +173,56 @@ public class FloristicProductService {
         return floristicProductMapper.toDto(updatedProduct);
     }
     
+    /**
+     * Устанавливает скидку на продукт (ручная или от ML).
+     */
+    @Transactional
+    public FloristicProductDto setDiscount(Long productId, Integer discountPercent) {
+        FloristicProduct product = floristicProductRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Floristic product not found: " + productId));
+
+        product.setDiscountPercent(Math.max(0, Math.min(100, discountPercent)));
+        FloristicProduct saved = floristicProductRepository.save(product);
+        return floristicProductMapper.toDto(saved);
+    }
+
+    /**
+     * Возвращает эффективную цену цветка с учётом скидки самой старой активной партии (FIFO).
+     * Если партий нет — используется discountPercent на самом продукте.
+     */
+    @Transactional(readOnly = true)
+    public EffectivePriceDto getEffectivePrice(Long productId) {
+        FloristicProduct product = floristicProductRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Floristic product not found: " + productId));
+
+        BigDecimal originalPrice = product.getPrice() != null ? product.getPrice() : BigDecimal.ZERO;
+
+        List<FreshnessCalendar> batches = freshnessCalendarRepository.findOldestActiveBatchByFlowerId(productId);
+        int discount;
+        String source;
+        if (!batches.isEmpty()) {
+            FreshnessCalendar oldest = batches.get(0);
+            discount = oldest.getDiscountPercentage() != null ? oldest.getDiscountPercentage() : 0;
+            source = discount > 0 ? "batch-fifo" : "no-discount";
+        } else {
+            discount = product.getDiscountPercent() != null ? product.getDiscountPercent() : 0;
+            source = discount > 0 ? "manual" : "no-discount";
+        }
+
+        BigDecimal multiplier = BigDecimal.valueOf(100 - discount)
+                .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+        BigDecimal effectivePrice = originalPrice.multiply(multiplier).setScale(2, RoundingMode.HALF_UP);
+
+        return EffectivePriceDto.builder()
+                .productId(productId)
+                .productName(product.getName())
+                .originalPrice(originalPrice)
+                .discountPercentage(discount)
+                .effectivePrice(effectivePrice)
+                .discountSource(source)
+                .build();
+    }
+
     private ProductStatus determineProductStatus(Integer quantity) {
         if (quantity == null || quantity == 0) {
             return ProductStatus.OUT_OF_STOCK;

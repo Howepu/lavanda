@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="016-insert-missing-freshness-batches" author="lavanda">
+        <comment>Добавление партий для цветков без записей в календаре свежести</comment>
+
+        <!-- Роза розовая 'Нежность' (id=30) -->
+        <insert tableName="freshness_calendar">
+            <column name="flower_id" value="30"/>
+            <column name="batch_number" value="BATCH-FL-R-003-001"/>
+            <column name="quantity" value="42"/>
+            <column name="delivery_date" value="2026-02-18"/>
+            <column name="expiry_date" value="2026-02-28"/>
+            <column name="freshness_status" value="GOOD"/>
+            <column name="temperature_celsius" value="2"/>
+            <column name="humidity_percentage" value="85"/>
+            <column name="discount_percentage" value="0"/>
+            <column name="is_sold" valueBoolean="false"/>
+            <column name="notes" value="Холодильник A3"/>
+        </insert>
+
+        <!-- Тюльпан жёлтый (id=32) -->
+        <insert tableName="freshness_calendar">
+            <column name="flower_id" value="32"/>
+            <column name="batch_number" value="BATCH-FL-T-002-001"/>
+            <column name="quantity" value="85"/>
+            <column name="delivery_date" value="2026-02-17"/>
+            <column name="expiry_date" value="2026-02-24"/>
+            <column name="freshness_status" value="GOOD"/>
+            <column name="temperature_celsius" value="5"/>
+            <column name="humidity_percentage" value="75"/>
+            <column name="discount_percentage" value="0"/>
+            <column name="is_sold" valueBoolean="false"/>
+            <column name="notes" value="Холодильник B3"/>
+        </insert>
+
+        <!-- Гербера розовая (id=35) -->
+        <insert tableName="freshness_calendar">
+            <column name="flower_id" value="35"/>
+            <column name="batch_number" value="BATCH-FL-G-001-001"/>
+            <column name="quantity" value="60"/>
+            <column name="delivery_date" value="2026-02-19"/>
+            <column name="expiry_date" value="2026-02-26"/>
+            <column name="freshness_status" value="FRESH"/>
+            <column name="temperature_celsius" value="3"/>
+            <column name="humidity_percentage" value="80"/>
+            <column name="discount_percentage" value="0"/>
+            <column name="is_sold" valueBoolean="false"/>
+            <column name="notes" value="Холодильник C2"/>
+        </insert>
+
+        <!-- Пион белый (id=36) -->
+        <insert tableName="freshness_calendar">
+            <column name="flower_id" value="36"/>
+            <column name="batch_number" value="BATCH-FL-P-001-001"/>
+            <column name="quantity" value="8"/>
+            <column name="delivery_date" value="2026-02-15"/>
+            <column name="expiry_date" value="2026-02-22"/>
+            <column name="freshness_status" value="FAIR"/>
+            <column name="temperature_celsius" value="2"/>
+            <column name="humidity_percentage" value="85"/>
+            <column name="discount_percentage" value="10"/>
+            <column name="is_sold" valueBoolean="false"/>
+            <column name="notes" value="Сезонный товар, холодильник A4"/>
+        </insert>
+
+        <!-- Орхидея фаленопсис (id=37) -->
+        <insert tableName="freshness_calendar">
+            <column name="flower_id" value="37"/>
+            <column name="batch_number" value="BATCH-FL-O-001-001"/>
+            <column name="quantity" value="15"/>
+            <column name="delivery_date" value="2026-02-10"/>
+            <column name="expiry_date" value="2026-03-10"/>
+            <column name="freshness_status" value="FRESH"/>
+            <column name="temperature_celsius" value="18"/>
+            <column name="humidity_percentage" value="60"/>
+            <column name="discount_percentage" value="0"/>
+            <column name="is_sold" valueBoolean="false"/>
+            <column name="notes" value="Комнатная температура, полка D1"/>
+        </insert>
+
+        <!-- Папоротник (id=39) -->
+        <insert tableName="freshness_calendar">
+            <column name="flower_id" value="39"/>
+            <column name="batch_number" value="BATCH-GR-F-001-001"/>
+            <column name="quantity" value="95"/>
+            <column name="delivery_date" value="2026-02-18"/>
+            <column name="expiry_date" value="2026-03-04"/>
+            <column name="freshness_status" value="FRESH"/>
+            <column name="temperature_celsius" value="5"/>
+            <column name="humidity_percentage" value="70"/>
+            <column name="discount_percentage" value="0"/>
+            <column name="is_sold" valueBoolean="false"/>
+            <column name="notes" value="Холодильник B4"/>
+        </insert>
+
+        <!-- Аспидистра (id=40) -->
+        <insert tableName="freshness_calendar">
+            <column name="flower_id" value="40"/>
+            <column name="batch_number" value="BATCH-GR-A-001-001"/>
+            <column name="quantity" value="80"/>
+            <column name="delivery_date" value="2026-02-16"/>
+            <column name="expiry_date" value="2026-03-02"/>
+            <column name="freshness_status" value="GOOD"/>
+            <column name="temperature_celsius" value="5"/>
+            <column name="humidity_percentage" value="70"/>
+            <column name="discount_percentage" value="0"/>
+            <column name="is_sold" valueBoolean="false"/>
+            <column name="notes" value="Холодильник C3"/>
+        </insert>
+
+    </changeSet>
+</databaseChangeLog>

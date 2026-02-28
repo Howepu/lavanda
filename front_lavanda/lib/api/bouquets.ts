@@ -242,6 +242,40 @@ export async function toggleBouquetTemplateActive(id: number): Promise<BouquetTe
   return apiFetch<BouquetTemplateDto>(url, { method: 'PATCH' })
 }
 
+export interface RecalculatedPriceDto {
+  templateId: number
+  templateName: string
+  originalCostPrice: number
+  newCostPrice: number
+  originalBasePrice: number
+  newBasePrice: number
+  markupPercent: number
+  discountedIngredientsCount: number
+  ingredientChanges: IngredientPriceChange[]
+}
+
+export interface IngredientPriceChange {
+  materialId: number
+  materialName: string
+  ingredientType: string
+  originalUnitPrice: number
+  effectiveUnitPrice: number
+  discountPercentage: number
+  quantity: number
+  originalTotal: number
+  newTotal: number
+}
+
+export async function recalculateBouquetCost(id: number): Promise<RecalculatedPriceDto> {
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.BOUQUET_TEMPLATES}/${id}/recalculate-cost`)
+  return apiFetch<RecalculatedPriceDto>(url, { method: 'POST' })
+}
+
+export async function recalculateByMaterial(materialId: number): Promise<RecalculatedPriceDto[]> {
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.BOUQUET_TEMPLATES}/recalculate-by-material/${materialId}`)
+  return apiFetch<RecalculatedPriceDto[]>(url, { method: 'POST' })
+}
+
 // ==================== Assembled Bouquets API ====================
 
 export async function getBouquets(params?: {

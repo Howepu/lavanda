@@ -144,6 +144,10 @@ cors:
   allow-credentials: true
   max-age: 3600
 
+# ML-сервис ценообразования (forecast-service)
+pricing:
+  ml-service-url: ${PRICING_ML_SERVICE_URL:http://localhost:8090}
+
 # Конфигурация флористического бизнеса
 floristic:
   # Настройки календаря свежести

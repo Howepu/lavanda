@@ -9,7 +9,7 @@ services:
       POSTGRES_DB: lavanda
       POSTGRES_USER: lavanda_user
       POSTGRES_PASSWORD: lavanda_password
-      POSTGRES_MULTIPLE_DATABASES: lavanda_orders,lavanda_inventory,lavanda_finance,lavanda_employees,lavanda_discounts,lavanda_bouquet
+      POSTGRES_MULTIPLE_DATABASES: lavanda_orders,lavanda_inventory,lavanda_finance,lavanda_employees,lavanda_discounts,lavanda_bouquet,lavanda_auth
     ports:
       - "5433:5432"
     volumes:
@@ -56,6 +56,22 @@ services:
       - lavanda-network
     depends_on:
       - postgres
+
+  # Forecast Service (прогнозирование спроса)
+  forecast-service:
+    build:
+      context: ./forecast-service
+      dockerfile: Dockerfile
+    container_name: lavanda-forecast
+    restart: unless-stopped
+    environment:
+      ORDER_SERVICE_URL: http://host.docker.internal:8081/order-service
+      INVENTORY_SERVICE_URL: http://host.docker.internal:8082/inventory-service
+      FORECAST_PORT: "8090"
+    ports:
+      - "8090:8090"
+    networks:
+      - lavanda-network
 
 volumes:
   postgres_data:

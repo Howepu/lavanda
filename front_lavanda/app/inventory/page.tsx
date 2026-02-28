@@ -1,13 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import React, { useState } from "react"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
+import { ProtectedRoute } from "@/components/protected-route"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Search, Plus, Filter, Package, AlertTriangle, TrendingUp, Loader2, RefreshCw } from "lucide-react"
+import { Search, Plus, Filter, Package, AlertTriangle, TrendingUp, Loader2, RefreshCw, Sparkles, Percent, ChevronDown, ChevronRight } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -19,8 +20,10 @@ import {
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useProducts, useCategories, useInventorySummary, useInventoryValue, useProductMutations } from "@/hooks/use-inventory"
-import { ProductDto, ProductStatus } from "@/lib/api/types"
+import { ProductDto, ProductStatus, FreshnessCalendarDto } from "@/lib/api/types"
 import { useToast } from "@/hooks/use-toast"
+import { recalculateByMaterial } from "@/lib/api/bouquets"
+import { getBatchesByFlower, applyBatchDiscount, applyBatchMlDiscount, createBatch } from "@/lib/api/inventory"
 
 // Маппинг статусов для отображения
 const STATUS_LABELS: Record<ProductStatus, string> = {
@@ -117,6 +120,10 @@ export default function InventoryPage() {
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<ProductDto | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
+  const [filterCategory, setFilterCategory] = useState("all")
+  const [filterStatus, setFilterStatus] = useState("all")
+  const [filterPriceFrom, setFilterPriceFrom] = useState("")
+  const [filterPriceTo, setFilterPriceTo] = useState("")
   
   // Form state for new product
   const [newProductData, setNewProductData] = useState({
@@ -133,7 +140,18 @@ export default function InventoryPage() {
   const { data: categories } = useCategories()
   const { data: inventorySummary } = useInventorySummary()
   const { data: inventoryValue } = useInventoryValue()
-  const { createProduct, updateProduct, deleteProduct, loading: mutationLoading } = useProductMutations()
+  const { createProduct, updateProduct, deleteProduct, setDiscount, loading: mutationLoading } = useProductMutations()
+  const [discountDialogProduct, setDiscountDialogProduct] = useState<ProductDto | null>(null)
+  const [discountValue, setDiscountValue] = useState<number>(0)
+  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set())
+  const [batchesMap, setBatchesMap] = useState<Record<number, FreshnessCalendarDto[]>>({})
+  const [batchesLoading, setBatchesLoading] = useState<Set<number>>(new Set())
+  const [addBatchProduct, setAddBatchProduct] = useState<ProductDto | null>(null)
+  const [newBatch, setNewBatch] = useState({ quantity: 1, deliveryDate: '', expiryDate: '' })
+  const [addBatchLoading, setAddBatchLoading] = useState(false)
+  const [batchDiscountTarget, setBatchDiscountTarget] = useState<FreshnessCalendarDto | null>(null)
+  const [batchDiscountValue, setBatchDiscountValue] = useState<number>(0)
+  const [batchDiscountProductPrice, setBatchDiscountProductPrice] = useState<number>(0)
 
   // Use API data if available, otherwise fallback to mock data
   const productList = productsError ? MOCK_PRODUCTS : (products.length > 0 ? products : (productsLoading ? [] : MOCK_PRODUCTS))
@@ -201,6 +219,119 @@ export default function InventoryPage() {
     })
   }
 
+  const isFloral = (product: ProductDto) => product.categoryId === 1 || product.categoryId === 2
+
+  const today = new Date().toISOString().split('T')[0]
+
+  const handleAddBatch = async () => {
+    if (!addBatchProduct || !newBatch.deliveryDate || !newBatch.expiryDate) return
+    setAddBatchLoading(true)
+    try {
+      const batchNumber = `BATCH-${addBatchProduct.articleNumber}-${Date.now().toString().slice(-6)}`
+      await createBatch({
+        flowerId: addBatchProduct.id,
+        batchNumber,
+        quantity: newBatch.quantity,
+        deliveryDate: newBatch.deliveryDate,
+        expiryDate: newBatch.expiryDate,
+      })
+      const batches = await getBatchesByFlower(addBatchProduct.id)
+      setBatchesMap(prev => ({ ...prev, [addBatchProduct.id]: batches }))
+      setAddBatchProduct(null)
+      setNewBatch({ quantity: 1, deliveryDate: '', expiryDate: '' })
+      toast({ title: 'Партия добавлена', description: `${addBatchProduct.name}: ${newBatch.quantity} шт` })
+    } catch {
+      toast({ title: 'Ошибка', description: 'Не удалось добавить партию', variant: 'destructive' })
+    } finally {
+      setAddBatchLoading(false)
+    }
+  }
+
+  const toggleRow = async (productId: number) => {
+    const next = new Set(expandedRows)
+    if (next.has(productId)) {
+      next.delete(productId)
+      setExpandedRows(next)
+      return
+    }
+    next.add(productId)
+    setExpandedRows(next)
+    if (!batchesMap[productId]) {
+      setBatchesLoading(prev => new Set(prev).add(productId))
+      try {
+        const batches = await getBatchesByFlower(productId)
+        setBatchesMap(prev => ({ ...prev, [productId]: batches }))
+      } catch {
+        setBatchesMap(prev => ({ ...prev, [productId]: [] }))
+      } finally {
+        setBatchesLoading(prev => { const s = new Set(prev); s.delete(productId); return s })
+      }
+    }
+  }
+
+  const handleBatchDiscount = async (batch: FreshnessCalendarDto, percentage: number) => {
+    await applyBatchDiscount(batch.id!, percentage)
+    const batches = await getBatchesByFlower(batch.flowerId!)
+    setBatchesMap(prev => ({ ...prev, [batch.flowerId!]: batches }))
+    toast({ title: "Скидка применена", description: `Партия ${batch.batchNumber}: ${percentage}%` })
+    try {
+      const recalculated = await recalculateByMaterial(batch.flowerId!)
+      if (recalculated.length > 0) toast({ title: "Букеты пересчитаны", description: `Обновлено ${recalculated.length} букет(ов)` })
+    } catch { /* bouquet-service недоступен */ }
+  }
+
+  const handleBatchMlDiscount = async (batch: FreshnessCalendarDto) => {
+    await applyBatchMlDiscount(batch.id!)
+    const batches = await getBatchesByFlower(batch.flowerId!)
+    setBatchesMap(prev => ({ ...prev, [batch.flowerId!]: batches }))
+    toast({ title: "ML скидка применена", description: `Партия ${batch.batchNumber}` })
+    try {
+      const recalculated = await recalculateByMaterial(batch.flowerId!)
+      if (recalculated.length > 0) toast({ title: "Букеты пересчитаны", description: `Обновлено ${recalculated.length} букет(ов)` })
+    } catch { /* bouquet-service недоступен */ }
+  }
+
+  const handleSetDiscount = async () => {
+    if (!discountDialogProduct) return
+    const result = await setDiscount(discountDialogProduct.id, discountValue)
+    if (result) {
+      toast({
+        title: "Скидка установлена",
+        description: `${discountDialogProduct.name}: скидка ${discountValue}%`,
+      })
+      setDiscountDialogProduct(null)
+      refetchProducts()
+      try {
+        const recalculated = await recalculateByMaterial(discountDialogProduct.id)
+        if (recalculated.length > 0) {
+          toast({
+            title: "Букеты пересчитаны",
+            description: `Обновлено ${recalculated.length} букет(ов) с этим материалом`,
+          })
+        }
+      } catch { /* bouquet-service может быть недоступен */ }
+    } else {
+      toast({ title: "Ошибка", description: "Не удалось установить скидку", variant: "destructive" })
+    }
+  }
+
+  const handleRemoveDiscount = async (product: ProductDto) => {
+    const result = await setDiscount(product.id, 0)
+    if (result) {
+      toast({ title: "Скидка снята", description: `${product.name}: скидка убрана` })
+      refetchProducts()
+      try {
+        const recalculated = await recalculateByMaterial(product.id)
+        if (recalculated.length > 0) {
+          toast({
+            title: "Букеты пересчитаны",
+            description: `Обновлено ${recalculated.length} букет(ов)`,
+          })
+        }
+      } catch { /* bouquet-service может быть недоступен */ }
+    }
+  }
+
   const handleCreateProduct = async () => {
     const productData = {
       name: newProductData.name,
@@ -260,14 +391,23 @@ export default function InventoryPage() {
     totalValue: MOCK_PRODUCTS.reduce((sum, p) => sum + (p.price * p.quantity), 0),
   }
 
-  const filteredProducts = productList.filter(product =>
-    !searchQuery ||
-    product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    product.articleNumber.toLowerCase().includes(searchQuery.toLowerCase())
-  )
+  const filteredProducts = productList.filter(product => {
+    if (searchQuery &&
+      !product.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
+      !product.articleNumber.toLowerCase().includes(searchQuery.toLowerCase())
+    ) return false
+    if (filterCategory !== "all" && product.categoryName?.toLowerCase() !== filterCategory) return false
+    if (filterStatus !== "all") {
+      const statusMap: Record<string, string> = { available: "AVAILABLE", low: "LOW_STOCK", critical: "CRITICAL" }
+      if (product.status !== statusMap[filterStatus]) return false
+    }
+    if (filterPriceFrom && product.price < Number(filterPriceFrom)) return false
+    if (filterPriceTo && product.price > Number(filterPriceTo)) return false
+    return true
+  })
 
   return (
-    <>
+    <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
       <div className="flex min-h-screen bg-background">
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
@@ -395,12 +535,35 @@ export default function InventoryPage() {
                         </thead>
                         <tbody>
                           {filteredProducts.map((product) => (
-                            <tr key={product.id} className="border-b hover:bg-muted/50">
-                              <td className="p-4 font-medium">{product.name}</td>
+                            <React.Fragment key={product.id}>
+                            <tr className={`border-b hover:bg-muted/50 ${isFloral(product) ? 'cursor-pointer' : ''}`} onClick={() => isFloral(product) && toggleRow(product.id)}>
+                              <td className="p-4 font-medium">
+                                <div className="flex items-center gap-1">
+                                  {isFloral(product) && (
+                                    expandedRows.has(product.id)
+                                      ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                                      : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                                  )}
+                                  {product.name}
+                                </div>
+                              </td>
                               <td className="p-4 text-muted-foreground">{product.articleNumber}</td>
                               <td className="p-4">{product.categoryName}</td>
                               <td className="p-4">{product.quantity}</td>
-                              <td className="p-4">{formatCurrency(product.price)}</td>
+                              <td className="p-4">
+                                {isFloral(product) ? (
+                                  <span className="text-muted-foreground text-sm">— в партиях</span>
+                                ) : (
+                                  product.discountPercent && product.discountPercent > 0 ? (
+                                    <div>
+                                      <span className="line-through text-muted-foreground text-sm">{formatCurrency(product.price)}</span>
+                                      <span className="ml-1 font-bold text-green-700">
+                                        {formatCurrency(Math.round(product.price * (1 - (product.discountPercent || 0) / 100)))}
+                                      </span>
+                                    </div>
+                                  ) : formatCurrency(product.price)
+                                )}
+                              </td>
                               <td className="p-4">
                                 <Badge className={getStatusColor(product.status)}>
                                   {STATUS_LABELS[product.status]}
@@ -408,15 +571,117 @@ export default function InventoryPage() {
                               </td>
                               <td className="p-4">
                                 <div className="flex gap-2">
-                                  <Button variant="ghost" size="sm" onClick={() => handleEditProduct(product)}>
+                                  <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); handleEditProduct(product) }}>
                                     Изменить
                                   </Button>
-                                  <Button variant="ghost" size="sm" onClick={() => handleDeleteProduct(product)}>
+                                  <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); handleDeleteProduct(product) }}>
                                     Удалить
                                   </Button>
                                 </div>
                               </td>
                             </tr>
+                            {isFloral(product) && expandedRows.has(product.id) && (
+                              <tr key={`batches-${product.id}`} className="bg-muted/30">
+                                <td colSpan={8} className="px-6 py-3">
+                                  {batchesLoading.has(product.id) ? (
+                                    <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                                      <Loader2 className="h-4 w-4 animate-spin" /> Загрузка партий...
+                                    </div>
+                                  ) : !batchesMap[product.id] || batchesMap[product.id].length === 0 ? (
+                                    <div className="flex items-center gap-3 py-2">
+                                      <p className="text-sm text-muted-foreground">Партий нет</p>
+                                      <Button variant="outline" size="sm" className="h-7 text-xs" onClick={e => { e.stopPropagation(); setAddBatchProduct(product); setNewBatch({ quantity: product.quantity || 1, deliveryDate: today, expiryDate: '' }) }}>
+                                        <Plus className="h-3 w-3 mr-1" />Добавить партию
+                                      </Button>
+                                    </div>
+                                  ) : (
+                                    <div>
+                                    <table className="w-full text-sm">
+                                      <thead>
+                                        <tr className="text-muted-foreground">
+                                          <th className="text-left pb-1 pr-4 font-medium">Партия</th>
+                                          <th className="text-left pb-1 pr-4 font-medium">Кол-во</th>
+                                          <th className="text-left pb-1 pr-4 font-medium">Поступление</th>
+                                          <th className="text-left pb-1 pr-4 font-medium">Истекает</th>
+                                          <th className="text-left pb-1 pr-4 font-medium">Свежесть</th>
+                                          <th className="text-left pb-1 pr-4 font-medium">Цена</th>
+                                          <th className="text-left pb-1 pr-4 font-medium">Скидка</th>
+                                          <th className="text-left pb-1 font-medium">Действия</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {batchesMap[product.id].map(batch => {
+                                          const freshness = batch.freshnessPercentage ?? 0
+                                          const freshnessColor = freshness > 70 ? 'text-green-700' : freshness > 40 ? 'text-yellow-700' : 'text-red-700'
+                                          const isSold = batch.isSold
+                                          return (
+                                            <tr key={batch.id} className={`border-t border-muted ${isSold ? 'opacity-50' : ''}`}>
+                                              <td className="py-1 pr-4">{batch.batchNumber}</td>
+                                              <td className="py-1 pr-4">{batch.quantity} шт</td>
+                                              <td className="py-1 pr-4">{batch.deliveryDate}</td>
+                                              <td className="py-1 pr-4">{batch.expiryDate}</td>
+                                              <td className={`py-1 pr-4 font-medium ${freshnessColor}`}>{freshness}%</td>
+                                              <td className="py-1 pr-4">
+                                                {(() => {
+                                                  const disc = batch.discountPercentage ?? 0
+                                                  const price = product.price
+                                                  if (disc > 0) return (
+                                                    <div>
+                                                      <span className="line-through text-muted-foreground text-xs">{formatCurrency(price)}</span>
+                                                      <span className="ml-1 font-bold text-green-700 text-xs">{formatCurrency(Math.round(price * (1 - disc / 100)))}</span>
+                                                    </div>
+                                                  )
+                                                  return <span className="text-xs">{formatCurrency(price)}</span>
+                                                })()}
+                                              </td>
+                                              <td className="py-1 pr-4">
+                                                {batch.discountPercentage && batch.discountPercentage > 0
+                                                  ? <div className="flex items-center gap-1">
+                                                      <Badge className="bg-green-100 text-green-800">−{batch.discountPercentage}%</Badge>
+                                                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0 text-red-500" title="Снять скидку"
+                                                        onClick={e => { e.stopPropagation(); handleBatchDiscount(batch, 0) }}>×</Button>
+                                                    </div>
+                                                  : <span className="text-muted-foreground text-xs">—</span>}
+                                              </td>
+                                              <td className="py-1">
+                                                {isSold ? (
+                                                  <span className="text-xs text-muted-foreground">Продано</span>
+                                                ) : batch.freshnessStatus === 'EXPIRED' ? (
+                                                  <span className="text-xs text-red-600 font-medium">Требует списания</span>
+                                                ) : (
+                                                  <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+                                                    <Button variant="outline" size="sm" className="h-6 text-xs px-2"
+                                                      onClick={() => handleBatchMlDiscount(batch)}>
+                                                      <Sparkles className="h-3 w-3 mr-1" />ML
+                                                    </Button>
+                                                    <Button variant="outline" size="sm" className="h-6 text-xs px-2"
+                                                      onClick={() => handleBatchDiscount(batch, batch.recommendedDiscount ?? 0)}>
+                                                      Авто ({batch.recommendedDiscount ?? 0}%)
+                                                    </Button>
+                                                    <Button variant="outline" size="sm" className="h-6 text-xs px-2"
+                                                      onClick={() => { setBatchDiscountTarget(batch); setBatchDiscountValue(batch.discountPercentage ?? 0); setBatchDiscountProductPrice(product.price) }}>
+                                                      <Percent className="h-3 w-3 mr-1" />Ручная
+                                                    </Button>
+                                                  </div>
+                                                )}
+                                              </td>
+                                            </tr>
+                                          )
+                                        })}
+                                      </tbody>
+                                    </table>
+                                    <div className="mt-2" onClick={e => e.stopPropagation()}>
+                                      <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground"
+                                        onClick={() => { setAddBatchProduct(product); setNewBatch({ quantity: product.quantity || 1, deliveryDate: today, expiryDate: '' }) }}>
+                                        <Plus className="h-3 w-3 mr-1" />Добавить партию
+                                      </Button>
+                                    </div>
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            )}
+                            </React.Fragment>
                           ))}
                         </tbody>
                       </table>
@@ -544,21 +809,21 @@ export default function InventoryPage() {
           <div className="grid gap-4 py-4">
             <div className="space-y-2">
               <Label>Категория</Label>
-              <Select>
+              <Select value={filterCategory} onValueChange={setFilterCategory}>
                 <SelectTrigger>
                   <SelectValue placeholder="Все категории" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Все категории</SelectItem>
-                  <SelectItem value="bouquets">Букеты</SelectItem>
-                  <SelectItem value="flowers">Цветы</SelectItem>
-                  <SelectItem value="compositions">Композиции</SelectItem>
+                  {categories.map((cat) => (
+                    <SelectItem key={cat.id} value={cat.name.toLowerCase()}>{cat.name}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
               <Label>Статус</Label>
-              <Select>
+              <Select value={filterStatus} onValueChange={setFilterStatus}>
                 <SelectTrigger>
                   <SelectValue placeholder="Все статусы" />
                 </SelectTrigger>
@@ -573,29 +838,128 @@ export default function InventoryPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Цена от</Label>
-                <Input type="number" placeholder="0" />
+                <Input type="number" placeholder="0" value={filterPriceFrom} onChange={(e) => setFilterPriceFrom(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label>Цена до</Label>
-                <Input type="number" placeholder="10000" />
+                <Input type="number" placeholder="10000" value={filterPriceTo} onChange={(e) => setFilterPriceTo(e.target.value)} />
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsFilterOpen(false)}>
+            <Button variant="outline" onClick={() => { setFilterCategory("all"); setFilterStatus("all"); setFilterPriceFrom(""); setFilterPriceTo(""); setIsFilterOpen(false) }}>
               Сбросить
             </Button>
-            <Button
-              onClick={() => {
-                alert("Фильтры применены!")
-                setIsFilterOpen(false)
-              }}
-            >
+            <Button onClick={() => setIsFilterOpen(false)}>
               Применить
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+
+      {/* Batch Manual Discount Dialog */}
+      <Dialog open={!!batchDiscountTarget} onOpenChange={(open) => { if (!open) setBatchDiscountTarget(null) }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Ручная скидка на партию</DialogTitle>
+            <DialogDescription>{batchDiscountTarget?.batchNumber}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Скидка (%)</Label>
+              <Input type="number" min={0} max={100} value={batchDiscountValue}
+                onChange={e => setBatchDiscountValue(Number(e.target.value))} />
+            </div>
+            {batchDiscountValue > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Цена со скидкой: <span className="font-bold text-green-700">
+                  {formatCurrency(Math.round(batchDiscountProductPrice * (1 - batchDiscountValue / 100)))}
+                </span>
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBatchDiscountTarget(null)}>Отмена</Button>
+            <Button onClick={async () => {
+              if (!batchDiscountTarget) return
+              await handleBatchDiscount(batchDiscountTarget, batchDiscountValue)
+              setBatchDiscountTarget(null)
+            }}>Применить</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Batch Dialog */}
+      <Dialog open={!!addBatchProduct} onOpenChange={(open) => { if (!open) setAddBatchProduct(null) }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Добавить партию</DialogTitle>
+            <DialogDescription>{addBatchProduct?.name}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Количество (шт)</Label>
+              <Input type="number" min={1} value={newBatch.quantity}
+                onChange={e => setNewBatch(prev => ({ ...prev, quantity: Number(e.target.value) }))} />
+            </div>
+            <div className="space-y-2">
+              <Label>Дата поступления</Label>
+              <Input type="date" value={newBatch.deliveryDate}
+                onChange={e => setNewBatch(prev => ({ ...prev, deliveryDate: e.target.value }))} />
+            </div>
+            <div className="space-y-2">
+              <Label>Срок годности</Label>
+              <Input type="date" value={newBatch.expiryDate}
+                onChange={e => setNewBatch(prev => ({ ...prev, expiryDate: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddBatchProduct(null)}>Отмена</Button>
+            <Button onClick={handleAddBatch} disabled={addBatchLoading || !newBatch.deliveryDate || !newBatch.expiryDate}>
+              {addBatchLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Добавить
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Discount Dialog */}
+      <Dialog open={!!discountDialogProduct} onOpenChange={(open) => { if (!open) setDiscountDialogProduct(null) }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Скидка на товар</DialogTitle>
+            <DialogDescription>{discountDialogProduct?.name}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Скидка (%)</Label>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                value={discountValue}
+                onChange={(e) => setDiscountValue(Number(e.target.value))}
+              />
+            </div>
+            {discountDialogProduct && discountValue > 0 && (
+              <div className="text-sm text-muted-foreground">
+                Цена: <span className="line-through">{formatCurrency(discountDialogProduct.price)}</span>
+                {' → '}
+                <span className="font-bold text-green-700">
+                  {formatCurrency(Math.round(discountDialogProduct.price * (1 - discountValue / 100)))}
+                </span>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDiscountDialogProduct(null)}>Отмена</Button>
+            <Button onClick={handleSetDiscount} disabled={mutationLoading}>
+              {mutationLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Применить
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </ProtectedRoute>
   )
 }

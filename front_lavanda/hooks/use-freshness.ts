@@ -31,7 +31,11 @@ export function useFreshnessCalendar() {
     fetchData()
   }, [fetchData])
 
-  return { data, loading, error, refetch: fetchData }
+  const updateItem = useCallback((updatedItem: FreshnessCalendarDto) => {
+    setData(prev => (prev ?? []).map(item => item.id === updatedItem.id ? updatedItem : item))
+  }, [])
+
+  return { data, loading, error, refetch: fetchData, updateItem }
 }
 
 // ==================== useFreshnessStats Hook ====================
@@ -145,6 +149,20 @@ export function useFreshnessMutations() {
     }
   }, [])
 
+  const applyMlDiscount = useCallback(async (id: number): Promise<freshnessApi.MlDiscountResult | null> => {
+    try {
+      setLoading(true)
+      setError(null)
+      const result = await freshnessApi.applyMlDiscount(id)
+      return result
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error('Failed to apply ML discount'))
+      return null
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
   const writeOff = useCallback(async (id: number, reason?: string) => {
     try {
       setLoading(true)
@@ -175,7 +193,8 @@ export function useFreshnessMutations() {
 
   return { 
     applyDiscount, 
-    applyRecommendedDiscount, 
+    applyRecommendedDiscount,
+    applyMlDiscount,
     writeOff, 
     markAsSold,
     loading, 

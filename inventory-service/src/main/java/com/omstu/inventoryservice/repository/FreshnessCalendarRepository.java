@@ -30,6 +30,22 @@ public interface FreshnessCalendarRepository extends JpaRepository<FreshnessCale
 
     List<FreshnessCalendar> findByFlowerId(Long flowerId);
 
+    @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.flowerId = :flowerId AND fc.isSold = false AND fc.freshnessStatus != 'EXPIRED' ORDER BY fc.expiryDate ASC")
+    List<FreshnessCalendar> findOldestActiveBatchByFlowerId(@Param("flowerId") Long flowerId);
+
+    @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.flowerId = :flowerId AND fc.isSold = false AND fc.discountPercentage > 0 ORDER BY fc.discountPercentage DESC")
+    List<FreshnessCalendar> findUnsoldWithDiscountByFlowerId(@Param("flowerId") Long flowerId);
+
     @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.isSold = false AND fc.freshnessStatus IN :statuses ORDER BY fc.expiryDate ASC")
     List<FreshnessCalendar> findByStatusIn(@Param("statuses") List<FreshnessStatus> statuses);
+
+    /**
+     * Возвращает все завершённые партии (проданные, списанные, просроченные) —
+     * обучающие данные для ML-модели.
+     * Критерий: isSold = true ИЛИ expiryDate < сейчас.
+     */
+    @Query("SELECT fc FROM FreshnessCalendar fc LEFT JOIN FETCH fc.flower f LEFT JOIN FETCH f.category " +
+           "WHERE fc.isSold = true OR fc.expiryDate < :today " +
+           "ORDER BY fc.updatedAt DESC")
+    List<FreshnessCalendar> findCompletedBatches(@Param("today") LocalDate today);
 }

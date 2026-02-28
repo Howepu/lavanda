@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!--
+        Исправление: ингредиенты шаблонов 1,2,5,6 ссылались на material_id 1-13,
+        которых нет в inventory-service (реальные id начинаются с 28).
+        Удаляем старые ингредиенты и добавляем корректные.
+    -->
+    <changeSet id="011-fix-ingredient-material-ids" author="lavanda">
+
+        <!-- Удаляем все ингредиенты с несуществующими material_id (< 28) -->
+        <delete tableName="bouquet_ingredients">
+            <where>material_id &lt; 28</where>
+        </delete>
+
+        <!-- Букет "Нежность" (id=1): белые розы + лилия + эвкалипт -->
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="1"/>
+            <column name="material_id" value="30"/>
+            <column name="material_name" value="Роза белая 'Аваланш'"/>
+            <column name="material_article" value="FL-R-003"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="11"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="145"/>
+            <column name="total_price" value="1595"/>
+            <column name="is_substitutable" valueBoolean="false"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="1"/>
+            <column name="material_id" value="33"/>
+            <column name="material_name" value="Лилия белая"/>
+            <column name="material_article" value="FL-L-001"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="3"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="200"/>
+            <column name="total_price" value="600"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+            <column name="notes" value="Можно заменить на альстромерию"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="1"/>
+            <column name="material_id" value="38"/>
+            <column name="material_name" value="Эвкалипт"/>
+            <column name="material_article" value="GR-E-001"/>
+            <column name="ingredient_type" value="GREENERY"/>
+            <column name="quantity" value="3"/>
+            <column name="measurement_unit" value="ветка"/>
+            <column name="unit_price" value="50"/>
+            <column name="total_price" value="150"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+        </insert>
+
+        <!-- Букет "Яркий день" (id=2): тюльпаны двух видов -->
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="2"/>
+            <column name="material_id" value="31"/>
+            <column name="material_name" value="Тюльпан красный"/>
+            <column name="material_article" value="FL-T-001"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="7"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="80"/>
+            <column name="total_price" value="560"/>
+            <column name="is_substitutable" valueBoolean="false"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="2"/>
+            <column name="material_id" value="32"/>
+            <column name="material_name" value="Тюльпан жёлтый"/>
+            <column name="material_article" value="FL-T-002"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="7"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="75"/>
+            <column name="total_price" value="525"/>
+            <column name="is_substitutable" valueBoolean="false"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="2"/>
+            <column name="material_id" value="39"/>
+            <column name="material_name" value="Папоротник"/>
+            <column name="material_article" value="GR-F-001"/>
+            <column name="ingredient_type" value="GREENERY"/>
+            <column name="quantity" value="2"/>
+            <column name="measurement_unit" value="ветка"/>
+            <column name="unit_price" value="40"/>
+            <column name="total_price" value="80"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+        </insert>
+
+        <!-- Букет "101 роза" (id=5): красные розы -->
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="5"/>
+            <column name="material_id" value="28"/>
+            <column name="material_name" value="Роза красная 'Ред Наоми'"/>
+            <column name="material_article" value="FL-R-001"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="101"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="150"/>
+            <column name="total_price" value="15150"/>
+            <column name="is_substitutable" valueBoolean="false"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="5"/>
+            <column name="material_id" value="40"/>
+            <column name="material_name" value="Аспидистра"/>
+            <column name="material_article" value="GR-A-001"/>
+            <column name="ingredient_type" value="GREENERY"/>
+            <column name="quantity" value="5"/>
+            <column name="measurement_unit" value="лист"/>
+            <column name="unit_price" value="35"/>
+            <column name="total_price" value="175"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+        </insert>
+
+        <!-- Мини-букет "Комплимент" (id=6): роза + эвкалипт -->
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="6"/>
+            <column name="material_id" value="29"/>
+            <column name="material_name" value="Роза розовая 'Пинк Наоми'"/>
+            <column name="material_article" value="FL-R-002"/>
+            <column name="ingredient_type" value="FLOWER"/>
+            <column name="quantity" value="3"/>
+            <column name="measurement_unit" value="шт"/>
+            <column name="unit_price" value="160"/>
+            <column name="total_price" value="480"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+        </insert>
+        <insert tableName="bouquet_ingredients">
+            <column name="bouquet_template_id" value="6"/>
+            <column name="material_id" value="38"/>
+            <column name="material_name" value="Эвкалипт"/>
+            <column name="material_article" value="GR-E-001"/>
+            <column name="ingredient_type" value="GREENERY"/>
+            <column name="quantity" value="1"/>
+            <column name="measurement_unit" value="ветка"/>
+            <column name="unit_price" value="50"/>
+            <column name="total_price" value="50"/>
+            <column name="is_substitutable" valueBoolean="true"/>
+        </insert>
+
+    </changeSet>
+
+</databaseChangeLog>

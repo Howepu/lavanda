@@ -2,6 +2,7 @@ package com.omstu.bouquetservice.controller;
 
 import com.omstu.bouquetservice.dto.BouquetTemplateDto;
 import com.omstu.bouquetservice.dto.CreateBouquetTemplateRequest;
+import com.omstu.bouquetservice.dto.RecalculatedPriceDto;
 import com.omstu.bouquetservice.service.BouquetTemplateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -135,6 +136,18 @@ public class BouquetTemplateController {
             @PathVariable Long id,
             @RequestParam Double rating) {
         return ResponseEntity.ok(templateService.updateRating(id, rating));
+    }
+
+    @PostMapping("/{id}/recalculate-cost")
+    @Operation(summary = "Пересчитать себестоимость букета с учётом скидок на цветы за свежесть")
+    public ResponseEntity<RecalculatedPriceDto> recalculateCost(@PathVariable Long id) {
+        return ResponseEntity.ok(templateService.recalculateCostWithFreshness(id));
+    }
+
+    @PostMapping("/recalculate-by-material/{materialId}")
+    @Operation(summary = "Пересчитать все букеты, содержащие указанный материал")
+    public ResponseEntity<List<RecalculatedPriceDto>> recalculateByMaterial(@PathVariable Long materialId) {
+        return ResponseEntity.ok(templateService.recalculateByMaterial(materialId));
     }
 }
 

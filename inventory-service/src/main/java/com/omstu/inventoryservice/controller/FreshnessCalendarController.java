@@ -1,5 +1,7 @@
 package com.omstu.inventoryservice.controller;
 
+import com.omstu.inventoryservice.dto.BatchTrainingDataDto;
+import com.omstu.inventoryservice.dto.DiscountPredictionResponse;
 import com.omstu.inventoryservice.dto.FreshnessCalendarDto;
 import com.omstu.inventoryservice.dto.FreshnessStatsDto;
 import com.omstu.inventoryservice.model.FreshnessStatus;
@@ -30,6 +32,11 @@ public class FreshnessCalendarController {
         return freshnessService.getById(id)
             .map(ResponseEntity::ok)
             .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/by-flower/{flowerId}")
+    public ResponseEntity<List<FreshnessCalendarDto>> getByFlower(@PathVariable Long flowerId) {
+        return ResponseEntity.ok(freshnessService.getByFlowerId(flowerId));
     }
 
     @GetMapping("/status/{status}")
@@ -84,6 +91,18 @@ public class FreshnessCalendarController {
         return ResponseEntity.ok().build();
     }
 
+    @PatchMapping("/{id}/ml-discount")
+    public ResponseEntity<?> applyMlRecommendedDiscount(@PathVariable Long id) {
+        DiscountPredictionResponse mlResponse = freshnessService.applyMlRecommendedDiscount(id);
+        if (mlResponse != null) {
+            return ResponseEntity.ok(mlResponse);
+        }
+        return ResponseEntity.ok(Map.of(
+            "source", "rule-based-fallback",
+            "message", "ML-сервис недоступен, применены правила"
+        ));
+    }
+
     @PatchMapping("/{id}/sell")
     public ResponseEntity<Void> markAsSold(@PathVariable Long id) {
         freshnessService.markAsSold(id);
@@ -110,5 +129,15 @@ public class FreshnessCalendarController {
     public ResponseEntity<Map<String, Integer>> updateAllStatuses() {
         int updated = freshnessService.updateAllFreshnessStatuses();
         return ResponseEntity.ok(Map.of("updated", updated));
+    }
+
+    /**
+     * Экспорт обучающих данных для ML-модели.
+     * Возвращает завершённые партии (проданные / списанные / просроченные)
+     * с исходами для обучения модели на реальных данных.
+     */
+    @GetMapping("/training-data")
+    public ResponseEntity<List<BatchTrainingDataDto>> getTrainingData() {
+        return ResponseEntity.ok(freshnessService.getTrainingData());
     }
 }

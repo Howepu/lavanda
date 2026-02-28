@@ -110,6 +110,37 @@ const nextConfig = {
         source: '/api/freshness/:path*',
         destination: 'http://localhost:8082/inventory-service/api/freshness/:path*',
       },
+      // Forecast Service (Python)
+      {
+        source: '/api/forecast/orders',
+        destination: 'http://localhost:8090/api/forecast/orders',
+      },
+      {
+        source: '/api/forecast/revenue',
+        destination: 'http://localhost:8090/api/forecast/revenue',
+      },
+      {
+        source: '/api/forecast/product',
+        destination: 'http://localhost:8090/api/forecast/product',
+      },
+      {
+        source: '/api/forecast/products',
+        destination: 'http://localhost:8090/api/forecast/products',
+      },
+      // Auth Service
+      {
+        source: '/api/auth',
+        destination: 'http://localhost:8086/auth-service/api/auth',
+      },
+      {
+        source: '/api/auth/:path*',
+        destination: 'http://localhost:8086/auth-service/api/auth/:path*',
+      },
+      // Reports (Order Service)
+      {
+        source: '/api/reports/:path*',
+        destination: 'http://localhost:8081/order-service/api/reports/:path*',
+      },
     ]
   },
 }
