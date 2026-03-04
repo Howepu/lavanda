@@ -57,15 +57,9 @@ jobs:
 
       - name: Create test databases
         run: |
-          PGPASSWORD=lavanda_password psql -h localhost -p 5433 -U lavanda_user -d lavanda -c "
-            CREATE DATABASE lavanda_orders;
-            CREATE DATABASE lavanda_inventory;
-            CREATE DATABASE lavanda_finance;
-            CREATE DATABASE lavanda_employees;
-            CREATE DATABASE lavanda_discounts;
-            CREATE DATABASE lavanda_bouquet;
-            CREATE DATABASE lavanda_auth;
-          "
+          for db in lavanda_orders lavanda_inventory lavanda_finance lavanda_employees lavanda_discounts lavanda_bouquet lavanda_auth; do
+            PGPASSWORD=lavanda_password psql -h localhost -p 5433 -U lavanda_user -d lavanda -c "CREATE DATABASE $db;"
+          done
 
       - name: Build all services
         run: mvn clean package -DskipTests -B -q
