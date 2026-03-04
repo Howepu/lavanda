@@ -10,6 +10,14 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * @deprecated Сущность букета продублирована в bouquet-service.
+ * bouquet-service (порт 8085) — единственный источник истины для данных букетов.
+ * Данный класс оставлен для обратной совместимости и будет удалён в следующей версии.
+ * Используйте API bouquet-service: /api/bouquets/**
+ * @see <a href="http://localhost:8085/bouquet-service/swagger-ui.html">Bouquet Service API</a>
+ */
+@Deprecated(since = "1.1.0", forRemoval = true)
 @Entity
 @Table(name = "bouquets")
 @Data

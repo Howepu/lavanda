@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ═══ Таблица аудит-логов для журнала действий (Spring AOP) ═══ -->
+    <changeSet id="007-create-audit-log-table" author="lavanda">
+
+        <createTable tableName="audit_log">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="entity_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="entity_id" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="action" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="previous_value" type="TEXT"/>
+            <column name="new_value" type="TEXT"/>
+            <column name="description" type="VARCHAR(500)"/>
+            <column name="user_id" type="BIGINT"/>
+            <column name="username" type="VARCHAR(100)"/>
+            <column name="ip_address" type="VARCHAR(45)"/>
+            <column name="service_name" type="VARCHAR(50)"/>
+            <column name="timestamp" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- Индексы для быстрого поиска -->
+        <createIndex indexName="idx_audit_entity" tableName="audit_log">
+            <column name="entity_type"/>
+            <column name="entity_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_audit_timestamp" tableName="audit_log">
+            <column name="timestamp"/>
+        </createIndex>
+
+        <createIndex indexName="idx_audit_user" tableName="audit_log">
+            <column name="user_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_audit_action" tableName="audit_log">
+            <column name="action"/>
+        </createIndex>
+
+        <comment>Таблица аудит-логов для журналирования всех действий через Spring AOP</comment>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Пересчитать скидки по ступенчатой формуле: 0/10/20/30/50% -->
+    <changeSet id="022-1-recalculate-progressive-discounts" author="system" runOnChange="true">
+        <sql>
+            UPDATE freshness_calendar
+            SET discount_percentage = CASE
+                WHEN expiry_date &lt;= CURRENT_DATE THEN 50
+                WHEN (expiry_date - CURRENT_DATE)::float / NULLIF((expiry_date - delivery_date)::float, 0) * 100 &lt;= 10 THEN 50
+                WHEN (expiry_date - CURRENT_DATE)::float / NULLIF((expiry_date - delivery_date)::float, 0) * 100 &lt;= 30 THEN 30
+                WHEN (expiry_date - CURRENT_DATE)::float / NULLIF((expiry_date - delivery_date)::float, 0) * 100 &lt;= 50 THEN 20
+                WHEN (expiry_date - CURRENT_DATE)::float / NULLIF((expiry_date - delivery_date)::float, 0) * 100 &lt;= 70 THEN 10
+                ELSE 0
+            END
+            WHERE is_sold = false;
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

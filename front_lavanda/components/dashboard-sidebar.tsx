@@ -43,6 +43,7 @@ const navigation = [
   { name: "Касса", href: "/pos", icon: Receipt, roles: ["ADMIN", "MANAGER", "CASHIER"] },
   { name: "Аналитика", href: "/analytics", icon: BarChart3, roles: ["ADMIN", "MANAGER"] },
   { name: "Прогнозирование", href: "/forecast", icon: TrendingUp, roles: ["ADMIN", "MANAGER"] },
+  { name: "Журнал аудита", href: "/audit", icon: Shield, roles: ["ADMIN"] },
   { name: "Настройки", href: "/settings", icon: Settings, roles: ["ADMIN"] },
 ]
 

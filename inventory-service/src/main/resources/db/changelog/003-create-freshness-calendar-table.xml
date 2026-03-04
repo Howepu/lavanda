@@ -62,14 +62,7 @@
             </column>
         </createTable>
 
-        <!-- Внешний ключ на таблицу цветов -->
-        <addForeignKeyConstraint 
-            baseTableName="freshness_calendar" 
-            baseColumnNames="flower_id"
-            constraintName="fk_freshness_calendar_flower"
-            referencedTableName="products"
-            referencedColumnNames="id"
-            onDelete="CASCADE"/>
+        <!-- FK на products вынесен в 007a (products создаётся в 007) -->
 
         <!-- Комментарии к таблице и колонкам -->
         <sql>

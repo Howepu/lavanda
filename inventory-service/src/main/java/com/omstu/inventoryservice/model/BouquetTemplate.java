@@ -9,6 +9,12 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * @deprecated Продублировано в bouquet-service (более полная модель с категориями, ингредиентами, ценообразованием).
+ * Будет удалено в следующей версии.
+ * @see <a href="http://localhost:8085/bouquet-service/api/bouquet-templates">Bouquet Template API</a>
+ */
+@Deprecated(since = "1.1.0", forRemoval = true)
 @Entity
 @Table(name = "bouquet_templates")
 @Data

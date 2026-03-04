@@ -1,0 +1,207 @@
+name: LAVANDA ERP — CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  JAVA_VERSION: '21'
+  NODE_VERSION: '20'
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  # ════════════════════════════════════════════════════════════
+  #  1. Сборка и тестирование Java-микросервисов
+  # ════════════════════════════════════════════════════════════
+  build-java:
+    name: "Java — Build & Test"
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: lavanda
+          POSTGRES_USER: lavanda_user
+          POSTGRES_PASSWORD: lavanda_password
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U lavanda_user -d lavanda"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Create test databases
+        run: |
+          PGPASSWORD=lavanda_password psql -h localhost -p 5433 -U lavanda_user -d lavanda -c "
+            CREATE DATABASE lavanda_orders;
+            CREATE DATABASE lavanda_inventory;
+            CREATE DATABASE lavanda_finance;
+            CREATE DATABASE lavanda_employees;
+            CREATE DATABASE lavanda_discounts;
+            CREATE DATABASE lavanda_bouquet;
+            CREATE DATABASE lavanda_auth;
+          "
+
+      - name: Build all services
+        run: mvn clean package -DskipTests -B -q
+
+      - name: Run tests
+        run: mvn test -B
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5433
+          REDIS_HOST: localhost
+          REDIS_PORT: 6379
+
+      - name: Upload JAR artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-jars
+          path: |
+            */target/*.jar
+          retention-days: 7
+
+  # ════════════════════════════════════════════════════════════
+  #  2. Линтинг и сборка фронтенда (Next.js)
+  # ════════════════════════════════════════════════════════════
+  build-frontend:
+    name: "Frontend — Lint & Build"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: latest
+
+      - name: Install dependencies
+        working-directory: front_lavanda
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        working-directory: front_lavanda
+        run: pnpm lint
+        continue-on-error: true
+
+      - name: Build
+        working-directory: front_lavanda
+        run: pnpm build
+
+  # ════════════════════════════════════════════════════════════
+  #  3. Проверка Python-сервиса (forecast)
+  # ════════════════════════════════════════════════════════════
+  build-forecast:
+    name: "Forecast — Python Check"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+          cache-dependency-path: forecast-service/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r forecast-service/requirements.txt
+
+      - name: Syntax check
+        run: python -m py_compile forecast-service/app/main.py
+
+  # ════════════════════════════════════════════════════════════
+  #  4. Сборка Docker-образов
+  # ════════════════════════════════════════════════════════════
+  docker-build:
+    name: "Docker — Build Images"
+    runs-on: ubuntu-latest
+    needs: [build-java, build-frontend, build-forecast]
+    if: github.ref == 'refs/heads/main'
+
+    strategy:
+      matrix:
+        service:
+          - { name: auth-service,      context: auth-service }
+          - { name: order-service,     context: order-service }
+          - { name: inventory-service, context: inventory-service }
+          - { name: employee-service,  context: employee-service }
+          - { name: discount-service,  context: discount-service }
+          - { name: bouquet-service,   context: bouquet-service }
+          - { name: gateway-service,   context: gateway-service }
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build JAR for ${{ matrix.service.name }}
+        run: mvn clean package -pl ${{ matrix.service.name }} -am -DskipTests -B -q
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image ${{ matrix.service.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.service.context }}
+          file: ${{ matrix.service.context }}/Dockerfile
+          push: false
+          tags: lavanda/${{ matrix.service.name }}:latest
+          cache-from: type=gha,scope=${{ matrix.service.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service.name }}
+
+  # ════════════════════════════════════════════════════════════
+  #  5. Docker Compose — интеграционная проверка
+  # ════════════════════════════════════════════════════════════
+  docker-compose-check:
+    name: "Docker Compose — Validate"
+    runs-on: ubuntu-latest
+    needs: [build-java, build-frontend, build-forecast]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml
+        run: docker compose config -q

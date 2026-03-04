@@ -13,4 +13,10 @@
     <include file="db/changelog/005-fix-sequences.xml"/>
     <include file="db/changelog/006-insert-historical-orders.xml"/>
 
+    <!-- Аудит-логирование (Spring AOP) -->
+    <include file="db/changelog/007-create-audit-log-table.xml"/>
+
+    <!-- Хранилище настроек приложения -->
+    <include file="db/changelog/008-create-settings-table.xml"/>
+
 </databaseChangeLog>

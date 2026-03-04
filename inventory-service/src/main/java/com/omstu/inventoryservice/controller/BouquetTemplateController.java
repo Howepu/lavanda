@@ -13,6 +13,12 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * @deprecated Контроллер шаблонов букетов перенесён в bouquet-service (порт 8085).
+ * Используйте API Gateway: /api/bouquet-templates/**
+ * Этот контроллер оставлен для обратной совместимости.
+ */
+@Deprecated(since = "1.1.0", forRemoval = true)
 @RestController
 @RequestMapping("/api/bouquet-templates")
 @RequiredArgsConstructor

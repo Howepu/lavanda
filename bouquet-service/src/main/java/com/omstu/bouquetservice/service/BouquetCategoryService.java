@@ -8,6 +8,9 @@ import com.omstu.bouquetservice.repository.BouquetCategoryRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,12 +25,14 @@ public class BouquetCategoryService {
     private final BouquetCategoryRepository categoryRepository;
     private final BouquetMapper mapper;
 
+    @Cacheable(value = "bouquet-categories")
     @Transactional(readOnly = true)
     public List<BouquetCategoryDto> getAllCategories() {
         log.debug("Получение всех категорий букетов");
         return mapper.toCategoryDtoList(categoryRepository.findAllOrderBySortOrder());
     }
 
+    @Cacheable(value = "bouquet-categories-active")
     @Transactional(readOnly = true)
     public List<BouquetCategoryDto> getActiveCategories() {
         log.debug("Получение активных категорий букетов");
@@ -42,6 +47,10 @@ public class BouquetCategoryService {
         return mapper.toCategoryDto(category);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "bouquet-categories", allEntries = true),
+            @CacheEvict(value = "bouquet-categories-active", allEntries = true)
+    })
     public BouquetCategoryDto createCategory(CreateBouquetCategoryRequest request) {
         log.info("Создание категории букетов: {}", request.getName());
 
@@ -56,6 +65,10 @@ public class BouquetCategoryService {
         return mapper.toCategoryDto(category);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "bouquet-categories", allEntries = true),
+            @CacheEvict(value = "bouquet-categories-active", allEntries = true)
+    })
     public BouquetCategoryDto updateCategory(Long id, CreateBouquetCategoryRequest request) {
         log.info("Обновление категории букетов ID: {}", id);
 
@@ -72,6 +85,10 @@ public class BouquetCategoryService {
         return mapper.toCategoryDto(category);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "bouquet-categories", allEntries = true),
+            @CacheEvict(value = "bouquet-categories-active", allEntries = true)
+    })
     public void deleteCategory(Long id) {
         log.info("Удаление категории букетов ID: {}", id);
 
@@ -82,6 +99,10 @@ public class BouquetCategoryService {
         categoryRepository.deleteById(id);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "bouquet-categories", allEntries = true),
+            @CacheEvict(value = "bouquet-categories-active", allEntries = true)
+    })
     public BouquetCategoryDto toggleActive(Long id) {
         log.info("Переключение активности категории ID: {}", id);
 

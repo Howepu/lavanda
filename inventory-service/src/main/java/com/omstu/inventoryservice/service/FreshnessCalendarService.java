@@ -9,6 +9,7 @@ import com.omstu.inventoryservice.mapper.FreshnessCalendarMapper;
 import com.omstu.inventoryservice.model.FloristicProduct;
 import com.omstu.inventoryservice.model.FreshnessCalendar;
 import com.omstu.inventoryservice.model.FreshnessStatus;
+import com.omstu.inventoryservice.model.Product;
 import com.omstu.inventoryservice.repository.FloristicProductRepository;
 import com.omstu.inventoryservice.repository.FreshnessCalendarRepository;
 import lombok.RequiredArgsConstructor;
@@ -45,7 +46,7 @@ public class FreshnessCalendarService {
 
     @Transactional(readOnly = true)
     public List<FreshnessCalendarDto> getByFlowerId(Long flowerId) {
-        return freshnessMapper.toDtoList(freshnessRepository.findByFlowerId(flowerId));
+        return freshnessMapper.toDtoList(freshnessRepository.findByFlowerIdAndIsSoldFalseOrderByExpiryDateAsc(flowerId));
     }
 
     @Transactional(readOnly = true)
@@ -259,7 +260,7 @@ public class FreshnessCalendarService {
         BigDecimal potentialLoss = unsoldItems.stream()
             .filter(item -> item.getFreshnessStatus() == FreshnessStatus.EXPIRED)
             .map(item -> {
-                FloristicProduct flower = item.getFlower();
+                Product flower = item.getFlower();
                 if (flower != null && flower.getPrice() != null) {
                     return flower.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
                 }
@@ -271,7 +272,7 @@ public class FreshnessCalendarService {
         // Общая стоимость инвентаря
         BigDecimal totalValue = unsoldItems.stream()
             .map(item -> {
-                FloristicProduct flower = item.getFlower();
+                Product flower = item.getFlower();
                 if (flower != null && flower.getPrice() != null) {
                     return flower.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
                 }

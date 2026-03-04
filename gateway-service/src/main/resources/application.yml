@@ -1,0 +1,361 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway-service
+
+  # ─── Redis (для Rate Limiting) ───
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 3000ms
+
+  # ─── Spring Cloud Gateway маршруты ───
+  cloud:
+    gateway:
+      # Глобальные настройки CORS
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:3000"
+              - "http://localhost:3001"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
+
+      # Глобальные фильтры
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+
+      # ─── Маршруты к микросервисам ───
+      routes:
+        # ══════════════════════════════════════
+        # AUTH SERVICE (порт 8086)
+        # ══════════════════════════════════════
+        - id: auth-service
+          uri: http://${AUTH_HOST:localhost}:8086
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - RewritePath=/api/auth(?<segment>/?.*), /auth-service/api/auth${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        # ══════════════════════════════════════
+        # ORDER SERVICE (порт 8081)
+        # ══════════════════════════════════════
+        - id: order-service
+          uri: http://${ORDER_HOST:localhost}:8081
+          predicates:
+            - Path=/api/orders/**,/api/orders
+          filters:
+            - RewritePath=/api/orders(?<segment>/?.*), /order-service/api/orders${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        - id: reports-service
+          uri: http://${ORDER_HOST:localhost}:8081
+          predicates:
+            - Path=/api/reports/**
+          filters:
+            - RewritePath=/api/reports/(?<segment>.*), /order-service/api/reports/${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        # ══════════════════════════════════════
+        # WEBSOCKET (order-service, порт 8081)
+        # ══════════════════════════════════════
+        - id: websocket-service
+          uri: ws://${ORDER_HOST:localhost}:8081
+          predicates:
+            - Path=/ws/**
+          filters:
+            - RewritePath=/ws(?<segment>/?.*), /order-service/ws${segment}
+
+        # ══════════════════════════════════════
+        # SETTINGS (order-service, порт 8081)
+        # ══════════════════════════════════════
+        - id: settings-service
+          uri: http://${ORDER_HOST:localhost}:8081
+          predicates:
+            - Path=/api/settings/**,/api/settings
+          filters:
+            - RewritePath=/api/settings(?<segment>/?.*), /order-service/api/settings${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        # ══════════════════════════════════════
+        # AUDIT LOG (order-service, порт 8081)
+        # ══════════════════════════════════════
+        - id: audit-service
+          uri: http://${ORDER_HOST:localhost}:8081
+          predicates:
+            - Path=/api/audit/**,/api/audit
+          filters:
+            - RewritePath=/api/audit(?<segment>/?.*), /order-service/api/audit${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        # ══════════════════════════════════════
+        # IMAGE UPLOAD (inventory-service, порт 8082)
+        # ══════════════════════════════════════
+        - id: upload-service
+          uri: http://${INVENTORY_HOST:localhost}:8082
+          predicates:
+            - Path=/api/upload/**,/api/upload
+          filters:
+            - RewritePath=/api/upload(?<segment>/?.*), /inventory-service/api/upload${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        # ══════════════════════════════════════
+        # NOTIFICATIONS (order-service, порт 8081)
+        # ══════════════════════════════════════
+        - id: notifications-service
+          uri: http://${ORDER_HOST:localhost}:8081
+          predicates:
+            - Path=/api/notifications/**,/api/notifications
+          filters:
+            - RewritePath=/api/notifications(?<segment>/?.*), /order-service/api/notifications${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 30
+                redis-rate-limiter.burstCapacity: 60
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        # ══════════════════════════════════════
+        # INVENTORY SERVICE (порт 8082)
+        # ══════════════════════════════════════
+        - id: products-service
+          uri: http://${INVENTORY_HOST:localhost}:8082
+          predicates:
+            - Path=/api/products/**,/api/products
+          filters:
+            - RewritePath=/api/products(?<segment>/?.*), /inventory-service/api/products${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        - id: categories-service
+          uri: http://${INVENTORY_HOST:localhost}:8082
+          predicates:
+            - Path=/api/categories/**,/api/categories
+          filters:
+            - RewritePath=/api/categories(?<segment>/?.*), /inventory-service/api/categories${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        - id: analytics-service
+          uri: http://${INVENTORY_HOST:localhost}:8082
+          predicates:
+            - Path=/api/analytics/**,/api/analytics
+          filters:
+            - RewritePath=/api/analytics(?<segment>/?.*), /inventory-service/api/analytics${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 30
+                redis-rate-limiter.burstCapacity: 60
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        - id: floristic-products-service
+          uri: http://${INVENTORY_HOST:localhost}:8082
+          predicates:
+            - Path=/api/floristic-products/**,/api/floristic-products
+          filters:
+            - RewritePath=/api/floristic-products(?<segment>/?.*), /inventory-service/api/floristic-products${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        - id: freshness-service
+          uri: http://${INVENTORY_HOST:localhost}:8082
+          predicates:
+            - Path=/api/freshness/**,/api/freshness
+          filters:
+            - RewritePath=/api/freshness(?<segment>/?.*), /inventory-service/api/freshness${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 30
+                redis-rate-limiter.burstCapacity: 60
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        # ══════════════════════════════════════
+        # EMPLOYEE SERVICE (порт 8083)
+        # ══════════════════════════════════════
+        - id: employee-service
+          uri: http://${EMPLOYEE_HOST:localhost}:8083
+          predicates:
+            - Path=/api/employees/**,/api/employees
+          filters:
+            - RewritePath=/api/employees(?<segment>/?.*), /employee-service/api/employees${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 30
+                redis-rate-limiter.burstCapacity: 60
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        # ══════════════════════════════════════
+        # DISCOUNT SERVICE (порт 8084)
+        # ══════════════════════════════════════
+        - id: discount-service
+          uri: http://${DISCOUNT_HOST:localhost}:8084
+          predicates:
+            - Path=/api/discounts/**,/api/discounts
+          filters:
+            - RewritePath=/api/discounts(?<segment>/?.*), /discount-service/api/discounts${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 30
+                redis-rate-limiter.burstCapacity: 60
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        # ══════════════════════════════════════
+        # BOUQUET SERVICE (порт 8085)
+        # ══════════════════════════════════════
+        - id: bouquet-templates-service
+          uri: http://${BOUQUET_HOST:localhost}:8085
+          predicates:
+            - Path=/api/bouquet-templates/**,/api/bouquet-templates
+          filters:
+            - RewritePath=/api/bouquet-templates(?<segment>/?.*), /bouquet-service/api/bouquet-templates${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        - id: bouquet-categories-service
+          uri: http://${BOUQUET_HOST:localhost}:8085
+          predicates:
+            - Path=/api/bouquet-categories/**,/api/bouquet-categories
+          filters:
+            - RewritePath=/api/bouquet-categories(?<segment>/?.*), /bouquet-service/api/bouquet-categories${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        - id: bouquets-service
+          uri: http://${BOUQUET_HOST:localhost}:8085
+          predicates:
+            - Path=/api/bouquets/**,/api/bouquets
+          filters:
+            - RewritePath=/api/bouquets(?<segment>/?.*), /bouquet-service/api/bouquets${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        # ══════════════════════════════════════
+        # FORECAST SERVICE (порт 8090, Python)
+        # ══════════════════════════════════════
+        - id: forecast-service
+          uri: http://${FORECAST_HOST:localhost}:8090
+          predicates:
+            - Path=/api/forecast/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 5
+                redis-rate-limiter.burstCapacity: 10
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+# ─── JWT Configuration ───
+jwt:
+  secret: ${JWT_SECRET:lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
+
+# ─── Логирование ───
+logging:
+  level:
+    root: INFO
+    com.omstu.lavanda.gateway: DEBUG
+    org.springframework.cloud.gateway: INFO
+    org.springframework.cloud.gateway.route.RouteDefinitionRouteLocator: DEBUG
+    reactor.netty.http.client: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/gateway-service.log
+
+# ─── Actuator ───
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,gateway,prometheus
+  endpoint:
+    health:
+      show-details: always
+    gateway:
+      access: unrestricted
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+# ─── Информация о приложении ───
+info:
+  app:
+    name: LAVANDA API Gateway
+    description: Единая точка входа для всех микросервисов LAVANDA ERP
+    version: 1.0.0
+
+# ─── Публичные пути (не требуют JWT) ───
+gateway:
+  security:
+    public-paths: /api/auth/login,/api/auth/register,/api/auth/refresh,/actuator/**

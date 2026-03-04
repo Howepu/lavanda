@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Search, Plus, Filter, Package, AlertTriangle, TrendingUp, Loader2, RefreshCw, Sparkles, Percent, ChevronDown, ChevronRight } from "lucide-react"
+import { Search, Plus, Filter, Package, AlertTriangle, TrendingUp, Loader2, RefreshCw, Sparkles, Percent, ChevronDown, ChevronRight, Trash2 } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -23,7 +23,7 @@ import { useProducts, useCategories, useInventorySummary, useInventoryValue, use
 import { ProductDto, ProductStatus, FreshnessCalendarDto } from "@/lib/api/types"
 import { useToast } from "@/hooks/use-toast"
 import { recalculateByMaterial } from "@/lib/api/bouquets"
-import { getBatchesByFlower, applyBatchDiscount, applyBatchMlDiscount, createBatch } from "@/lib/api/inventory"
+import { getBatchesByFlower, applyBatchDiscount, applyBatchMlDiscount, createBatch, writeOffBatch } from "@/lib/api/inventory"
 
 // Маппинг статусов для отображения
 const STATUS_LABELS: Record<ProductStatus, string> = {
@@ -646,8 +646,23 @@ export default function InventoryPage() {
                                               <td className="py-1">
                                                 {isSold ? (
                                                   <span className="text-xs text-muted-foreground">Продано</span>
-                                                ) : batch.freshnessStatus === 'EXPIRED' ? (
-                                                  <span className="text-xs text-red-600 font-medium">Требует списания</span>
+                                                ) : batch.freshnessStatus === 'EXPIRED' || freshness === 0 ? (
+                                                  <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+                                                    <Button variant="outline" size="sm" className="h-6 text-xs px-2 text-red-700 border-red-300 hover:bg-red-100"
+                                                      onClick={async () => {
+                                                        if (!confirm(`Списать партию ${batch.batchNumber}? Это действие нельзя отменить.`)) return
+                                                        try {
+                                                          await writeOffBatch(batch.id!, 'Истёк срок годности')
+                                                          const batches = await getBatchesByFlower(batch.flowerId!)
+                                                          setBatchesMap(prev => ({ ...prev, [batch.flowerId!]: batches }))
+                                                          toast({ title: 'Партия списана', description: `${batch.batchNumber} списана` })
+                                                        } catch {
+                                                          toast({ title: 'Ошибка', description: 'Не удалось списать партию', variant: 'destructive' })
+                                                        }
+                                                      }}>
+                                                      <Trash2 className="h-3 w-3 mr-1" />Списать
+                                                    </Button>
+                                                  </div>
                                                 ) : (
                                                   <div className="flex gap-1" onClick={e => e.stopPropagation()}>
                                                     <Button variant="outline" size="sm" className="h-6 text-xs px-2"

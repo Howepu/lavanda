@@ -1,9 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { Bell, Search, Settings, User } from "lucide-react"
+import { Bell, Search, Settings, User, Wifi, WifiOff, CheckCheck, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,10 +15,46 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { useWebSocket, WsNotification } from "@/hooks/use-websocket"
+
+// ═══ Цвета по severity уведомлений ═══
+const severityColors: Record<string, string> = {
+  INFO: "bg-blue-500/10 text-blue-600 border-blue-200",
+  SUCCESS: "bg-green-500/10 text-green-600 border-green-200",
+  WARNING: "bg-yellow-500/10 text-yellow-700 border-yellow-200",
+  ERROR: "bg-red-500/10 text-red-600 border-red-200",
+}
+
+const severityDot: Record<string, string> = {
+  INFO: "bg-blue-500",
+  SUCCESS: "bg-green-500",
+  WARNING: "bg-yellow-500",
+  ERROR: "bg-red-500",
+}
+
+function formatTimeAgo(timestamp: string): string {
+  const diff = Date.now() - new Date(timestamp).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return "только что"
+  if (mins < 60) return `${mins} мин. назад`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours} ч. назад`
+  return `${Math.floor(hours / 24)} дн. назад`
+}
 
 export function DashboardHeader() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+
+  // ═══ WebSocket real-time уведомления ═══
+  const {
+    connected,
+    notifications,
+    unreadCount,
+    markAllRead,
+    markAsRead,
+    clearNotifications,
+  } = useWebSocket()
 
   const handleNotifications = () => {
     setIsNotificationsOpen(true)
@@ -42,8 +80,26 @@ export function DashboardHeader() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={handleNotifications}>
+            {/* ═══ Индикатор WebSocket-подключения ═══ */}
+            <div className="flex items-center gap-1 text-xs text-muted-foreground mr-2">
+              {connected ? (
+                <Wifi className="h-3.5 w-3.5 text-green-500" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5 text-red-400" />
+              )}
+            </div>
+
+            {/* ═══ Кнопка уведомлений с бейджем ═══ */}
+            <Button variant="ghost" size="icon" className="relative" onClick={handleNotifications}>
               <Bell className="h-5 w-5" />
+              {unreadCount > 0 && (
+                <Badge
+                  variant="destructive"
+                  className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-[10px] font-bold"
+                >
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </Badge>
+              )}
             </Button>
 
             <Button variant="ghost" size="icon" onClick={handleSettings}>
@@ -69,26 +125,83 @@ export function DashboardHeader() {
         </div>
       </header>
 
+      {/* ═══ Диалог уведомлений — WebSocket-driven ═══ */}
       <Dialog open={isNotificationsOpen} onOpenChange={setIsNotificationsOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Уведомления</DialogTitle>
-            <DialogDescription>Последние уведомления системы</DialogDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle>Уведомления</DialogTitle>
+                <DialogDescription>
+                  Real-time уведомления через WebSocket
+                  {connected ? (
+                    <span className="ml-2 text-green-600">● подключено</span>
+                  ) : (
+                    <span className="ml-2 text-red-400">● отключено</span>
+                  )}
+                </DialogDescription>
+              </div>
+              <div className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={markAllRead}
+                  disabled={unreadCount === 0}
+                  title="Прочитать все"
+                >
+                  <CheckCheck className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearNotifications}
+                  disabled={notifications.length === 0}
+                  title="Очистить"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="p-4 border rounded-lg">
-              <p className="font-medium">Новый заказ #ORD-123</p>
-              <p className="text-sm text-muted-foreground">5 минут назад</p>
+
+          <ScrollArea className="max-h-[400px]">
+            <div className="space-y-2">
+              {notifications.length === 0 ? (
+                <div className="p-8 text-center text-muted-foreground">
+                  <Bell className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                  <p>Нет уведомлений</p>
+                  <p className="text-xs mt-1">
+                    Новые уведомления появятся здесь в реальном времени
+                  </p>
+                </div>
+              ) : (
+                notifications.map((n: WsNotification) => (
+                  <div
+                    key={n.id}
+                    onClick={() => markAsRead(n.id)}
+                    className={`p-3 border rounded-lg cursor-pointer transition-colors ${
+                      severityColors[n.severity] || severityColors.INFO
+                    } ${!n.read ? "ring-1 ring-primary/30" : "opacity-70"}`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <span
+                        className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${
+                          !n.read ? (severityDot[n.severity] || severityDot.INFO) : "bg-transparent"
+                        }`}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm truncate">{n.title}</p>
+                        <p className="text-xs mt-0.5 line-clamp-2">{n.message}</p>
+                        <p className="text-[10px] mt-1 opacity-60">
+                          {formatTimeAgo(n.timestamp)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
-            <div className="p-4 border rounded-lg">
-              <p className="font-medium">Критичные остатки товаров</p>
-              <p className="text-sm text-muted-foreground">15 минут назад</p>
-            </div>
-            <div className="p-4 border rounded-lg">
-              <p className="font-medium">Смена закрыта</p>
-              <p className="text-sm text-muted-foreground">2 часа назад</p>
-            </div>
-          </div>
+          </ScrollArea>
         </DialogContent>
       </Dialog>
 

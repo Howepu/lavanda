@@ -14,6 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * @deprecated Логика управления шаблонами букетов перенесена в bouquet-service.
+ * Данный сервис оставлен для обратной совместимости.
+ */
+@Deprecated(since = "1.1.0", forRemoval = true)
 @Service
 @RequiredArgsConstructor
 public class BouquetTemplateService {

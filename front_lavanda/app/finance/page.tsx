@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useOrders, useOrderStatistics } from "@/hooks/use-orders"
 import { useToast } from "@/hooks/use-toast"
+import { getAuthHeaders } from "@/lib/api/config"
 import { OrderDto, OrderStatus } from "@/lib/api/types"
 import * as ordersApi from "@/lib/api/orders"
 
@@ -166,7 +167,7 @@ export default function FinancePage() {
       const url = type === "pdf"
         ? `/api/reports/financial/pdf?startDate=${reportStartDate}&endDate=${reportEndDate}`
         : `/api/reports/orders/excel?startDate=${reportStartDate}&endDate=${reportEndDate}`
-      const response = await fetch(url)
+      const response = await fetch(url, { headers: getAuthHeaders() })
       if (!response.ok) throw new Error("Ошибка генерации отчёта")
       const blob = await response.blob()
       const a = document.createElement("a")

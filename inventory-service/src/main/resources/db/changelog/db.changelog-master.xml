@@ -15,6 +15,10 @@
     <!-- Создание таблиц для системы управления товарами -->
     <include file="db/changelog/006-create-categories-table.xml"/>
     <include file="db/changelog/007-create-products-table.xml"/>
+
+    <!-- FK freshness_calendar → products (вынесен из 003, т.к. products создаётся в 007) -->
+    <include file="db/changelog/007a-add-freshness-calendar-fk.xml"/>
+
     <include file="db/changelog/008-create-floristic-products-table.xml"/>
     
     <!-- Создание таблиц для конструктора букетов -->
@@ -38,7 +42,22 @@
     <!-- Расширенные данные: 35+ партий свежести + 6 новых цветков (для ML и UI) -->
     <include file="db/changelog/017-extended-freshness-data.xml"/>
 
-    <!-- 400 исторических записей для обучения ML-модели скидок -->
+    <!-- Обучающие записи ML-модели скидок (400 записей, март 2024 — февраль 2026) -->
     <include file="db/changelog/018-ml-training-data.xml"/>
+
+    <!-- Исторические записи для обучения ML-модели скидок (сезонные данные, sold + unsold) -->
+    <include file="db/changelog/018-ml-historical-training-data.xml"/>
+
+    <!-- Добавление поля image_url для изображений товаров (MinIO) -->
+    <include file="db/changelog/019-add-image-url-to-products.xml"/>
+
+    <!-- Исправление dtype для FloristicProduct и удаление orphan freshness записей -->
+    <include file="db/changelog/020-fix-dtype-and-orphan-batches.xml"/>
+
+    <!-- Обновление данных свежести: списание просроченных + новые разнообразные партии -->
+    <include file="db/changelog/021-refresh-freshness-data.xml"/>
+
+    <!-- Пересчёт скидок по прогрессивной формуле (линейная интерполяция) -->
+    <include file="db/changelog/022-recalculate-discounts.xml"/>
 
 </databaseChangeLog>

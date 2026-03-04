@@ -1,10 +1,14 @@
 package com.omstu.lavanda.order.service.impl;
 
+import com.omstu.lavanda.order.audit.Auditable;
 import com.omstu.lavanda.order.model.Order;
 import com.omstu.lavanda.order.model.OrderStatus;
 import com.omstu.lavanda.order.repository.OrderRepository;
 import com.omstu.lavanda.order.service.OrderService;
 import com.omstu.lavanda.order.service.OrderStatistics;
+import com.omstu.lavanda.order.event.OrderEvent;
+import com.omstu.lavanda.order.event.OrderEventPublisher;
+import com.omstu.lavanda.order.event.WebSocketNotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -29,9 +33,12 @@ import java.util.stream.Collectors;
 public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
+    private final OrderEventPublisher eventPublisher;
+    private final WebSocketNotificationService wsNotificationService;
 
     @Override
     @Transactional
+    @Auditable(action = "CREATE", entityType = "ORDER")
     public Order createOrder(Order order) {
         log.info("Создание нового заказа для клиента: {}", order.getCustomerName());
         
@@ -50,6 +57,17 @@ public class OrderServiceImpl implements OrderService {
         
         Order savedOrder = orderRepository.save(order);
         log.info("Заказ создан с ID: {} и номером: {}", savedOrder.getId(), savedOrder.getOrderNumber());
+        
+        // Публикуем событие создания заказа в Kafka
+        try {
+            OrderEvent event = OrderEvent.created(savedOrder.getId(), savedOrder.getOrderNumber(),
+                    savedOrder.getCustomerName(), savedOrder.getCustomerPhone(),
+                    savedOrder.getFinalAmount());
+            eventPublisher.publishOrderCreated(event);
+            wsNotificationService.sendOrderUpdate(event);
+        } catch (Exception e) {
+            log.warn("Не удалось опубликовать событие создания заказа: {}", e.getMessage());
+        }
         
         return savedOrder;
     }
@@ -106,6 +124,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
+    @Auditable(action = "STATUS_CHANGE", entityType = "ORDER")
     public Order updateOrderStatus(Long orderId, OrderStatus newStatus) {
         log.info("Изменение статуса заказа {} на {}", orderId, newStatus);
         
@@ -126,11 +145,22 @@ public class OrderServiceImpl implements OrderService {
         log.info("Статус заказа {} изменен с {} на {}", 
                 order.getOrderNumber(), currentStatus, newStatus);
         
+        // Публикуем событие смены статуса в Kafka
+        try {
+            OrderEvent event = OrderEvent.statusChanged(updatedOrder.getId(), updatedOrder.getOrderNumber(),
+                    currentStatus.name(), newStatus.name(), updatedOrder.getAssignedFloristId());
+            eventPublisher.publishOrderStatusChanged(event);
+            wsNotificationService.sendOrderUpdate(event);
+        } catch (Exception e) {
+            log.warn("Не удалось опубликовать событие смены статуса: {}", e.getMessage());
+        }
+        
         return updatedOrder;
     }
 
     @Override
     @Transactional
+    @Auditable(action = "UPDATE", entityType = "ORDER")
     public Order assignFloristToOrder(Long orderId, Long floristId) {
         log.info("Назначение флориста {} на заказ {}", floristId, orderId);
         
@@ -147,11 +177,21 @@ public class OrderServiceImpl implements OrderService {
         Order updatedOrder = orderRepository.save(order);
         log.info("Флорист {} назначен на заказ {}", floristId, order.getOrderNumber());
         
+        // Публикуем событие назначения флориста
+        try {
+            eventPublisher.publishFloristAssigned(
+                    OrderEvent.floristAssigned(updatedOrder.getId(), updatedOrder.getOrderNumber(), floristId)
+            );
+        } catch (Exception e) {
+            log.warn("Не удалось опубликовать событие назначения флориста: {}", e.getMessage());
+        }
+        
         return updatedOrder;
     }
 
     @Override
     @Transactional
+    @Auditable(action = "STATUS_CHANGE", entityType = "ORDER")
     public Order cancelOrder(Long orderId, String reason) {
         log.info("Отмена заказа {} по причине: {}", orderId, reason);
         
@@ -171,6 +211,15 @@ public class OrderServiceImpl implements OrderService {
         
         Order cancelledOrder = orderRepository.save(order);
         log.info("Заказ {} отменен", order.getOrderNumber());
+        
+        // Публикуем событие отмены в Kafka
+        try {
+            OrderEvent event = OrderEvent.cancelled(cancelledOrder.getId(), cancelledOrder.getOrderNumber(), reason);
+            eventPublisher.publishOrderCancelled(event);
+            wsNotificationService.sendOrderUpdate(event);
+        } catch (Exception e) {
+            log.warn("Не удалось опубликовать событие отмены заказа: {}", e.getMessage());
+        }
         
         return cancelledOrder;
     }

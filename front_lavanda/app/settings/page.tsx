@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { ProtectedRoute } from "@/components/protected-route"
@@ -12,10 +12,16 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Settings, User, Bell, Shield, Database, Globe, Palette, Save, RefreshCw, AlertTriangle, Check } from "lucide-react"
+import { Settings, User, Bell, Shield, Database, Globe, Palette, Save, RefreshCw, AlertTriangle, Check, Loader2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { getAllSettings, updateBatchSettings } from "@/lib/api/settings"
 
-const SETTINGS_KEY = "lavanda_settings"
+// ═══════════════════════════════════════════════════════════
+// Настройки хранятся на сервере (PostgreSQL) через Settings API.
+// localStorage используется только как fallback при недоступности API.
+// ═══════════════════════════════════════════════════════════
+
+const SETTINGS_CACHE_KEY = "lavanda_settings_cache"
 
 interface AppSettings {
   companyName: string
@@ -45,36 +51,95 @@ const DEFAULT_SETTINGS: AppSettings = {
   actionLogging: true,
 }
 
+/** Преобразование плоского map (string→string) от API в типизированный объект */
+function parseServerSettings(raw: Record<string, string>): AppSettings {
+  return {
+    companyName: raw["companyName"] ?? DEFAULT_SETTINGS.companyName,
+    companyPhone: raw["companyPhone"] ?? DEFAULT_SETTINGS.companyPhone,
+    companyAddress: raw["companyAddress"] ?? DEFAULT_SETTINGS.companyAddress,
+    companyDescription: raw["companyDescription"] ?? DEFAULT_SETTINGS.companyDescription,
+    autoConfirmOrders: raw["autoConfirmOrders"] === "true",
+    lowStockNotifications: raw["lowStockNotifications"] === "true",
+    minStock: Number(raw["minStock"] ?? DEFAULT_SETTINGS.minStock),
+    deliveryTime: Number(raw["deliveryTime"] ?? DEFAULT_SETTINGS.deliveryTime),
+    twoFactorAuth: raw["twoFactorAuth"] === "true",
+    autoBackup: raw["autoBackup"] === "true",
+    actionLogging: raw["actionLogging"] === "true",
+  }
+}
+
+/** Преобразование типизированного объекта обратно в string→string для API */
+function serializeSettings(s: AppSettings): Record<string, string> {
+  return {
+    companyName: s.companyName,
+    companyPhone: s.companyPhone,
+    companyAddress: s.companyAddress,
+    companyDescription: s.companyDescription,
+    autoConfirmOrders: String(s.autoConfirmOrders),
+    lowStockNotifications: String(s.lowStockNotifications),
+    minStock: String(s.minStock),
+    deliveryTime: String(s.deliveryTime),
+    twoFactorAuth: String(s.twoFactorAuth),
+    autoBackup: String(s.autoBackup),
+    actionLogging: String(s.actionLogging),
+  }
+}
+
 export default function SettingsPage() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const [saved, setSaved] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const { toast } = useToast()
 
-  // Load settings from localStorage on mount
-  useEffect(() => {
+  // Загрузка настроек с сервера при монтировании
+  const loadSettings = useCallback(async () => {
+    setLoading(true)
     try {
-      const stored = localStorage.getItem(SETTINGS_KEY)
-      if (stored) {
-        setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(stored) })
-      }
+      const raw = await getAllSettings()
+      const parsed = parseServerSettings(raw)
+      setSettings(parsed)
+      // Кеш в localStorage на случай оффлайна
+      localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(raw))
     } catch {
-      // ignore parse errors
+      // Fallback: попробовать загрузить из кеша localStorage
+      try {
+        const cached = localStorage.getItem(SETTINGS_CACHE_KEY)
+        if (cached) {
+          setSettings(parseServerSettings(JSON.parse(cached)))
+          toast({ title: "Загружены кешированные настройки", description: "Сервер недоступен, показаны последние сохранённые данные", variant: "destructive" })
+        }
+      } catch {
+        // ignore
+      }
+    } finally {
+      setLoading(false)
     }
-  }, [])
+  }, [toast])
 
-  const updateSetting = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
+  useEffect(() => {
+    loadSettings()
+  }, [loadSettings])
+
+  const updateSettingLocal = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
     setSettings((prev) => ({ ...prev, [key]: value }))
     setSaved(false)
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    setSaving(true)
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+      const payload = serializeSettings(settings)
+      await updateBatchSettings(payload)
+      // Обновить кеш
+      localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(payload))
       setSaved(true)
-      toast({ title: "Настройки сохранены", description: "Все изменения успешно сохранены" })
+      toast({ title: "Настройки сохранены", description: "Все изменения успешно сохранены на сервере" })
       setTimeout(() => setSaved(false), 3000)
     } catch {
-      toast({ title: "Ошибка сохранения", variant: "destructive" })
+      toast({ title: "Ошибка сохранения", description: "Не удалось сохранить настройки на сервере", variant: "destructive" })
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -130,13 +195,19 @@ export default function SettingsPage() {
                 <h1 className="text-3xl font-bold text-balance">Настройки системы</h1>
                 <p className="text-muted-foreground">Конфигурация ERP-системы и интеграций</p>
               </div>
-              <Button className="bg-primary hover:bg-primary/90" onClick={handleSave}>
-                {saved ? <Check className="w-4 h-4 mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                {saved ? "Сохранено" : "Сохранить изменения"}
+              <Button className="bg-primary hover:bg-primary/90" onClick={handleSave} disabled={saving || loading}>
+                {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : saved ? <Check className="w-4 h-4 mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                {saving ? "Сохранение..." : saved ? "Сохранено" : "Сохранить изменения"}
               </Button>
             </div>
 
-            <Tabs defaultValue="general" className="space-y-6">
+            {loading ? (
+              <div className="flex items-center justify-center py-20">
+                <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                <span className="ml-3 text-muted-foreground">Загрузка настроек...</span>
+              </div>
+            ) : (
+              <Tabs defaultValue="general">
               <TabsList className="grid w-full grid-cols-6">
                 <TabsTrigger value="general" className="flex items-center gap-2">
                   <Settings className="w-4 h-4" />
@@ -178,7 +249,7 @@ export default function SettingsPage() {
                         <Input
                           id="company-name"
                           value={settings.companyName}
-                          onChange={(e) => updateSetting("companyName", e.target.value)}
+                          onChange={(e) => updateSettingLocal("companyName", e.target.value)}
                         />
                       </div>
                       <div className="space-y-2">
@@ -186,7 +257,7 @@ export default function SettingsPage() {
                         <Input
                           id="company-phone"
                           value={settings.companyPhone}
-                          onChange={(e) => updateSetting("companyPhone", e.target.value)}
+                          onChange={(e) => updateSettingLocal("companyPhone", e.target.value)}
                         />
                       </div>
                     </div>
@@ -195,7 +266,7 @@ export default function SettingsPage() {
                       <Input
                         id="company-address"
                         value={settings.companyAddress}
-                        onChange={(e) => updateSetting("companyAddress", e.target.value)}
+                        onChange={(e) => updateSettingLocal("companyAddress", e.target.value)}
                       />
                     </div>
                     <div className="space-y-2">
@@ -203,7 +274,7 @@ export default function SettingsPage() {
                       <Textarea
                         id="company-description"
                         value={settings.companyDescription}
-                        onChange={(e) => updateSetting("companyDescription", e.target.value)}
+                        onChange={(e) => updateSettingLocal("companyDescription", e.target.value)}
                         rows={3}
                       />
                     </div>
@@ -225,7 +296,7 @@ export default function SettingsPage() {
                       </div>
                       <Switch
                         checked={settings.autoConfirmOrders}
-                        onCheckedChange={(v) => updateSetting("autoConfirmOrders", v)}
+                        onCheckedChange={(v) => updateSettingLocal("autoConfirmOrders", v)}
                       />
                     </div>
                     <div className="flex items-center justify-between">
@@ -237,7 +308,7 @@ export default function SettingsPage() {
                       </div>
                       <Switch
                         checked={settings.lowStockNotifications}
-                        onCheckedChange={(v) => updateSetting("lowStockNotifications", v)}
+                        onCheckedChange={(v) => updateSettingLocal("lowStockNotifications", v)}
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
@@ -247,7 +318,7 @@ export default function SettingsPage() {
                           id="min-stock"
                           type="number"
                           value={settings.minStock}
-                          onChange={(e) => updateSetting("minStock", Number(e.target.value))}
+                          onChange={(e) => updateSettingLocal("minStock", Number(e.target.value))}
                         />
                       </div>
                       <div className="space-y-2">
@@ -256,7 +327,7 @@ export default function SettingsPage() {
                           id="delivery-time"
                           type="number"
                           value={settings.deliveryTime}
-                          onChange={(e) => updateSetting("deliveryTime", Number(e.target.value))}
+                          onChange={(e) => updateSettingLocal("deliveryTime", Number(e.target.value))}
                         />
                       </div>
                     </div>
@@ -342,7 +413,7 @@ export default function SettingsPage() {
                       </div>
                       <Switch
                         checked={settings.twoFactorAuth}
-                        onCheckedChange={(v) => updateSetting("twoFactorAuth", v)}
+                        onCheckedChange={(v) => updateSettingLocal("twoFactorAuth", v)}
                       />
                     </div>
                     <div className="flex items-center justify-between">
@@ -352,7 +423,7 @@ export default function SettingsPage() {
                       </div>
                       <Switch
                         checked={settings.autoBackup}
-                        onCheckedChange={(v) => updateSetting("autoBackup", v)}
+                        onCheckedChange={(v) => updateSettingLocal("autoBackup", v)}
                       />
                     </div>
                     <div className="flex items-center justify-between">
@@ -362,7 +433,7 @@ export default function SettingsPage() {
                       </div>
                       <Switch
                         checked={settings.actionLogging}
-                        onCheckedChange={(v) => updateSetting("actionLogging", v)}
+                        onCheckedChange={(v) => updateSettingLocal("actionLogging", v)}
                       />
                     </div>
                   </CardContent>
@@ -454,6 +525,7 @@ export default function SettingsPage() {
                 </Card>
               </TabsContent>
             </Tabs>
+            )}
           </main>
         </div>
       </div>

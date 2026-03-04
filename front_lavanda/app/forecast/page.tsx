@@ -33,6 +33,7 @@ import {
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { ProtectedRoute } from "@/components/protected-route"
+import { getAuthHeaders } from "@/lib/api/config"
 
 interface ForecastPoint {
   date: string
@@ -242,7 +243,7 @@ export default function ForecastPage() {
 
   const fetchProducts = useCallback(async () => {
     try {
-      const res = await fetch("/api/forecast/products")
+      const res = await fetch("/api/forecast/products", { headers: getAuthHeaders() })
       if (res.ok) {
         const data = await res.json()
         setProducts(data)
@@ -258,7 +259,7 @@ export default function ForecastPage() {
     try {
       const res = await fetch("/api/forecast/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify({ horizon_days: parseInt(horizon) }),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -276,7 +277,7 @@ export default function ForecastPage() {
     try {
       const res = await fetch("/api/forecast/revenue", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify({ horizon_days: parseInt(horizon) }),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -295,7 +296,7 @@ export default function ForecastPage() {
     try {
       const res = await fetch("/api/forecast/product", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify({
           horizon_days: parseInt(horizon),
           product_id: parseInt(selectedProduct),

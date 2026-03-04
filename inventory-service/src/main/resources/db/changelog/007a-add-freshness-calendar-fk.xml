@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="007a-add-freshness-calendar-fk" author="lavanda-system">
+        <comment>FK freshness_calendar.flower_id → products.id (NOT VALID — не проверяет старые данные из миграции 005, где flower_id ссылается на flowers)</comment>
+
+        <sql>
+            ALTER TABLE freshness_calendar
+                ADD CONSTRAINT fk_freshness_calendar_flower
+                FOREIGN KEY (flower_id) REFERENCES products(id)
+                ON DELETE CASCADE
+                NOT VALID;
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

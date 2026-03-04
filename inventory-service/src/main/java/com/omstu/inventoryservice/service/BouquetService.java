@@ -17,6 +17,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * @deprecated Логика управления букетами перенесена в bouquet-service.
+ * Данный сервис оставлен для обратной совместимости.
+ */
+@Deprecated(since = "1.1.0", forRemoval = true)
 @Service
 @RequiredArgsConstructor
 public class BouquetService {

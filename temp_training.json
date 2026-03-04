@@ -1,0 +1,7 @@
+{
+  "timestamp" : "2026-02-26T14:00:10.5423067",
+  "status" : 500,
+  "error" : "Internal Server Error",
+  "message" : "An unexpected error occurred: No enum constant com.omstu.inventoryservice.model.FreshnessStatus.WILTING",
+  "path" : "/inventory-service/api/freshness/training-data"
+}

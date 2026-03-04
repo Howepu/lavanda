@@ -7,8 +7,18 @@ spring:
   application:
     name: auth-service
 
+  # ─── Redis кэширование и хранение токенов ───
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 3000ms
+
+  cache:
+    type: redis
+
   datasource:
-    url: jdbc:postgresql://localhost:5433/lavanda_auth
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:lavanda_auth}
     username: ${DB_USERNAME:lavanda_user}
     password: ${DB_PASSWORD:lavanda_password}
     driver-class-name: org.postgresql.Driver
@@ -57,3 +67,16 @@ springdoc:
     path: /api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+# ─── Actuator + Prometheus ───
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}

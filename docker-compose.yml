@@ -23,6 +23,64 @@ services:
       timeout: 5s
       retries: 5
 
+  # Apache Kafka (KRaft) для Event-Driven Architecture (межсервисные события)
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: lavanda-kafka
+    restart: unless-stopped
+    environment:
+      # KRaft mode (без Zookeeper)
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # Listeners
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      # Topic defaults
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      # Storage
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: "lavanda-kafka-cluster-001"
+    ports:
+      - "29092:29092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - lavanda-network
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  # MinIO — S3-совместимое объектное хранилище для изображений
+  minio:
+    image: minio/minio:latest
+    container_name: lavanda-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: lavanda_minio
+      MINIO_ROOT_PASSWORD: lavanda_minio_secret
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - lavanda-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+
   # Redis для кэширования и сессий
   redis:
     image: redis:7-alpine
@@ -65,13 +123,331 @@ services:
     container_name: lavanda-forecast
     restart: unless-stopped
     environment:
-      ORDER_SERVICE_URL: http://host.docker.internal:8081/order-service
-      INVENTORY_SERVICE_URL: http://host.docker.internal:8082/inventory-service
+      ORDER_SERVICE_URL: http://order-service:8081/order-service
+      INVENTORY_SERVICE_URL: http://inventory-service:8082/inventory-service
       FORECAST_PORT: "8090"
     ports:
       - "8090:8090"
     networks:
       - lavanda-network
+    depends_on:
+      order-service:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+
+  # ═══════════════════════════════════════════════════════════════
+  #  JAVA MICROSERVICES
+  # ═══════════════════════════════════════════════════════════════
+
+  # Auth Service — аутентификация и авторизация (JWT + Redis)
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    container_name: lavanda-auth
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: lavanda_auth
+      DB_USERNAME: lavanda_user
+      DB_PASSWORD: lavanda_password
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+    ports:
+      - "8086:8086"
+    networks:
+      - lavanda-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8086/auth-service/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Order Service — управление заказами
+  order-service:
+    build:
+      context: ./order-service
+      dockerfile: Dockerfile
+    container_name: lavanda-order
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: lavanda_orders
+      DB_USERNAME: lavanda_user
+      DB_PASSWORD: lavanda_password
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+    ports:
+      - "8081:8081"
+    networks:
+      - lavanda-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/order-service/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Inventory Service — управление инвентарём
+  inventory-service:
+    build:
+      context: ./inventory-service
+      dockerfile: Dockerfile
+    container_name: lavanda-inventory
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: lavanda_inventory
+      DB_USERNAME: lavanda_user
+      DB_PASSWORD: lavanda_password
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: lavanda_minio
+      MINIO_SECRET_KEY: lavanda_minio_secret
+      PRICING_ML_SERVICE_URL: http://forecast-service:8090
+      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+    ports:
+      - "8082:8082"
+    networks:
+      - lavanda-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/inventory-service/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Employee Service — управление сотрудниками
+  employee-service:
+    build:
+      context: ./employee-service
+      dockerfile: Dockerfile
+    container_name: lavanda-employee
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: lavanda_employees
+      DB_USERNAME: lavanda_user
+      DB_PASSWORD: lavanda_password
+      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+    ports:
+      - "8083:8083"
+    networks:
+      - lavanda-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/employee-service/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Discount Service — управление скидками и промокодами
+  discount-service:
+    build:
+      context: ./discount-service
+      dockerfile: Dockerfile
+    container_name: lavanda-discount
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: lavanda_discounts
+      DB_USERNAME: lavanda_user
+      DB_PASSWORD: lavanda_password
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+    ports:
+      - "8084:8084"
+    networks:
+      - lavanda-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/discount-service/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Bouquet Service — конструктор букетов
+  bouquet-service:
+    build:
+      context: ./bouquet-service
+      dockerfile: Dockerfile
+    container_name: lavanda-bouquet
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: lavanda_bouquet
+      DB_USERNAME: lavanda_user
+      DB_PASSWORD: lavanda_password
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      INVENTORY_HOST: inventory-service
+      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+    ports:
+      - "8085:8085"
+    networks:
+      - lavanda-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8085/bouquet-service/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # API Gateway — единая точка входа (JWT-валидация, Rate Limiting)
+  gateway-service:
+    build:
+      context: ./gateway-service
+      dockerfile: Dockerfile
+    container_name: lavanda-gateway
+    restart: unless-stopped
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+      AUTH_HOST: auth-service
+      ORDER_HOST: order-service
+      INVENTORY_HOST: inventory-service
+      EMPLOYEE_HOST: employee-service
+      DISCOUNT_HOST: discount-service
+      BOUQUET_HOST: bouquet-service
+      FORECAST_HOST: forecast-service
+    ports:
+      - "8080:8080"
+    networks:
+      - lavanda-network
+    depends_on:
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      employee-service:
+        condition: service_healthy
+      discount-service:
+        condition: service_healthy
+      bouquet-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ═══════════════════════════════════════════════════════════════
+  #  FRONTEND (Next.js)
+  # ═══════════════════════════════════════════════════════════════
+  frontend:
+    build:
+      context: ./front_lavanda
+      dockerfile: Dockerfile
+    container_name: lavanda-frontend
+    restart: unless-stopped
+    environment:
+      GATEWAY_URL: http://gateway-service:8080
+      AUTH_SERVICE_URL: http://auth-service:8086/auth-service
+    ports:
+      - "3000:3000"
+    networks:
+      - lavanda-network
+    depends_on:
+      gateway-service:
+        condition: service_healthy
+
+  # ═══════════════════════════════════════════════════════════════
+  #  MONITORING (Prometheus + Grafana)
+  # ═══════════════════════════════════════════════════════════════
+
+  # Prometheus — сбор метрик со всех микросервисов
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: lavanda-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.enable-lifecycle'
+    ports:
+      - "9090:9090"
+    networks:
+      - lavanda-network
+    depends_on:
+      gateway-service:
+        condition: service_healthy
+
+  # Grafana — визуализация метрик и дашборды
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: lavanda-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: lavanda123
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3001:3000"
+    networks:
+      - lavanda-network
+    depends_on:
+      - prometheus
 
 volumes:
   postgres_data:
@@ -79,6 +455,14 @@ volumes:
   redis_data:
     driver: local
   pgadmin_data:
+    driver: local
+  kafka_data:
+    driver: local
+  minio_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
     driver: local
 
 networks:

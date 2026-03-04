@@ -43,4 +43,8 @@ public class Product {
 
     @Column(name = "discount_percent", nullable = false)
     private Integer discountPercent = 0;
+
+    /** URL изображения товара в MinIO (objectName) */
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
 }

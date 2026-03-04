@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Добавление колонки image_url для хранения ссылки на изображение в MinIO -->
+    <changeSet id="019-add-image-url-to-products" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="products" columnName="image_url"/></not>
+        </preConditions>
+        <addColumn tableName="products">
+            <column name="image_url" type="VARCHAR(500)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <comment>Добавлена колонка image_url к таблице products для хранения ссылок на изображения из MinIO</comment>
+    </changeSet>
+
+</databaseChangeLog>

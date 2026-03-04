@@ -15,6 +15,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -55,6 +59,7 @@ public class BouquetTemplateService {
         return templateRepository.findByCategoryIdAndIsActiveTrue(categoryId, pageable).map(mapper::toTemplateDto);
     }
 
+    @Cacheable(value = "bouquet-template-by-id", key = "#id")
     @Transactional(readOnly = true)
     public BouquetTemplateDto getTemplateById(Long id) {
         log.debug("Получение шаблона букета по ID: {}", id);
@@ -71,6 +76,7 @@ public class BouquetTemplateService {
         return mapper.toTemplateDto(template);
     }
 
+    @Cacheable(value = "bouquet-top-selling", key = "#limit")
     @Transactional(readOnly = true)
     public List<BouquetTemplateDto> getTopSelling(int limit) {
         log.debug("Получение топ-{} продаваемых букетов", limit);
@@ -79,6 +85,7 @@ public class BouquetTemplateService {
         );
     }
 
+    @Cacheable(value = "bouquet-top-rated", key = "#limit")
     @Transactional(readOnly = true)
     public List<BouquetTemplateDto> getTopRated(int limit) {
         log.debug("Получение топ-{} букетов по рейтингу", limit);
@@ -101,6 +108,11 @@ public class BouquetTemplateService {
         return templateRepository.findByPriceRange(minPrice, maxPrice, pageable).map(mapper::toTemplateDto);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "bouquet-templates", allEntries = true),
+            @CacheEvict(value = "bouquet-top-selling", allEntries = true),
+            @CacheEvict(value = "bouquet-top-rated", allEntries = true)
+    })
     public BouquetTemplateDto createTemplate(CreateBouquetTemplateRequest request) {
         log.info("Создание шаблона букета: {}", request.getName());
 
@@ -141,6 +153,12 @@ public class BouquetTemplateService {
         return mapper.toTemplateDto(template);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "bouquet-template-by-id", key = "#id"),
+            @CacheEvict(value = "bouquet-templates", allEntries = true),
+            @CacheEvict(value = "bouquet-top-selling", allEntries = true),
+            @CacheEvict(value = "bouquet-top-rated", allEntries = true)
+    })
     public BouquetTemplateDto updateTemplate(Long id, CreateBouquetTemplateRequest request) {
         log.info("Обновление шаблона букета ID: {}", id);
 
@@ -192,6 +210,12 @@ public class BouquetTemplateService {
         return mapper.toTemplateDto(template);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "bouquet-template-by-id", key = "#id"),
+            @CacheEvict(value = "bouquet-templates", allEntries = true),
+            @CacheEvict(value = "bouquet-top-selling", allEntries = true),
+            @CacheEvict(value = "bouquet-top-rated", allEntries = true)
+    })
     public void deleteTemplate(Long id) {
         log.info("Удаление шаблона букета ID: {}", id);
 

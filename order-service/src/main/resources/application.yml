@@ -4,7 +4,7 @@ spring:
   
   # Конфигурация базы данных
   datasource:
-    url: jdbc:postgresql://localhost:5433/lavanda_orders
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:lavanda_orders}
     username: ${DB_USERNAME:lavanda_user}
     password: ${DB_PASSWORD:lavanda_password}
     driver-class-name: org.postgresql.Driver
@@ -34,6 +34,19 @@ spring:
     serialization:
       write-dates-as-timestamps: false
     time-zone: Asia/Omsk
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    consumer:
+      group-id: order-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
     
 # Настройки сервера
 server:
@@ -103,3 +116,7 @@ validation:
       max-length: 100
     phone:
       pattern: "^\\+?[1-9]\\d{1,14}$"
+
+# JWT Configuration
+jwt:
+  secret: ${JWT_SECRET:lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}

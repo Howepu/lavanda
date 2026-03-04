@@ -38,6 +38,7 @@ import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { ProtectedRoute } from "@/components/protected-route"
 import { useOrders, useOrderStatistics } from "@/hooks/use-orders"
 import { useToast } from "@/hooks/use-toast"
+import { getAuthHeaders } from "@/lib/api/config"
 import { OrderDto, OrderStatus } from "@/lib/api/types"
 import * as ordersApi from "@/lib/api/orders"
 
@@ -218,7 +219,7 @@ export default function AnalyticsPage() {
   const handleExportPdf = async () => {
     try {
       const { startDate, endDate } = getDateRange()
-      const response = await fetch(`/api/reports/financial/pdf?startDate=${startDate}&endDate=${endDate}`)
+      const response = await fetch(`/api/reports/financial/pdf?startDate=${startDate}&endDate=${endDate}`, { headers: getAuthHeaders() })
       if (!response.ok) throw new Error("Ошибка")
       const blob = await response.blob()
       const a = document.createElement("a")
@@ -237,7 +238,7 @@ export default function AnalyticsPage() {
   const handleExportExcel = async () => {
     try {
       const { startDate, endDate } = getDateRange()
-      const response = await fetch(`/api/reports/orders/excel?startDate=${startDate}&endDate=${endDate}`)
+      const response = await fetch(`/api/reports/orders/excel?startDate=${startDate}&endDate=${endDate}`, { headers: getAuthHeaders() })
       if (!response.ok) throw new Error("Ошибка")
       const blob = await response.blob()
       const a = document.createElement("a")

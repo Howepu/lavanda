@@ -25,6 +25,7 @@ import { useOrders, useOrderStatistics, useOrderMutations } from "@/hooks/use-or
 import { useProducts } from "@/hooks/use-inventory"
 import { OrderDto, OrderStatus, CreateOrderRequest, CreateOrderItemRequest, ProductDto } from "@/lib/api/types"
 import { useToast } from "@/hooks/use-toast"
+import { getAuthHeaders } from "@/lib/api/config"
 
 // Маппинг статусов для отображения
 const STATUS_LABELS: Record<OrderStatus, string> = {
@@ -278,7 +279,7 @@ export default function OrdersPage() {
       const startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().split("T")[0]
       const endDate = now.toISOString().split("T")[0]
 
-      const response = await fetch(`/api/reports/orders/excel?startDate=${startDate}&endDate=${endDate}`)
+      const response = await fetch(`/api/reports/orders/excel?startDate=${startDate}&endDate=${endDate}`, { headers: getAuthHeaders() })
       if (!response.ok) throw new Error("Ошибка")
 
       const blob = await response.blob()

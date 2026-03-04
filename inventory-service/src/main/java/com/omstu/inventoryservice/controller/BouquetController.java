@@ -16,6 +16,12 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * @deprecated Контроллер букетов перенесён в bouquet-service (порт 8085).
+ * Используйте API Gateway: /api/bouquets/**
+ * Этот контроллер оставлен для обратной совместимости.
+ */
+@Deprecated(since = "1.1.0", forRemoval = true)
 @RestController
 @RequestMapping("/api/bouquets")
 @RequiredArgsConstructor

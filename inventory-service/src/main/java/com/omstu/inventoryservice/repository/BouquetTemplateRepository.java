@@ -9,6 +9,10 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * @deprecated Продублировано в bouquet-service. Используйте bouquet-service API.
+ */
+@Deprecated(since = "1.1.0", forRemoval = true)
 @Repository
 public interface BouquetTemplateRepository extends JpaRepository<BouquetTemplate, Long> {
 

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!--
+      Исправление двух проблем:
+      1) Все продукты вставлены с dtype='Product', но FreshnessCalendar.flower
+         маппится на FloristicProduct. Hibernate не может загрузить связь → 500.
+         Цветы (category_id=1) и зелень (category_id=2) должны быть FloristicProduct.
+      2) Старые записи freshness_calendar с flower_id 1-6 ссылаются на таблицу
+         flowers (миграция 005), а не на products. FK на products NOT VALID,
+         но JPA не может загрузить эти записи → ошибки.
+    -->
+
+    <changeSet id="020-fix-products-dtype" author="lavanda-fix">
+        <comment>Исправление dtype: цветы и зелень → FloristicProduct</comment>
+        <sql>
+            UPDATE products
+            SET dtype = 'FloristicProduct'
+            WHERE category_id IN (1, 2)
+              AND dtype = 'Product';
+        </sql>
+    </changeSet>
+
+    <changeSet id="020-fix-orphan-freshness-records" author="lavanda-fix">
+        <comment>Удаление записей freshness_calendar с flower_id, не существующими в products</comment>
+        <sql>
+            DELETE FROM freshness_calendar
+            WHERE flower_id NOT IN (SELECT id FROM products);
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

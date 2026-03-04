@@ -1,0 +1,43 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Build artifacts
+*/target/
+!*/target/*.jar
+node_modules/
+.next/
+out/
+
+# Logs
+logs/
+*/logs/
+*.log
+
+# Docker volumes
+postgres_data/
+redis_data/
+kafka_data/
+minio_data/
+
+# Git
+.git/
+.gitignore
+
+# Documentation
+*.md
+!README.md
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Python cache
+__pycache__/
+*.pyc
+ml_models/
+
+# Temp files
+temp_*.json
+*.bat

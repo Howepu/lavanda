@@ -11,6 +11,10 @@ import org.mapstruct.Named;
 
 import java.util.List;
 
+/**
+ * @deprecated Продублировано в bouquet-service. Будет удалено.
+ */
+@Deprecated(since = "1.1.0", forRemoval = true)
 @Mapper(componentModel = "spring", uses = {ProductMapper.class})
 public interface BouquetItemMapper {
 

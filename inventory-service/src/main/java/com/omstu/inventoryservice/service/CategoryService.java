@@ -6,6 +6,9 @@ import com.omstu.inventoryservice.mapper.CategoryMapper;
 import com.omstu.inventoryservice.model.Category;
 import com.omstu.inventoryservice.repository.CategoryRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,11 +21,13 @@ public class CategoryService {
     private final CategoryRepository categoryRepository;
     private final CategoryMapper categoryMapper;
 
+    @Cacheable(value = "categories")
     @Transactional(readOnly = true)
     public List<CategoryDto> getAllCategories() {
         return categoryMapper.toDtoList(categoryRepository.findAll());
     }
 
+    @Cacheable(value = "category-by-id", key = "#id")
     @Transactional(readOnly = true)
     public CategoryDto getCategoryById(Long id) {
         Category category = categoryRepository.findById(id)
@@ -35,6 +40,7 @@ public class CategoryService {
         return categoryMapper.toDtoList(categoryRepository.findByIsFloristic(true));
     }
 
+    @CacheEvict(value = {"categories", "category-by-id"}, allEntries = true)
     @Transactional
     public CategoryDto createCategory(CategoryDto categoryDto) {
         Category category = categoryMapper.toEntity(categoryDto);
@@ -42,6 +48,7 @@ public class CategoryService {
         return categoryMapper.toDto(savedCategory);
     }
 
+    @CacheEvict(value = {"categories", "category-by-id"}, allEntries = true)
     @Transactional
     public CategoryDto updateCategory(Long id, CategoryDto categoryDto) {
         Category category = categoryRepository.findById(id)
@@ -51,6 +58,7 @@ public class CategoryService {
         return categoryMapper.toDto(updatedCategory);
     }
 
+    @CacheEvict(value = {"categories", "category-by-id"}, allEntries = true)
     @Transactional
     public void deleteCategory(Long id) {
         if (!categoryRepository.existsById(id)) {

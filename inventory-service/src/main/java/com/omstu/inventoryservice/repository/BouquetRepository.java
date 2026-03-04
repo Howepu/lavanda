@@ -11,6 +11,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * @deprecated Продублировано в bouquet-service. Используйте bouquet-service API.
+ */
+@Deprecated(since = "1.1.0", forRemoval = true)
 @Repository
 public interface BouquetRepository extends JpaRepository<Bouquet, Long> {
 

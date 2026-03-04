@@ -24,6 +24,7 @@
         <module>discount-service</module>
         <module>bouquet-service</module>
         <module>auth-service</module>
+        <module>gateway-service</module>
     </modules>
 
     <properties>
@@ -32,6 +33,7 @@
         <lombok.version>1.18.32</lombok.version>
         <postgresql.version>42.6.0</postgresql.version>
         <liquibase.version>4.27.0</liquibase.version>
+        <minio.version>8.5.7</minio.version>
     </properties>
 
     <dependencyManagement>

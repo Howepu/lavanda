@@ -5,6 +5,11 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * @deprecated Продублировано в bouquet-service. Будет удалено.
+ * @see com.omstu.inventoryservice.model.BouquetTemplate
+ */
+@Deprecated(since = "1.1.0", forRemoval = true)
 @Entity
 @Table(name = "bouquet_template_items")
 @Data

@@ -1,14 +1,17 @@
 // API Configuration for LAVANDA ERP Backend Services
 
 // Use proxy through Next.js rewrites (avoids CORS issues)
+// Server-side SSR requests go through the gateway; client-side go via Next.js rewrites
+const SERVER_BASE = typeof window === 'undefined'
+  ? (process.env.GATEWAY_URL || 'http://localhost:8080')
+  : ''
+
 export const API_CONFIG = {
-  // When running in browser, use relative paths (proxied by Next.js)
-  // When running on server, use direct URLs
-  ORDER_SERVICE: typeof window !== 'undefined' ? '' : (process.env.NEXT_PUBLIC_ORDER_SERVICE_URL || 'http://localhost:8081/order-service'),
-  INVENTORY_SERVICE: typeof window !== 'undefined' ? '' : (process.env.NEXT_PUBLIC_INVENTORY_SERVICE_URL || 'http://localhost:8082/inventory-service'),
-  EMPLOYEE_SERVICE: typeof window !== 'undefined' ? '' : (process.env.NEXT_PUBLIC_EMPLOYEE_SERVICE_URL || 'http://localhost:8083/employee-service'),
-  DISCOUNT_SERVICE: typeof window !== 'undefined' ? '' : (process.env.NEXT_PUBLIC_DISCOUNT_SERVICE_URL || 'http://localhost:8084/discount-service'),
-  BOUQUET_SERVICE: typeof window !== 'undefined' ? '' : (process.env.NEXT_PUBLIC_BOUQUET_SERVICE_URL || 'http://localhost:8085/bouquet-service'),
+  ORDER_SERVICE: SERVER_BASE,
+  INVENTORY_SERVICE: SERVER_BASE,
+  EMPLOYEE_SERVICE: SERVER_BASE,
+  DISCOUNT_SERVICE: SERVER_BASE,
+  BOUQUET_SERVICE: SERVER_BASE,
 } as const
 
 // API Endpoints
@@ -89,15 +92,78 @@ export class ApiError extends Error {
   }
 }
 
+// Получить заголовок авторизации из localStorage
+export function getAuthHeaders(): Record<string, string> {
+  if (typeof window === 'undefined') return {}
+  const token = localStorage.getItem('lavanda_access_token')
+  return token ? { 'Authorization': `Bearer ${token}` } : {}
+}
+
+// Флаг для предотвращения параллельных refreshов
+let isRefreshing = false
+let refreshPromise: Promise<string | null> | null = null
+
+async function tryRefreshToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return null
+  if (isRefreshing && refreshPromise) return refreshPromise
+
+  isRefreshing = true
+  refreshPromise = (async () => {
+    try {
+      const refreshTokenValue = localStorage.getItem('lavanda_refresh_token')
+      if (!refreshTokenValue) return null
+
+      const res = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: refreshTokenValue }),
+      })
+
+      if (!res.ok) return null
+
+      const data = await res.json()
+      localStorage.setItem('lavanda_access_token', data.accessToken)
+      localStorage.setItem('lavanda_refresh_token', data.refreshToken)
+      if (data.user) localStorage.setItem('lavanda_user', JSON.stringify(data.user))
+      return data.accessToken as string
+    } catch {
+      return null
+    } finally {
+      isRefreshing = false
+      refreshPromise = null
+    }
+  })()
+
+  return refreshPromise
+}
+
+function forceLogout() {
+  if (typeof window === 'undefined') return
+  localStorage.removeItem('lavanda_access_token')
+  localStorage.removeItem('lavanda_refresh_token')
+  localStorage.removeItem('lavanda_user')
+  window.location.href = '/login'
+}
+
 // Generic fetch wrapper with error handling
 export async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   // Only include Content-Type for requests with a body (POST, PUT, PATCH)
   const method = options?.method?.toUpperCase() || 'GET'
   const needsContentType = ['POST', 'PUT', 'PATCH'].includes(method)
 
+  // Автоматически добавляем JWT-токен из localStorage
+  let authHeader: Record<string, string> = {}
+  if (typeof window !== 'undefined') {
+    const token = localStorage.getItem('lavanda_access_token')
+    if (token) {
+      authHeader = { 'Authorization': `Bearer ${token}` }
+    }
+  }
+
   const headers: Record<string, string> = {
     'Accept': 'application/json',
     ...(needsContentType ? { 'Content-Type': 'application/json' } : {}),
+    ...authHeader,
     ...(options?.headers as Record<string, string>),
   }
 
@@ -106,6 +172,23 @@ export async function apiFetch<T>(url: string, options?: RequestInit): Promise<T
       ...options,
       headers,
     })
+
+    // При 401 — пробуем обновить токен и повторить запрос
+    if (response.status === 401 && typeof window !== 'undefined') {
+      const newToken = await tryRefreshToken()
+      if (newToken) {
+        const retryHeaders = { ...headers, 'Authorization': `Bearer ${newToken}` }
+        const retryResponse = await fetch(url, { ...options, headers: retryHeaders })
+        if (retryResponse.ok) {
+          const text = await retryResponse.text()
+          if (!text) return {} as T
+          return JSON.parse(text) as T
+        }
+      }
+      // Refresh не помог — разлогиниваем
+      forceLogout()
+      throw new ApiError(401, 'Unauthorized', 'Сессия истекла, перенаправление на страницу входа')
+    }
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => '')

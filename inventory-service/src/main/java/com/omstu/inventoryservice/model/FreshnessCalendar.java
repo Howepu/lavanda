@@ -26,7 +26,7 @@ public class FreshnessCalendar {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "flower_id", insertable = false, updatable = false)
-    private FloristicProduct flower;
+    private Product flower;
 
     @Column(name = "batch_number", nullable = false, length = 100)
     private String batchNumber;
@@ -138,7 +138,12 @@ public class FreshnessCalendar {
     }
 
     /**
-     * Рассчитывает рекомендуемую скидку на основе свежести
+     * Рассчитывает рекомендуемую скидку на основе свежести (ступенчатая шкала).
+     * Свежесть > 70%: скидка не нужна (0%)
+     * Свежесть 51-70%: 10%
+     * Свежесть 31-50%: 20%
+     * Свежесть 11-30%: 30%
+     * Свежесть ≤ 10%: 50%
      */
     public int calculateRecommendedDiscount() {
         int freshnessPercentage = calculateFreshnessPercentage();

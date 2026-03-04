@@ -45,4 +45,7 @@ public class ProductDto {
 
     @Min(value = 0, message = "Discount percent must be non-negative")
     private Integer discountPercent = 0;
+
+    /** URL изображения товара в MinIO */
+    private String imageUrl;
 }

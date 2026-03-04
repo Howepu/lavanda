@@ -303,6 +303,11 @@ export async function applyBatchMlDiscount(batchId: number): Promise<Record<stri
   return apiFetch<Record<string, unknown>>(url, { method: 'PATCH' })
 }
 
+export async function writeOffBatch(batchId: number, reason: string): Promise<void> {
+  const url = buildApiUrl(BASE_URL, `/api/freshness/${batchId}/write-off`)
+  return apiFetch<void>(url, { method: 'POST', body: JSON.stringify({ reason }), headers: { 'Content-Type': 'application/json' } })
+}
+
 export async function calculateBouquetPrice(params: {
   productIds: number[]
   quantities: number[]

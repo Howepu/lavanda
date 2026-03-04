@@ -12,6 +12,9 @@
             <column name="id" type="bigint">
                 <constraints primaryKey="true" primaryKeyName="pk_products" nullable="false"/>
             </column>
+            <column name="dtype" type="varchar(31)" defaultValue="Product">
+                <constraints nullable="false"/>
+            </column>
             <column name="name" type="varchar(255)">
                 <constraints nullable="false"/>
             </column>
@@ -29,6 +32,19 @@
                 <constraints nullable="false"/>
             </column>
             <column name="description" type="varchar(1000)"/>
+
+            <!-- Поля из Product entity (добавлены для SINGLE_TABLE) -->
+            <column name="discount_percent" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="image_url" type="varchar(500)"/>
+
+            <!-- Поля FloristicProduct (SINGLE_TABLE inheritance — всё в products) -->
+            <column name="measurement_unit" type="varchar(20)"/>
+            <column name="season" type="varchar(20)" defaultValue="ALL_YEAR"/>
+            <column name="freshness_days" type="int"/>
+            <column name="min_stock" type="decimal(19,2)"/>
+            <column name="is_seasonal" type="boolean" defaultValueBoolean="false"/>
         </createTable>
         
         <createSequence sequenceName="products_seq" incrementBy="1" startValue="1"/>

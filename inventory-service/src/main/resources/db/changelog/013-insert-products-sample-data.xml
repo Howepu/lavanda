@@ -8,8 +8,9 @@
     <changeSet id="013-insert-products-sample-data" author="inventory-service">
         <comment>Добавление тестовых товаров в таблицу products</comment>
 
-        <!-- Цветы (категория ID 1) -->
+        <!-- Цветы (категория ID 1) — ID 28-37 (совпадают с flower_id в freshness_calendar) -->
         <insert tableName="products">
+            <column name="id" valueNumeric="28"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Роза красная 'Престиж'"/>
             <column name="article_number" value="FL-R-001"/>
@@ -21,6 +22,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="29"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Роза белая 'Снежная королева'"/>
             <column name="article_number" value="FL-R-002"/>
@@ -32,6 +34,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="30"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Роза розовая 'Нежность'"/>
             <column name="article_number" value="FL-R-003"/>
@@ -43,6 +46,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="31"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Тюльпан розовый"/>
             <column name="article_number" value="FL-T-001"/>
@@ -54,6 +58,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="32"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Тюльпан желтый"/>
             <column name="article_number" value="FL-T-002"/>
@@ -65,6 +70,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="33"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Лилия белая"/>
             <column name="article_number" value="FL-L-001"/>
@@ -76,6 +82,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="34"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Хризантема кустовая белая"/>
             <column name="article_number" value="FL-C-001"/>
@@ -87,6 +94,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="35"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Гербера розовая"/>
             <column name="article_number" value="FL-G-001"/>
@@ -98,6 +106,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="36"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Пион белый"/>
             <column name="article_number" value="FL-P-001"/>
@@ -109,6 +118,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="37"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Орхидея фаленопсис"/>
             <column name="article_number" value="FL-O-001"/>
@@ -121,6 +131,7 @@
 
         <!-- Зелень (категория ID 2) -->
         <insert tableName="products">
+            <column name="id" valueNumeric="38"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Эвкалипт"/>
             <column name="article_number" value="GR-E-001"/>
@@ -132,6 +143,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="39"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Папоротник"/>
             <column name="article_number" value="GR-F-001"/>
@@ -143,6 +155,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="40"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Аспидистра"/>
             <column name="article_number" value="GR-A-001"/>
@@ -155,6 +168,7 @@
 
         <!-- Ленты (категория ID 3) -->
         <insert tableName="products">
+            <column name="id" valueNumeric="41"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Лента атласная красная 5см"/>
             <column name="article_number" value="RB-S-001"/>
@@ -166,6 +180,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="42"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Лента органза белая 7см"/>
             <column name="article_number" value="RB-O-001"/>
@@ -177,6 +192,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="43"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Лента крафтовая с кружевом"/>
             <column name="article_number" value="RB-K-001"/>
@@ -189,6 +205,7 @@
 
         <!-- Упаковка (категория ID 4) -->
         <insert tableName="products">
+            <column name="id" valueNumeric="44"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Крафт-бумага натуральная"/>
             <column name="article_number" value="PK-K-001"/>
@@ -200,6 +217,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="45"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Пленка прозрачная флористическая"/>
             <column name="article_number" value="PK-F-001"/>
@@ -211,6 +229,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="46"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Сетка декоративная розовая"/>
             <column name="article_number" value="PK-M-001"/>
@@ -222,6 +241,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="47"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Коробка шляпная круглая"/>
             <column name="article_number" value="PK-B-001"/>
@@ -234,6 +254,7 @@
 
         <!-- Материалы (категория ID 5) -->
         <insert tableName="products">
+            <column name="id" valueNumeric="48"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Оазис флористический"/>
             <column name="article_number" value="MT-O-001"/>
@@ -245,6 +266,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="49"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Проволока флористическая 0.8мм"/>
             <column name="article_number" value="MT-W-001"/>
@@ -256,6 +278,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="50"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Тейп-лента зеленая"/>
             <column name="article_number" value="MT-T-001"/>
@@ -267,6 +290,7 @@
         </insert>
 
         <insert tableName="products">
+            <column name="id" valueNumeric="51"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Секатор профессиональный"/>
             <column name="article_number" value="MT-S-001"/>
@@ -279,6 +303,7 @@
 
         <!-- Товар со статусом OUT_OF_STOCK -->
         <insert tableName="products">
+            <column name="id" valueNumeric="52"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Роза голубая 'Мечта'"/>
             <column name="article_number" value="FL-R-999"/>
@@ -291,6 +316,7 @@
 
         <!-- Товар со статусом DISCONTINUED -->
         <insert tableName="products">
+            <column name="id" valueNumeric="53"/>
             <column name="dtype" value="Product"/>
             <column name="name" value="Лента с пайетками золотая"/>
             <column name="article_number" value="RB-G-999"/>
@@ -300,6 +326,9 @@
             <column name="status" value="CRITICAL"/>
             <column name="description" value="Снято с производства, остатки"/>
         </insert>
+
+        <!-- Обновление последовательности -->
+        <sql>SELECT setval('products_id_seq', 100);</sql>
 
     </changeSet>
 </databaseChangeLog>

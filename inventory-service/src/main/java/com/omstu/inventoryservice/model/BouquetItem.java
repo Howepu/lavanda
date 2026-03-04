@@ -7,6 +7,11 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 
+/**
+ * @deprecated Продублировано в bouquet-service. Будет удалено.
+ * @see com.omstu.inventoryservice.model.Bouquet
+ */
+@Deprecated(since = "1.1.0", forRemoval = true)
 @Entity
 @Table(name = "bouquet_items")
 @Data

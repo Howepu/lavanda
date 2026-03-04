@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ═══ Таблица настроек приложения (замена localStorage) ═══ -->
+    <changeSet id="008-create-settings-table" author="lavanda">
+
+        <createTable tableName="app_settings">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="setting_key" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="setting_value" type="TEXT"/>
+            <column name="category" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(255)"/>
+            <column name="value_type" type="VARCHAR(20)" defaultValue="string">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+
+        <createIndex indexName="idx_settings_category" tableName="app_settings">
+            <column name="category"/>
+        </createIndex>
+
+        <createIndex indexName="idx_settings_key" tableName="app_settings">
+            <column name="setting_key"/>
+        </createIndex>
+
+        <comment>Таблица настроек приложения — замена localStorage для серверного хранения</comment>
+    </changeSet>
+
+    <!-- ═══ Начальные значения настроек ═══ -->
+    <changeSet id="008-insert-default-settings" author="lavanda">
+
+        <!-- Общие настройки -->
+        <insert tableName="app_settings">
+            <column name="setting_key" value="companyName"/>
+            <column name="setting_value" value="LAVANDA"/>
+            <column name="category" value="general"/>
+            <column name="description" value="Название компании"/>
+            <column name="value_type" value="string"/>
+        </insert>
+        <insert tableName="app_settings">
+            <column name="setting_key" value="companyPhone"/>
+            <column name="setting_value" value="+7 (3812) 21-80-91"/>
+            <column name="category" value="general"/>
+            <column name="description" value="Телефон компании"/>
+            <column name="value_type" value="string"/>
+        </insert>
+        <insert tableName="app_settings">
+            <column name="setting_key" value="companyAddress"/>
+            <column name="setting_value" value="г. Омск, ул. Ленина, 1"/>
+            <column name="category" value="general"/>
+            <column name="description" value="Адрес компании"/>
+            <column name="value_type" value="string"/>
+        </insert>
+        <insert tableName="app_settings">
+            <column name="setting_key" value="companyDescription"/>
+            <column name="setting_value" value="Доставка цветов в Омске. Круглосуточно"/>
+            <column name="category" value="general"/>
+            <column name="description" value="Описание компании"/>
+            <column name="value_type" value="string"/>
+        </insert>
+
+        <!-- Настройки заказов -->
+        <insert tableName="app_settings">
+            <column name="setting_key" value="autoConfirmOrders"/>
+            <column name="setting_value" value="true"/>
+            <column name="category" value="general"/>
+            <column name="description" value="Автоматическое подтверждение заказов"/>
+            <column name="value_type" value="boolean"/>
+        </insert>
+        <insert tableName="app_settings">
+            <column name="setting_key" value="deliveryTime"/>
+            <column name="setting_value" value="2"/>
+            <column name="category" value="general"/>
+            <column name="description" value="Стандартное время доставки (часы)"/>
+            <column name="value_type" value="number"/>
+        </insert>
+
+        <!-- Уведомления -->
+        <insert tableName="app_settings">
+            <column name="setting_key" value="lowStockNotifications"/>
+            <column name="setting_value" value="true"/>
+            <column name="category" value="notifications"/>
+            <column name="description" value="Уведомления о низких остатках"/>
+            <column name="value_type" value="boolean"/>
+        </insert>
+        <insert tableName="app_settings">
+            <column name="setting_key" value="minStock"/>
+            <column name="setting_value" value="5"/>
+            <column name="category" value="notifications"/>
+            <column name="description" value="Минимальный остаток для уведомления"/>
+            <column name="value_type" value="number"/>
+        </insert>
+
+        <!-- Безопасность -->
+        <insert tableName="app_settings">
+            <column name="setting_key" value="twoFactorAuth"/>
+            <column name="setting_value" value="false"/>
+            <column name="category" value="security"/>
+            <column name="description" value="Двухфакторная аутентификация"/>
+            <column name="value_type" value="boolean"/>
+        </insert>
+        <insert tableName="app_settings">
+            <column name="setting_key" value="autoBackup"/>
+            <column name="setting_value" value="true"/>
+            <column name="category" value="security"/>
+            <column name="description" value="Автоматическое резервное копирование"/>
+            <column name="value_type" value="boolean"/>
+        </insert>
+        <insert tableName="app_settings">
+            <column name="setting_key" value="actionLogging"/>
+            <column name="setting_value" value="true"/>
+            <column name="category" value="security"/>
+            <column name="description" value="Логирование действий"/>
+            <column name="value_type" value="boolean"/>
+        </insert>
+
+    </changeSet>
+
+</databaseChangeLog>

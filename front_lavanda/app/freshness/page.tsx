@@ -62,6 +62,18 @@ export default function FreshnessCalendar() {
     return statusMatch
   })
 
+  // Группировка партий по цветку
+  const groupedByFlower = filteredItems.reduce<Record<string, { flowerId: number; flowerName: string; batches: typeof filteredItems }>>((acc, item) => {
+    const key = String(item.flowerId)
+    if (!acc[key]) {
+      acc[key] = { flowerId: item.flowerId, flowerName: item.flowerName || `Цветок #${item.flowerId}`, batches: [] }
+    }
+    acc[key].batches.push(item)
+    return acc
+  }, {})
+
+  const flowerGroups = Object.values(groupedByFlower).sort((a, b) => a.flowerName.localeCompare(b.flowerName))
+
   const statuses: FreshnessStatus[] = ["FRESH", "GOOD", "FAIR", "POOR", "CRITICAL", "EXPIRED"]
 
   const handleApplyDiscount = async (id: number, itemName: string) => {
@@ -276,147 +288,147 @@ export default function FreshnessCalendar() {
                 </CardContent>
               </Card>
 
-              {/* Список товаров */}
-              <div className="space-y-4">
-                {filteredItems.length === 0 ? (
+              {/* Список товаров — сгруппировано по цветкам */}
+              <div className="space-y-6">
+                {flowerGroups.length === 0 ? (
                   <Card className="bg-white/70 backdrop-blur-sm">
                     <CardContent className="py-12 text-center text-gray-500">
                       Нет данных для отображения. Измените фильтры или добавьте новые партии товаров.
                     </CardContent>
                   </Card>
                 ) : (
-                  filteredItems.map((item) => {
-                    const freshness = item.freshnessPercentage || 0
+                  flowerGroups.map((group) => {
+                    const totalQty = group.batches.reduce((s, b) => s + b.quantity, 0)
+                    const avgFreshness = group.batches.length > 0
+                      ? Math.round(group.batches.reduce((s, b) => s + (b.freshnessPercentage || 0), 0) / group.batches.length)
+                      : 0
+                    const expiredCount = group.batches.filter(b => b.freshnessStatus === 'EXPIRED').length
+                    const criticalCount = group.batches.filter(b => b.freshnessStatus === 'CRITICAL').length
+
                     return (
-                      <Card key={item.id} className="bg-white/70 backdrop-blur-sm border-purple-100 hover:shadow-lg transition-shadow">
-                        <CardHeader>
+                      <Card key={group.flowerId} className="bg-white/70 backdrop-blur-sm border-purple-100 hover:shadow-lg transition-shadow">
+                        <CardHeader className="pb-3">
                           <div className="flex items-center justify-between">
                             <div>
-                              <CardTitle className="text-lg">{item.flowerName}</CardTitle>
+                              <CardTitle className="text-xl">{group.flowerName}</CardTitle>
                               <CardDescription>
-                                Партия #{item.id} • {item.quantity} шт • {item.location || "Не указано"}
+                                {group.batches.length} {group.batches.length === 1 ? 'партия' : group.batches.length < 5 ? 'партии' : 'партий'} • {totalQty} шт всего
+                                {expiredCount > 0 && <span className="text-red-600 ml-2">• {expiredCount} проср.</span>}
+                                {criticalCount > 0 && <span className="text-orange-600 ml-2">• {criticalCount} крит.</span>}
                               </CardDescription>
                             </div>
-                            <Badge className={`${getStatusColor(item.freshnessStatus)} border`}>
-                              {getStatusText(item.freshnessStatus)}
-                            </Badge>
+                            <div className="text-right">
+                              <div className="text-sm text-gray-500">Средняя свежесть</div>
+                              <div className={`text-2xl font-bold ${avgFreshness > 70 ? 'text-green-600' : avgFreshness > 40 ? 'text-yellow-600' : avgFreshness > 10 ? 'text-orange-600' : 'text-red-600'}`}>
+                                {avgFreshness}%
+                              </div>
+                            </div>
                           </div>
                         </CardHeader>
-                        <CardContent className="space-y-4">
-                          <div className="flex items-center gap-4">
-                            <div className="flex-1">
-                              <div className="flex items-center justify-between mb-2">
-                                <span className="text-sm font-medium">Свежесть</span>
-                                <span className="text-sm text-gray-600">{freshness.toFixed(0)}%</span>
-                              </div>
-                              <Progress value={freshness} className="h-2" />
-                            </div>
+                        <CardContent className="space-y-3">
+                          {/* Таблица партий */}
+                          <div className="rounded-md border">
+                            <table className="w-full text-sm">
+                              <thead>
+                                <tr className="border-b bg-muted/30">
+                                  <th className="text-left p-2 font-medium">Партия</th>
+                                  <th className="text-left p-2 font-medium">Кол-во</th>
+                                  <th className="text-left p-2 font-medium">Поступление</th>
+                                  <th className="text-left p-2 font-medium">Годен до</th>
+                                  <th className="text-left p-2 font-medium">Свежесть</th>
+                                  <th className="text-left p-2 font-medium">Статус</th>
+                                  <th className="text-left p-2 font-medium">Скидка</th>
+                                  <th className="text-left p-2 font-medium">Действия</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {group.batches
+                                  .sort((a, b) => (b.freshnessPercentage || 0) - (a.freshnessPercentage || 0))
+                                  .map((item) => {
+                                  const freshness = item.freshnessPercentage || 0
+                                  const freshnessColor = freshness > 70 ? 'text-green-700' : freshness > 40 ? 'text-yellow-700' : freshness > 10 ? 'text-orange-700' : 'text-red-700'
+                                  return (
+                                    <tr key={item.id} className="border-b last:border-0 hover:bg-muted/20">
+                                      <td className="p-2 font-mono text-xs">{item.batchNumber}</td>
+                                      <td className="p-2">{item.quantity} шт</td>
+                                      <td className="p-2">{new Date(item.deliveryDate).toLocaleDateString("ru-RU")}</td>
+                                      <td className="p-2">{new Date(item.expiryDate).toLocaleDateString("ru-RU")}</td>
+                                      <td className="p-2">
+                                        <div className="flex items-center gap-2">
+                                          <Progress value={freshness} className="h-1.5 w-16" />
+                                          <span className={`font-bold ${freshnessColor}`}>{freshness}%</span>
+                                        </div>
+                                      </td>
+                                      <td className="p-2">
+                                        <Badge className={`${getStatusColor(item.freshnessStatus)} border text-xs`}>
+                                          {getStatusText(item.freshnessStatus)}
+                                        </Badge>
+                                      </td>
+                                      <td className="p-2">
+                                        {(item.discountPercentage ?? 0) > 0
+                                          ? <Badge className="bg-green-100 text-green-800 text-xs">−{item.discountPercentage}%</Badge>
+                                          : <span className="text-gray-400">—</span>}
+                                      </td>
+                                      <td className="p-2">
+                                        {item.freshnessStatus === "EXPIRED" ? (
+                                          <Button
+                                            onClick={() => handleWriteOff(item.id!, item.flowerName || '')}
+                                            disabled={mutationLoading}
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-7 text-xs text-red-700 border-red-300 hover:bg-red-100"
+                                          >
+                                            <Trash2 className="h-3 w-3 mr-1" />
+                                            Списать
+                                          </Button>
+                                        ) : (
+                                          <div className="flex gap-1">
+                                            <Button
+                                              onClick={() => handleApplyDiscount(item.id!, item.flowerName || '')}
+                                              disabled={mutationLoading}
+                                              size="sm"
+                                              variant="outline"
+                                              className="h-7 text-xs"
+                                            >
+                                              <Tag className="h-3 w-3 mr-1" />
+                                              {item.recommendedDiscount || 0}%
+                                            </Button>
+                                            <Button
+                                              onClick={() => handleApplyMlDiscount(item.id!, item.flowerName || '')}
+                                              disabled={mutationLoading}
+                                              size="sm"
+                                              className="h-7 text-xs bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+                                            >
+                                              <Sparkles className="h-3 w-3 mr-1" />
+                                              ML
+                                            </Button>
+                                          </div>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  )
+                                })}
+                              </tbody>
+                            </table>
                           </div>
 
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            <div>
-                              <p className="text-xs text-gray-600">Дата поставки</p>
-                              <p className="text-sm font-medium">{new Date(item.deliveryDate).toLocaleDateString("ru-RU")}</p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-gray-600">Срок годности</p>
-                              <p className="text-sm font-medium">{new Date(item.expiryDate).toLocaleDateString("ru-RU")}</p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-gray-600">Дней осталось</p>
-                              <p className="text-sm font-medium">{item.daysRemaining || 0}</p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-gray-600">Себестоимость</p>
-                              <p className="text-sm font-medium">{(item.costPrice || 0).toLocaleString()} ₽</p>
-                            </div>
-                          </div>
-
-                          {item.recommendedDiscount > 0 && item.freshnessStatus !== "EXPIRED" && (
-                            <div className="bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-lg p-3 space-y-2">
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                  <Brain className="h-4 w-4 text-purple-600" />
-                                  <span className="text-sm font-medium text-purple-800">
-                                    Правила: {item.recommendedDiscount}% скидка
-                                    {item.discountPercentage > 0 && (
-                                      <span className="ml-2 text-xs text-gray-500">(текущая: {item.discountPercentage}%)</span>
-                                    )}
-                                  </span>
-                                </div>
-                                <div className="flex gap-2">
-                                  <Button
-                                    onClick={() => handleApplyDiscount(item.id!, item.flowerName || '')}
-                                    disabled={mutationLoading}
-                                    size="sm"
-                                    variant="outline"
-                                    className="text-yellow-700 border-yellow-300 hover:bg-yellow-100"
-                                  >
-                                    <Tag className="h-3 w-3 mr-1" />
-                                    Правила
-                                  </Button>
-                                  <Button
-                                    onClick={() => handleApplyMlDiscount(item.id!, item.flowerName || '')}
-                                    disabled={mutationLoading}
-                                    size="sm"
-                                    className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
-                                  >
-                                    <Sparkles className="h-3 w-3 mr-1" />
-                                    ML-скидка
-                                  </Button>
-                                </div>
+                          {/* ML результаты для партий этого цветка */}
+                          {group.batches.some(b => mlResults[b.id!]) && (
+                            <div className="bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-lg p-3 space-y-1">
+                              <div className="flex items-center gap-2 mb-1">
+                                <Brain className="h-4 w-4 text-purple-600" />
+                                <span className="text-sm font-medium text-purple-800">Результаты ML-модели</span>
                               </div>
-                              {mlResults[item.id!] && (
-                                <div className="bg-white/70 rounded-md p-2 text-xs space-y-1">
-                                  <div className="flex items-center gap-3">
-                                    <span className="font-semibold text-purple-700">
-                                      ML: {mlResults[item.id!].optimal_discount}%
-                                    </span>
-                                    <span className="text-gray-500">
-                                      Правила: {mlResults[item.id!].rule_based_discount}%
-                                    </span>
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-purple-300 text-purple-600">
-                                      {mlResults[item.id!].model_name}
-                                    </Badge>
-                                  </div>
-                                  <div className="text-gray-400">
-                                    Диапазон: {mlResults[item.id!].confidence_low}% — {mlResults[item.id!].confidence_high}%
-                                  </div>
+                              {group.batches.filter(b => mlResults[b.id!]).map(b => (
+                                <div key={b.id} className="bg-white/70 rounded-md p-2 text-xs flex items-center gap-3">
+                                  <span className="text-gray-500">{b.batchNumber}:</span>
+                                  <span className="font-semibold text-purple-700">ML {mlResults[b.id!].optimal_discount}%</span>
+                                  <span className="text-gray-400">Правила {mlResults[b.id!].rule_based_discount}%</span>
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-purple-300 text-purple-600">
+                                    {mlResults[b.id!].model_name}
+                                  </Badge>
                                 </div>
-                              )}
-                            </div>
-                          )}
-
-                          {item.freshnessStatus === "EXPIRED" && (
-                            <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                  <Trash2 className="h-4 w-4 text-red-600" />
-                                  <span className="text-sm font-medium text-red-800">
-                                    Требуется списание: {(item.potentialLoss || 0).toLocaleString()} ₽
-                                  </span>
-                                </div>
-                                <Button
-                                  onClick={() => handleWriteOff(item.id, item.flowerName)}
-                                  disabled={mutationLoading}
-                                  size="sm"
-                                  variant="outline"
-                                  className="text-red-700 border-red-300 hover:bg-red-100"
-                                >
-                                  Списать
-                                </Button>
-                              </div>
-                            </div>
-                          )}
-
-                          {item.freshnessStatus === "CRITICAL" && (
-                            <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
-                              <div className="flex items-center gap-2">
-                                <AlertTriangle className="h-4 w-4 text-orange-600" />
-                                <span className="text-sm font-medium text-orange-800">
-                                  Срочная распродажа — потенциальные потери: {(item.potentialLoss || 0).toLocaleString()} ₽
-                                </span>
-                              </div>
+                              ))}
                             </div>
                           )}
                         </CardContent>
@@ -445,15 +457,24 @@ export default function FreshnessCalendar() {
                           <div>
                             <h4 className="font-medium text-red-900">{item.flowerName}</h4>
                             <p className="text-sm text-red-700">
-                              Партия #{item.id} • {item.quantity} шт • Дней осталось: {item.daysRemaining}
-                            </p>
-                            <p className="text-xs text-red-600 mt-1">
-                              Возможные потери: {(item.potentialLoss || 0).toLocaleString()} ₽
+                              {item.batchNumber} • {item.quantity} шт • Дней осталось: {item.daysRemaining}
                             </p>
                           </div>
-                          <Badge className={getStatusColor(item.freshnessStatus)}>
-                            {getStatusText(item.freshnessStatus)}
-                          </Badge>
+                          <div className="flex items-center gap-2">
+                            <Badge className={getStatusColor(item.freshnessStatus)}>
+                              {getStatusText(item.freshnessStatus)}
+                            </Badge>
+                            <Button
+                              onClick={() => handleWriteOff(item.id!, item.flowerName || '')}
+                              disabled={mutationLoading}
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs text-red-700 border-red-300 hover:bg-red-100"
+                            >
+                              <Trash2 className="h-3 w-3 mr-1" />
+                              Списать
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -480,7 +501,7 @@ export default function FreshnessCalendar() {
                           <div>
                             <h4 className="font-medium text-yellow-900">{item.flowerName}</h4>
                             <p className="text-sm text-yellow-700">
-                              Партия #{item.id} • {item.quantity} шт • Дней осталось: {item.daysRemaining}
+                              {item.batchNumber} • {item.quantity} шт • Дней осталось: {item.daysRemaining}
                             </p>
                             {item.recommendedDiscount > 0 && (
                               <p className="text-xs text-yellow-600 mt-1">

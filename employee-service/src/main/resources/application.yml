@@ -4,7 +4,7 @@ spring:
   
   # Конфигурация базы данных
   datasource:
-    url: jdbc:postgresql://localhost:5433/lavanda_employees
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:lavanda_employees}
     username: ${DB_USERNAME:lavanda_user}
     password: ${DB_PASSWORD:lavanda_password}
     driver-class-name: org.postgresql.Driver
@@ -100,3 +100,7 @@ springdoc:
     contact:
       name: LAVANDA Development Team
       email: dev@lavanda.ru
+
+# JWT Configuration
+jwt:
+  secret: ${JWT_SECRET:lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}

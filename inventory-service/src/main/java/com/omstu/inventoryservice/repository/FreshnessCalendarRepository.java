@@ -28,7 +28,7 @@ public interface FreshnessCalendarRepository extends JpaRepository<FreshnessCale
     @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.isSold = false ORDER BY fc.expiryDate ASC")
     List<FreshnessCalendar> findAllUnsoldOrderByExpiry();
 
-    List<FreshnessCalendar> findByFlowerId(Long flowerId);
+    List<FreshnessCalendar> findByFlowerIdAndIsSoldFalseOrderByExpiryDateAsc(Long flowerId);
 
     @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.flowerId = :flowerId AND fc.isSold = false AND fc.freshnessStatus != 'EXPIRED' ORDER BY fc.expiryDate ASC")
     List<FreshnessCalendar> findOldestActiveBatchByFlowerId(@Param("flowerId") Long flowerId);
