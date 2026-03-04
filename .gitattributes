@@ -1,2 +1,9 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+
+# GitHub Linguist - exclude from language stats
+forecast-service/venv/** linguist-vendored
+forecast-service/ml_models/** linguist-vendored
+**/target/** linguist-generated
+front_lavanda/.next/** linguist-generated
+front_lavanda/node_modules/** linguist-vendored
