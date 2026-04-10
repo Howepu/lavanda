@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+             id="Definitions_1"
+             targetNamespace="http://lavanda.omstu.ru">
+
+  <collaboration id="Collab_2">
+    <participant id="Part_2" name="Оформление заказа" processRef="Proc_Order"/>
+  </collaboration>
+
+  <process id="Proc_Order" isExecutable="false">
+    <laneSet id="LS_2">
+      <lane id="Ln_M" name="Менеджер">
+        <flowNodeRef>SE1</flowNodeRef>
+        <flowNodeRef>T1</flowNodeRef>
+        <flowNodeRef>T_err</flowNodeRef>
+        <flowNodeRef>EE1</flowNodeRef>
+      </lane>
+      <lane id="Ln_O" name="Order Service">
+        <flowNodeRef>T2</flowNodeRef>
+        <flowNodeRef>GW1</flowNodeRef>
+        <flowNodeRef>GW2</flowNodeRef>
+        <flowNodeRef>T3</flowNodeRef>
+        <flowNodeRef>T4</flowNodeRef>
+        <flowNodeRef>T5</flowNodeRef>
+      </lane>
+    </laneSet>
+
+    <startEvent id="SE1" name="Начало"/>
+    <task id="T1" name="Сформировать корзину&#10;и нажать «Оформить»"/>
+    <task id="T2" name="Проверить наличие&#10;товаров на складе"/>
+    <exclusiveGateway id="GW1" name="Товары&#10;доступны?" default="F_yes"/>
+    <task id="T_err" name="Сообщить менеджеру&#10;об отсутствии товара"/>
+    <exclusiveGateway id="GW2" name="Промокод&#10;указан?" default="F_npc"/>
+    <task id="T3" name="Применить скидку&#10;к заказу"/>
+    <task id="T4" name="Сохранить заказ&#10;в базе данных"/>
+    <task id="T5" name="Kafka: order.created&#10;резервировать товары"/>
+    <endEvent id="EE1" name="Заказ оформлен"/>
+
+    <sequenceFlow id="F1"    sourceRef="SE1"   targetRef="T1"/>
+    <sequenceFlow id="F2"    sourceRef="T1"    targetRef="T2"/>
+    <sequenceFlow id="F_no"  sourceRef="GW1"   targetRef="T_err"  name="Нет"/>
+    <sequenceFlow id="F_ret" sourceRef="T_err" targetRef="T1"/>
+    <sequenceFlow id="F_yes" sourceRef="GW1"   targetRef="GW2"    name="Да"/>
+    <sequenceFlow id="F_pc"  sourceRef="GW2"   targetRef="T3"     name="Да"/>
+    <sequenceFlow id="F_npc" sourceRef="GW2"   targetRef="T4"     name="Нет"/>
+    <sequenceFlow id="F3"    sourceRef="T3"    targetRef="T4"/>
+    <sequenceFlow id="F4"    sourceRef="T4"    targetRef="T5"/>
+    <sequenceFlow id="F5"    sourceRef="T5"    targetRef="EE1"/>
+    <sequenceFlow id="F_chk" sourceRef="T2"    targetRef="GW1"/>
+  </process>
+
+  <bpmndi:BPMNDiagram id="Diagram_2">
+    <bpmndi:BPMNPlane id="Plane_2" bpmnElement="Collab_2">
+            <bpmndi:BPMNShape id="S_Part_2" bpmnElement="Part_2" isExpanded="true" isHorizontal="true">
+        <dc:Bounds x="150" y="80" width="1400" height="300"/>
+      </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="S_Ln_M" bpmnElement="Ln_M" isHorizontal="true">
+        <dc:Bounds x="180" y="80" width="1370" height="150"/>
+      </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="S_Ln_O" bpmnElement="Ln_O" isHorizontal="true">
+        <dc:Bounds x="180" y="230" width="1370" height="150"/>
+      </bpmndi:BPMNShape>
+
+            <bpmndi:BPMNShape id="S_SE1" bpmnElement="SE1">
+        <dc:Bounds x="192" y="137" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="S_T1" bpmnElement="T1">
+        <dc:Bounds x="290" y="125" width="120" height="60"/>
+      </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="S_T_err" bpmnElement="T_err">
+        <dc:Bounds x="620" y="115" width="120" height="60"/>
+      </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="S_EE1" bpmnElement="EE1">
+        <dc:Bounds x="1482" y="137" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+
+            <bpmndi:BPMNShape id="S_T2" bpmnElement="T2">
+        <dc:Bounds x="470" y="275" width="120" height="60"/>
+      </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="S_GW1" bpmnElement="GW1" isMarkerVisible="true">
+        <dc:Bounds x="655" y="280" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="S_GW2" bpmnElement="GW2" isMarkerVisible="true">
+        <dc:Bounds x="805" y="280" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="S_T3" bpmnElement="T3">
+        <dc:Bounds x="920" y="260" width="120" height="60"/>
+      </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="S_T4" bpmnElement="T4">
+        <dc:Bounds x="1090" y="275" width="120" height="60"/>
+      </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="S_T5" bpmnElement="T5">
+        <dc:Bounds x="1270" y="275" width="120" height="60"/>
+      </bpmndi:BPMNShape>
+
+            <bpmndi:BPMNEdge id="E_F1" bpmnElement="F1">
+        <di:waypoint x="210" y="155"/>
+        <di:waypoint x="290" y="155"/>
+      </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="E_F2" bpmnElement="F2">
+        <di:waypoint x="410" y="155"/>
+        <di:waypoint x="530" y="155"/>
+        <di:waypoint x="530" y="275"/>
+      </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="E_F_chk" bpmnElement="F_chk">
+        <di:waypoint x="590" y="305"/>
+        <di:waypoint x="655" y="305"/>
+      </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="E_F_no" bpmnElement="F_no">
+        <di:waypoint x="680" y="230"/>
+        <di:waypoint x="680" y="175"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="680" y="210" width="50" height="20"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="E_F_ret" bpmnElement="F_ret">
+        <di:waypoint x="680" y="115"/>
+        <di:waypoint x="350" y="115"/>
+        <di:waypoint x="350" y="125"/>
+      </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="E_F_yes" bpmnElement="F_yes">
+        <di:waypoint x="705" y="305"/>
+        <di:waypoint x="805" y="305"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="705" y="285" width="50" height="20"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="E_F_pc" bpmnElement="F_pc">
+        <di:waypoint x="830" y="330"/>
+        <di:waypoint x="830" y="290"/>
+        <di:waypoint x="920" y="290"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="830" y="310" width="50" height="20"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="E_F_npc" bpmnElement="F_npc">
+        <di:waypoint x="855" y="305"/>
+        <di:waypoint x="1090" y="305"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="855" y="285" width="50" height="20"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="E_F3" bpmnElement="F3">
+        <di:waypoint x="1040" y="290"/>
+        <di:waypoint x="1150" y="290"/>
+        <di:waypoint x="1150" y="335"/>
+      </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="E_F4" bpmnElement="F4">
+        <di:waypoint x="1210" y="305"/>
+        <di:waypoint x="1270" y="305"/>
+      </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="E_F5" bpmnElement="F5">
+        <di:waypoint x="1390" y="305"/>
+        <di:waypoint x="1500" y="305"/>
+        <di:waypoint x="1500" y="155"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+
+</definitions>

@@ -1,0 +1,259 @@
+@startuml c14_class_diagram
+!theme plain
+skinparam defaultFontSize 11
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam linetype ortho
+
+skinparam classBackgroundColor #FFFFFF
+skinparam classBorderColor #000000
+skinparam classHeaderBackgroundColor #E0E0E0
+skinparam classHeaderFontColor #000000
+skinparam classHeaderFontStyle bold
+skinparam arrowColor #000000
+skinparam packageBackgroundColor #FAFAFA
+skinparam packageBorderColor #000000
+skinparam packageBorderThickness 1
+skinparam stereotypeCBackgroundColor #FFFFFF
+
+title <b>Диаграмма классов — LAVANDA</b>
+
+' ══════════════════════════════════════════
+'  INVENTORY SERVICE
+' ══════════════════════════════════════════
+package "Inventory Service" {
+
+  class Category {
+    - id : Long
+    - name : String
+    - isFloristic : Boolean
+    + getName() : String
+  }
+
+  class Product {
+    - id : Long
+    - name : String
+    - articleNumber : String
+    - price : BigDecimal
+    - quantity : Integer
+    - status : ProductStatus
+    - discountPercent : Integer
+    - imageUrl : String
+    + adjustQuantity(delta : int) : void
+    + getPrice() : BigDecimal
+  }
+
+  class FloristicProduct {
+    - measurementUnit : MeasurementUnit
+    - freshnessDays : Integer
+    - minStock : Integer
+    - isSeasonal : Boolean
+    - season : Season
+    + isLowStock() : Boolean
+  }
+
+  class FreshnessCalendar {
+    - id : Long
+    - batchNumber : String
+    - quantity : Integer
+    - deliveryDate : LocalDate
+    - expiryDate : LocalDate
+    - freshnessStatus : FreshnessStatus
+    - discountPercentage : Integer
+    - temperatureCelsius : Double
+    - humidityPercentage : Double
+    + calculateFreshness() : Double
+    + isExpired() : Boolean
+  }
+
+  FloristicProduct --|> Product : extends
+  Category "1" --> "0..*" Product : категория
+  FloristicProduct "1" --> "0..*" FreshnessCalendar : партии
+}
+
+' ══════════════════════════════════════════
+'  ORDER SERVICE
+' ══════════════════════════════════════════
+package "Order Service" {
+
+  class Order {
+    - id : Long
+    - orderNumber : String
+    - status : OrderStatus
+    - customerName : String
+    - customerPhone : String
+    - deliveryAddress : String
+    - deliveryDate : LocalDate
+    - totalAmount : BigDecimal
+    - discountAmount : BigDecimal
+    - finalAmount : BigDecimal
+    - paymentMethod : PaymentMethod
+    - paymentStatus : PaymentStatus
+    + create() : void
+    + changeStatus(s : OrderStatus) : void
+    + calculateTotal() : BigDecimal
+  }
+
+  class OrderItem {
+    - id : Long
+    - productName : String
+    - productType : String
+    - quantity : Integer
+    - unitPrice : BigDecimal
+    - totalPrice : BigDecimal
+    - discountAmount : BigDecimal
+    - isBouquetComponent : Boolean
+    + calculateTotal() : BigDecimal
+  }
+
+  Order "1" *--> "1..*" OrderItem : позиции
+}
+
+' ══════════════════════════════════════════
+'  BOUQUET SERVICE
+' ══════════════════════════════════════════
+package "Bouquet Service" {
+
+  class BouquetCategory {
+    - id : Long
+    - name : String
+    - sortOrder : Integer
+    - isActive : Boolean
+  }
+
+  class BouquetTemplate {
+    - id : Long
+    - name : String
+    - articleNumber : String
+    - basePrice : BigDecimal
+    - costPrice : BigDecimal
+    - markupPercent : Double
+    - rating : Double
+    - complexityLevel : Integer
+    - isActive : Boolean
+    - isSeasonal : Boolean
+    - season : Season
+    + calculateMarkup() : BigDecimal
+  }
+
+  class BouquetIngredient {
+    - id : Long
+    - materialName : String
+    - ingredientType : IngredientType
+    - quantity : Integer
+    - measurementUnit : MeasurementUnit
+    - unitPrice : BigDecimal
+    - totalPrice : BigDecimal
+    - isSubstitutable : Boolean
+    + calculateTotal() : BigDecimal
+  }
+
+  class Bouquet {
+    - id : Long
+    - name : String
+    - isCustom : Boolean
+    - totalPrice : BigDecimal
+    - costPrice : BigDecimal
+    - status : BouquetStatus
+    - assembledAt : LocalDateTime
+    + assemble() : void
+    + complete() : void
+  }
+
+  class BouquetItem {
+    - id : Long
+    - materialName : String
+    - ingredientType : IngredientType
+    - quantity : Integer
+    - unitPrice : BigDecimal
+    - totalPrice : BigDecimal
+    + calculateTotal() : BigDecimal
+  }
+
+  BouquetCategory "1" --> "0..*" BouquetTemplate : категория
+  BouquetTemplate "1" *--> "1..*" BouquetIngredient : ингредиенты
+  BouquetTemplate "0..1" <-- "0..*" Bouquet : по шаблону
+  Bouquet "1" *--> "1..*" BouquetItem : состав
+}
+
+' ══════════════════════════════════════════
+'  DISCOUNT SERVICE
+' ══════════════════════════════════════════
+package "Discount Service" {
+
+  class Discount {
+    - id : Long
+    - name : String
+    - promoCode : String
+    - discountType : DiscountType
+    - discountValue : BigDecimal
+    - startDate : LocalDate
+    - endDate : LocalDate
+    - status : DiscountStatus
+    - minOrderAmount : BigDecimal
+    - usageLimit : Integer
+    - usageCount : Integer
+    + isValid() : Boolean
+    + apply(amount : BigDecimal) : BigDecimal
+  }
+}
+
+' ══════════════════════════════════════════
+'  AUTH SERVICE
+' ══════════════════════════════════════════
+package "Auth Service" {
+
+  class User {
+    - id : Long
+    - username : String
+    - email : String
+    - passwordHash : String
+    - role : UserRole
+    - isActive : Boolean
+    - lastLogin : LocalDateTime
+    + authenticate(password : String) : Boolean
+    + getRole() : UserRole
+  }
+
+  class RefreshToken {
+    - id : Long
+    - token : String
+    - expiresAt : LocalDateTime
+    + isExpired() : Boolean
+  }
+
+  User "1" *--> "0..*" RefreshToken : токены
+}
+
+' ══════════════════════════════════════════
+'  EMPLOYEE SERVICE
+' ══════════════════════════════════════════
+package "Employee Service" {
+
+  class Employee {
+    - id : Long
+    - fullName : String
+    - position : String
+    - department : Department
+    - email : String
+    - phone : String
+    - salary : BigDecimal
+    - status : EmployeeStatus
+    - hireDate : LocalDate
+    + isActive() : Boolean
+  }
+}
+
+' ══════════════════════════════════════════
+'  МЕЖСЕРВИСНЫЕ ЗАВИСИМОСТИ (cross-service refs)
+' ══════════════════════════════════════════
+OrderItem       .right.>  Product          : <<ref by id>>
+BouquetIngredient .up.>   FloristicProduct : <<ref by id>>
+BouquetItem     .up.>     FloristicProduct : <<ref by id>>
+Discount        .up.>     Category         : <<ref by id>>
+Order           .right.>  Employee         : <<floristId>>
+Bouquet         .right.>  Order            : <<orderId>>
+Bouquet         .right.>  Employee         : <<floristId>>
+User            .right.>  Employee         : <<employeeId>>
+
+@enduml

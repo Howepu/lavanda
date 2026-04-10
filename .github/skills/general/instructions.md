@@ -40,7 +40,7 @@ LAVANDA is a microservices-based ERP system for a floristry business, developed 
 
 - **Java services:** Maven multi-module. Build all with `mvnw.cmd package -DskipTests` from root.
 - **Infrastructure:** `docker-compose up -d` (Postgres, Redis, pgAdmin, forecast-service)
-- **Java services:** Run via `start-all-services.bat` or individual `.bat` scripts
+- **Java services:** Run via `start-all-services.bat` (compatibility wrapper) or `docker-build-all.bat`
 - **Frontend:** `cd front_lavanda && pnpm dev`
 
 ## General Conventions

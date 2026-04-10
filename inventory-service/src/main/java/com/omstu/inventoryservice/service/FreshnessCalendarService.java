@@ -79,6 +79,7 @@ public class FreshnessCalendarService {
         FreshnessCalendar saved = freshnessRepository.save(entity);
         log.info("Created freshness calendar entry: batch={}, flowerId={}", saved.getBatchNumber(), saved.getFlowerId());
         
+        syncQuantityToProduct(saved.getFlowerId());
         return freshnessMapper.toDto(saved);
     }
 
@@ -98,6 +99,7 @@ public class FreshnessCalendarService {
         FreshnessCalendar updated = freshnessRepository.save(existing);
         log.info("Updated freshness calendar entry: id={}", id);
 
+        syncQuantityToProduct(updated.getFlowerId());
         return freshnessMapper.toDto(updated);
     }
 
@@ -178,6 +180,7 @@ public class FreshnessCalendarService {
         entry.setSoldDate(LocalDate.now());
         freshnessRepository.save(entry);
         
+        syncQuantityToProduct(entry.getFlowerId());
         log.info("Marked freshness entry as sold: id={}", id);
     }
 
@@ -191,13 +194,18 @@ public class FreshnessCalendarService {
         entry.setNotes((entry.getNotes() != null ? entry.getNotes() + "; " : "") + "Списано: " + reason);
         freshnessRepository.save(entry);
         
+        syncQuantityToProduct(entry.getFlowerId());
         log.warn("Write-off freshness entry: id={}, reason={}", id, reason);
     }
 
     @Transactional
     public void delete(Long id) {
+        Long flowerId = freshnessRepository.findById(id)
+            .map(FreshnessCalendar::getFlowerId)
+            .orElse(null);
         freshnessRepository.deleteById(id);
         log.info("Deleted freshness calendar entry: id={}", id);
+        syncQuantityToProduct(flowerId);
     }
 
     /**
@@ -328,6 +336,19 @@ public class FreshnessCalendarService {
                     .closedDate(closedDate)
                     .build();
         }).toList();
+    }
+
+    /**
+     * Синхронизирует quantity продукта с суммой непроданных партий.
+     */
+    private void syncQuantityToProduct(Long flowerId) {
+        if (flowerId == null) return;
+        int totalQty = freshnessRepository.sumQuantityByFlowerIdAndIsSoldFalse(flowerId);
+        floristicProductRepository.findById(flowerId).ifPresent(product -> {
+            product.setQuantity(totalQty);
+            floristicProductRepository.save(product);
+            log.info("Synced quantity {} to FloristicProduct id={}", totalQty, flowerId);
+        });
     }
 
     /**

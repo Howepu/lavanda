@@ -1,6 +1,8 @@
 package com.omstu.inventoryservice.service;
 
 import com.omstu.inventoryservice.dto.EffectivePriceDto;
+import com.omstu.inventoryservice.dto.FefoAllocationPlanDto;
+import com.omstu.inventoryservice.dto.FefoBatchAllocationDto;
 import com.omstu.inventoryservice.dto.FloristicProductDto;
 import com.omstu.inventoryservice.exception.ResourceNotFoundException;
 import com.omstu.inventoryservice.mapper.FloristicProductMapper;
@@ -21,7 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -187,7 +193,7 @@ public class FloristicProductService {
     }
 
     /**
-     * Возвращает эффективную цену цветка с учётом скидки самой старой активной партии (FIFO).
+     * Возвращает эффективную цену цветка с учётом скидки самой старой активной партии (FEFO).
      * Если партий нет — используется discountPercent на самом продукте.
      */
     @Transactional(readOnly = true)
@@ -197,13 +203,13 @@ public class FloristicProductService {
 
         BigDecimal originalPrice = product.getPrice() != null ? product.getPrice() : BigDecimal.ZERO;
 
-        List<FreshnessCalendar> batches = freshnessCalendarRepository.findOldestActiveBatchByFlowerId(productId);
+        List<FreshnessCalendar> batches = getFefoCandidates(productId);
         int discount;
         String source;
         if (!batches.isEmpty()) {
             FreshnessCalendar oldest = batches.get(0);
             discount = oldest.getDiscountPercentage() != null ? oldest.getDiscountPercentage() : 0;
-            source = discount > 0 ? "batch-fifo" : "no-discount";
+            source = discount > 0 ? "batch-fefo" : "no-discount";
         } else {
             discount = product.getDiscountPercent() != null ? product.getDiscountPercent() : 0;
             source = discount > 0 ? "manual" : "no-discount";
@@ -221,6 +227,92 @@ public class FloristicProductService {
                 .effectivePrice(effectivePrice)
                 .discountSource(source)
                 .build();
+    }
+
+    /**
+     * Строит FEFO-план распределения партий для указанного количества цветов.
+     *
+     * Алгоритм:
+     * 1. Сначала берём партии с ближайшей датой истечения.
+     * 2. При равной дате истечения предпочитаем более высокую скидку.
+     * 3. Затем берём более раннюю дату поставки и более раннюю запись.
+     */
+    @Transactional(readOnly = true)
+    public FefoAllocationPlanDto getFefoAllocationPlan(Long productId, Integer requestedQuantity) {
+        if (requestedQuantity == null || requestedQuantity <= 0) {
+            throw new IllegalArgumentException("Requested quantity must be greater than zero");
+        }
+
+        FloristicProduct product = floristicProductRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Floristic product not found: " + productId));
+
+        List<FreshnessCalendar> batches = getFefoCandidates(productId);
+        List<FefoBatchAllocationDto> allocations = new ArrayList<>();
+
+        int remaining = requestedQuantity;
+        int availableQuantity = batches.stream()
+                .mapToInt(batch -> Optional.ofNullable(batch.getQuantity()).orElse(0))
+                .sum();
+
+        int sequence = 1;
+        for (FreshnessCalendar batch : batches) {
+            if (remaining <= 0) {
+                break;
+            }
+
+            int batchQuantity = Optional.ofNullable(batch.getQuantity()).orElse(0);
+            if (batchQuantity <= 0) {
+                continue;
+            }
+
+            int allocated = Math.min(batchQuantity, remaining);
+            remaining -= allocated;
+
+            allocations.add(FefoBatchAllocationDto.builder()
+                    .sequence(sequence++)
+                    .freshnessId(batch.getId())
+                    .flowerId(batch.getFlowerId())
+                    .flowerName(product.getName())
+                    .batchNumber(batch.getBatchNumber())
+                    .availableQuantity(batchQuantity)
+                    .allocatedQuantity(allocated)
+                    .remainingQuantityAfterAllocation(remaining)
+                    .deliveryDate(batch.getDeliveryDate())
+                    .expiryDate(batch.getExpiryDate())
+                    .freshnessStatus(batch.getFreshnessStatus())
+                    .discountPercentage(Optional.ofNullable(batch.getDiscountPercentage()).orElse(0))
+                    .build());
+        }
+
+        int fulfilledQuantity = requestedQuantity - remaining;
+
+        return FefoAllocationPlanDto.builder()
+                .productId(productId)
+                .productName(product.getName())
+                .requestedQuantity(requestedQuantity)
+                .availableQuantity(availableQuantity)
+                .fulfilledQuantity(fulfilledQuantity)
+                .shortageQuantity(remaining)
+                .fullyAllocated(remaining == 0)
+                .selectionPolicy("expiryDate ASC, discountPercentage DESC, deliveryDate ASC, id ASC; expired batches excluded")
+                .batchAllocations(allocations)
+                .build();
+    }
+
+    private List<FreshnessCalendar> getFefoCandidates(Long productId) {
+        LocalDate today = LocalDate.now();
+        Comparator<FreshnessCalendar> fefoComparator = Comparator
+                .comparing(FreshnessCalendar::getExpiryDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(batch -> Optional.ofNullable(batch.getDiscountPercentage()).orElse(0), Comparator.reverseOrder())
+                .thenComparing(FreshnessCalendar::getDeliveryDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(FreshnessCalendar::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(FreshnessCalendar::getId, Comparator.nullsLast(Comparator.naturalOrder()));
+
+        return freshnessCalendarRepository.findByFlowerIdAndIsSoldFalseOrderByExpiryDateAsc(productId).stream()
+                .filter(batch -> batch.getExpiryDate() != null && !batch.getExpiryDate().isBefore(today))
+                .filter(batch -> batch.getQuantity() != null && batch.getQuantity() > 0)
+                .sorted(fefoComparator)
+                .toList();
     }
 
     private ProductStatus determineProductStatus(Integer quantity) {

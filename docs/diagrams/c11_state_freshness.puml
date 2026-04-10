@@ -1,0 +1,41 @@
+@startuml c11_state_freshness
+!theme plain
+skinparam defaultFontSize 11
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam stateBorderColor #2C3E50
+skinparam stateArrowColor #2C3E50
+skinparam stateFontStyle bold
+
+scale max 1050 width
+title <b>Состояния свежести партии товара</b>
+
+[*] --> FRESH : приёмка партии
+
+state FRESH #2ECC71 : FRESH\n80–100%  скидка 0%
+state GOOD #A9DFBF : GOOD\n50–79%   скидка 0%
+state FAIR #F9E79F : FAIR\n30–49%   скидка 10%
+state POOR #F5CBA7 : POOR\n10–29%   скидка 30%
+state CRITICAL #F1948A : CRITICAL\n1–9%     скидка 50%
+state EXPIRED #95A5A6 : EXPIRED\n0%       истёк срок
+state SOLD #3498DB : SOLD\nisSold=true
+state WRITTEN_OFF #BDC3C7 : WRITTEN_OFF\nсписан
+
+FRESH --> GOOD : ежедневный\nпланировщик
+GOOD --> FAIR
+FAIR --> POOR
+POOR --> CRITICAL
+CRITICAL --> EXPIRED
+
+FRESH --> SOLD : продажа
+GOOD --> SOLD
+FAIR --> SOLD
+POOR --> SOLD
+CRITICAL --> SOLD
+
+EXPIRED --> WRITTEN_OFF : менеджер\nподтвердил
+CRITICAL --> WRITTEN_OFF : ручное\nсписание
+
+SOLD --> [*]
+WRITTEN_OFF --> [*]
+@enduml

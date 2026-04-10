@@ -1,0 +1,72 @@
+@startuml c12_activity_order
+!theme plain
+scale 0.72
+skinparam defaultFontSize 11
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam activityBorderColor #000000
+skinparam activityBackgroundColor #FFFFFF
+skinparam activityDiamondBackgroundColor #FFFFFF
+skinparam activityDiamondBorderColor #000000
+skinparam activityStartColor #000000
+skinparam activityEndColor #000000
+skinparam activityBarColor #000000
+skinparam swimlaneBorderColor #000000
+skinparam swimlaneTitleFontSize 11
+skinparam swimlaneTitleFontStyle bold
+
+title <b>Оформление и выполнение заказа</b>
+
+|Менеджер|
+start
+:Выбрать товары\nи сформировать корзину;
+:Указать данные\nклиента и доставки;
+split
+  ->[Промокод?] да;
+  :Ввести промокод;
+split again
+  ->нет;
+end split
+:Нажать «Оформить заказ»;
+
+|Order Service|
+:Проверить наличие\nтоваров на складе;
+split
+  ->[Товар доступен?] нет;
+  :Вернуть ошибку\nменеджеру;
+  |Менеджер|
+  :Скорректировать\nсостав заказа;
+  |Order Service|
+split again
+  ->да;
+end split
+split
+  ->[Промокод указан?] да;
+  :Применить скидку\nк сумме заказа;
+split again
+  ->нет;
+end split
+:Сохранить заказ\nв базе данных;
+:Kafka: order.created;
+
+|Inventory Service|
+:Зарезервировать\nтовары на складе;
+
+|Менеджер|
+:Получить подтверждение\nи чек о заказе;
+:Передать задание\nфлористу;
+
+|Флорист|
+:Собрать и\nупаковать заказ;
+
+|Менеджер|
+:Выдать заказ\nклиенту;
+
+|Order Service|
+:Статус → COMPLETED;
+:Kafka: order.completed;
+
+|Inventory Service|
+:Списать товары\nсо склада;
+stop
+@enduml

@@ -6,7 +6,7 @@ WORKDIR /app
 
 RUN addgroup -S lavanda && adduser -S lavanda -G lavanda
 COPY target/order-service-0.0.1-SNAPSHOT.jar app.jar
-RUN chown lavanda:lavanda app.jar
+RUN mkdir -p /app/logs && chown -R lavanda:lavanda /app
 
 USER lavanda
 EXPOSE 8081

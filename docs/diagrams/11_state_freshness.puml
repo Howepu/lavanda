@@ -1,0 +1,62 @@
+@startuml 11_state_freshness
+!theme plain
+skinparam defaultFontSize 13
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam stateBorderColor #2C3E50
+skinparam stateArrowColor #2C3E50
+skinparam stateFontStyle bold
+skinparam noteBackgroundColor #FEF9E7
+skinparam noteBorderColor #F39C12
+
+title <b>Диаграмма состояний — Жизненный цикл партии товара (Свежесть)</b>
+
+[*] --> FRESH : Приёмка товара\n[delivery_date установлена]
+
+state FRESH #2ECC71 : **СВЕЖИЙ (FRESH)**\n---\nСвежесть: 80–100%\nДней до истечения: много\nСкидка: 0%
+
+state GOOD #A9DFBF : **ХОРОШИЙ (GOOD)**\n---\nСвежесть: 50–79%\nСкидка: 0%
+
+state FAIR #F9E79F : **УДОВЛЕТВОРИТЕЛЬНЫЙ (FAIR)**\n---\nСвежесть: 30–49%\nСкидка: 10–20%
+
+state POOR #F5CBA7 : **ПЛОХОЙ (POOR)**\n---\nСвежесть: 10–29%\nСкидка: 30%
+
+state CRITICAL #E74C3C : **КРИТИЧЕСКИЙ (CRITICAL)**\n---\nСвежесть: 1–9%\nСкидка: 50%\nТребуется немедленное внимание!
+
+state EXPIRED #95A5A6 : **ИСТЁК (EXPIRED)**\n---\nСвежесть: 0%\nПодлежит списанию
+
+state SOLD #3498DB : **ПРОДАН (SOLD)**\n---\nisSold = true\nsoldDate установлена
+
+state WRITTEN_OFF #BDC3C7 : **СПИСАН (WRITTEN_OFF)**\n---\nМенеджер подтвердил\nсписание товара
+
+FRESH --> GOOD : Ежедневный планировщик\n[freshness 50–79%]
+GOOD --> FAIR : Ежедневный планировщик\n[freshness 30–49%]
+FAIR --> POOR : Ежедневный планировщик\n[freshness 10–29%]
+POOR --> CRITICAL : Ежедневный планировщик\n[freshness 1–9%]
+CRITICAL --> EXPIRED : Ежедневный планировщик\n[freshness = 0%\nили expiryDate прошла]
+
+FRESH --> SOLD : Продажа
+GOOD --> SOLD : Продажа
+FAIR --> SOLD : Продажа со скидкой
+POOR --> SOLD : Продажа со скидкой
+CRITICAL --> SOLD : Продажа с макс. скидкой
+
+EXPIRED --> WRITTEN_OFF : Менеджер подтвердил\nсписание
+CRITICAL --> WRITTEN_OFF : Ручное списание\n(не продано)
+
+SOLD --> [*]
+WRITTEN_OFF --> [*]
+
+note right of FAIR
+  При переходе в FAIR/POOR/CRITICAL:
+  ML-сервис пересчитывает скидку
+  и публикует discount.updated → Kafka
+end note
+
+note bottom of EXPIRED
+  При переходе в EXPIRED:
+  — Менеджер получает уведомление
+  — Формируется список на списание
+end note
+
+@enduml

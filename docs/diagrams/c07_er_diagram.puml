@@ -1,0 +1,113 @@
+@startuml c07_er_diagram
+!theme plain
+skinparam defaultFontSize 10
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam classBackgroundColor #EAF2FB
+skinparam classBorderColor #2C3E50
+skinparam classHeaderBackgroundColor #2C3E50
+skinparam classHeaderFontColor #FFFFFF
+skinparam classHeaderFontStyle bold
+skinparam arrowColor #2C3E50
+skinparam linetype ortho
+
+title <b>ER-диаграмма — Основные сущности LAVANDA</b>
+
+entity "Category" as CAT #D6EAF8 {
+  * id : BIGINT <<PK>>
+  --
+  * name : VARCHAR
+}
+
+entity "Product\n(SINGLE_TABLE)" as PROD #D6EAF8 {
+  * id : BIGINT <<PK>>
+  --
+  * name, article_number
+  price, quantity, status
+  discount_percent, image_url
+  dtype: Product | Floristic
+  ' FloristicProduct fields:
+  freshness_days, season
+  min_stock, is_seasonal
+}
+
+entity "FreshnessCalendar" as FC #ABEBC6 {
+  * id : BIGINT <<PK>>
+  --
+  * flower_id <<FK>>
+  * batch_number, quantity
+  * delivery_date, expiry_date
+  freshness_status, discount_%
+  temperature, humidity
+  is_sold, sold_date
+}
+
+entity "Order" as ORD #FFF3CD {
+  * id : BIGINT <<PK>>
+  --
+  * order_number <<UQ>>
+  * status : OrderStatus
+  customer_name, phone, email
+  delivery_address, delivery_date
+  total_amount, final_amount
+  payment_method, payment_status
+  assigned_florist_id <<FK>>
+}
+
+entity "OrderItem" as OI #FFF3CD {
+  * id : BIGINT <<PK>>
+  --
+  * order_id <<FK>>
+  * product_id, product_name
+  * quantity, unit_price
+  * total_price, discount_amount
+  is_bouquet_component
+}
+
+entity "Bouquet" as BQ #FDEBD0 {
+  * id : BIGINT <<PK>>
+  --
+  * name, status
+  template_id <<FK>>
+  total_cost, selling_price
+}
+
+entity "BouquetIngredient" as BI #FDEBD0 {
+  * id : BIGINT <<PK>>
+  --
+  * bouquet_id <<FK>>
+  * product_id, product_name
+  ingredient_type, quantity
+  unit_price, total_price
+}
+
+entity "Employee" as EMP #FCE4EC {
+  * id : BIGINT <<PK>>
+  --
+  first_name, last_name
+  * department_id <<FK>>
+  position, status, email
+}
+
+entity "User" as USR #E8DAEF {
+  * id : BIGINT <<PK>>
+  --
+  * username <<UQ>>
+  * password_hash, email
+  * role, is_active
+}
+
+entity "Discount" as DISC #E1F5FE {
+  * id : BIGINT <<PK>>
+  --
+  * name, code <<UQ>>
+  discount_type, value
+  status, valid_from, valid_to
+}
+
+CAT ||--o{ PROD : категория
+PROD ||--o{ FC : партии
+ORD ||--|{ OI : позиции
+BQ ||--|{ BI : ингредиенты
+
+@enduml

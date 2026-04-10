@@ -1,0 +1,54 @@
+@startuml c02_activity_freshness_ml
+!theme plain
+scale 0.72
+skinparam defaultFontSize 11
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam activityBorderColor #000000
+skinparam activityBackgroundColor #FFFFFF
+skinparam activityDiamondBackgroundColor #FFFFFF
+skinparam activityDiamondBorderColor #000000
+skinparam activityStartColor #000000
+skinparam activityEndColor #000000
+skinparam activityBarColor #000000
+skinparam swimlaneBorderColor #000000
+skinparam swimlaneTitleFontStyle bold
+
+title <b>Управление свежестью и ML-скидками</b>
+
+|Планировщик|
+start
+:Запуск задания\n[каждые 6 часов];
+
+|Inventory Service|
+:Выгрузить активные\nпартии из БД;
+:Рассчитать %\nсвежести партий;
+:Обновить статус\nFRESH / FAIR /\nCRITICAL / EXPIRED;
+:Запросить скидку\nу ML-сервиса;
+
+|ML-сервис|
+:Анализ истории\nпродаж + остатков;
+:Градиентный\nбустинг;
+:Вернуть скидку\n(0/10/20/30/50%);
+
+|Inventory Service|
+split
+  ->[ML-скидка > текущей?] да;
+  :Обновить скидку\nна партию;
+  :Kafka:\ndiscount.updated;
+split again
+  ->нет;
+end split
+split
+  ->[Статус CRITICAL\nили EXPIRED?] да;
+  :Сформировать\nсписок на списание;
+  |Менеджер|
+  :Подтвердить\nсписание;
+  |Inventory Service|
+  :Статус →\nWRITTEN_OFF;
+split again
+  ->нет;
+end split
+:Записать\nрезультат в лог;
+stop
+@enduml

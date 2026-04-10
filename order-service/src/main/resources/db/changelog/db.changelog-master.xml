@@ -19,4 +19,6 @@
     <!-- Хранилище настроек приложения -->
     <include file="db/changelog/008-create-settings-table.xml"/>
 
+    <include file="db/changelog/009-create-shifts-table.xml"/>
+    <include file="db/changelog/010-create-outbox-table.xml"/>
 </databaseChangeLog>

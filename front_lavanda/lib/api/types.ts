@@ -86,7 +86,7 @@ export interface CreateOrderItemRequest {
 
 export interface CreateOrderRequest {
   customerName: string
-  customerPhone: string
+  customerPhone?: string
   customerEmail?: string
   deliveryAddress?: string
   deliveryDate?: string
@@ -374,4 +374,20 @@ export interface FreshnessStatsDto {
   totalInventoryValue: number
   itemsExpiringSoon: number
   itemsRequiringDiscount: number
+}
+
+// ==================== POS Shift Types ====================
+export interface ShiftDto {
+  id: number
+  status: 'OPEN' | 'CLOSED'
+  openedAt: string
+  closedAt: string | null
+  cashierId: number
+  cashierName: string
+  totalSales: number
+  totalOrders: number
+  cashAmount: number
+  cardAmount: number
+  open?: boolean
+  isOpen: boolean
 }

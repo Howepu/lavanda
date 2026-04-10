@@ -1,4 +1,4 @@
-server:
+﻿server:
   port: 8082
   servlet:
     context-path: /inventory-service
@@ -7,7 +7,7 @@ spring:
   application:
     name: inventory-service
 
-  # ─── Redis кэширование ───
+  # в”Ђв”Ђв”Ђ Redis РєСЌС€РёСЂРѕРІР°РЅРёРµ в”Ђв”Ђв”Ђ
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -17,7 +17,7 @@ spring:
   cache:
     type: redis
 
-  # Конфигурация базы данных PostgreSQL
+  # РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ Р±Р°Р·С‹ РґР°РЅРЅС‹С… PostgreSQL
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:lavanda_inventory}
     username: ${DB_USERNAME:lavanda_user}
@@ -31,7 +31,7 @@ spring:
       leak-detection-threshold: 60000
       pool-name: InventoryServiceHikariCP
 
-  # Конфигурация JPA/Hibernate
+  # РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ JPA/Hibernate
   jpa:
     hibernate:
       ddl-auto: validate
@@ -48,14 +48,14 @@ spring:
         generate_statistics: false
     open-in-view: false
 
-  # Конфигурация Liquibase
+  # РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ Liquibase
   liquibase:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.xml
     drop-first: false
     contexts: default
 
-  # Конфигурация Jackson для JSON
+  # РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ Jackson РґР»СЏ JSON
   jackson:
     serialization:
       write-dates-as-timestamps: false
@@ -65,7 +65,7 @@ spring:
     default-property-inclusion: non_null
     time-zone: Europe/Moscow
 
-  # Конфигурация валидации
+  # РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ РІР°Р»РёРґР°С†РёРё
   validation:
     enabled: true
 
@@ -81,15 +81,17 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
         spring.json.trusted.packages: "*"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: java.util.HashMap
 
-# ═══ MinIO (S3-совместимое хранилище изображений) ═══
+# в•ђв•ђв•ђ MinIO (S3-СЃРѕРІРјРµСЃС‚РёРјРѕРµ С…СЂР°РЅРёР»РёС‰Рµ РёР·РѕР±СЂР°Р¶РµРЅРёР№) в•ђв•ђв•ђ
 minio:
   endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
   access-key: ${MINIO_ACCESS_KEY:lavanda_minio}
   secret-key: ${MINIO_SECRET_KEY:lavanda_minio_secret}
   bucket: ${MINIO_BUCKET:lavanda-images}
 
-# Конфигурация логирования
+# РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ Р»РѕРіРёСЂРѕРІР°РЅРёСЏ
 logging:
   level:
     com.omstu.lavanda.floristic: DEBUG
@@ -106,7 +108,7 @@ logging:
     max-size: 10MB
     max-history: 30
 
-# Конфигурация OpenAPI/Swagger
+# РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ OpenAPI/Swagger
 springdoc:
   api-docs:
     enabled: true
@@ -118,7 +120,7 @@ springdoc:
   packages-to-scan: com.omstu.inventoryservice.controller
   paths-to-match: /api/**
 
-# Конфигурация управления и мониторинга
+# РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ СѓРїСЂР°РІР»РµРЅРёСЏ Рё РјРѕРЅРёС‚РѕСЂРёРЅРіР°
 management:
   endpoints:
     web:
@@ -139,17 +141,17 @@ management:
       application: ${spring.application.name}
       environment: ${spring.profiles.active:default}
 
-# Информация о приложении
+# Р�РЅС„РѕСЂРјР°С†РёСЏ Рѕ РїСЂРёР»РѕР¶РµРЅРёРё
 info:
   app:
     name: LAVANDA ERP - Floristic Inventory Service
-    description: Специализированный сервис для управления флористическим инвентарем
+    description: РЎРїРµС†РёР°Р»РёР·РёСЂРѕРІР°РЅРЅС‹Р№ СЃРµСЂРІРёСЃ РґР»СЏ СѓРїСЂР°РІР»РµРЅРёСЏ С„Р»РѕСЂРёСЃС‚РёС‡РµСЃРєРёРј РёРЅРІРµРЅС‚Р°СЂРµРј
     version: 1.0.0
     encoding: UTF-8
     java:
       version: ${java.version}
 
-# Конфигурация пагинации
+# РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ РїР°РіРёРЅР°С†РёРё
 spring.data.web.pageable:
   default-page-size: 20
   max-page-size: 100
@@ -157,7 +159,7 @@ spring.data.web.pageable:
   page-parameter: page
   size-parameter: size
 
-# Конфигурация CORS
+# РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ CORS
 cors:
   allowed-origins: 
     - http://localhost:3000
@@ -174,47 +176,47 @@ cors:
   allow-credentials: true
   max-age: 3600
 
-# ML-сервис ценообразования (forecast-service)
+# ML-СЃРµСЂРІРёСЃ С†РµРЅРѕРѕР±СЂР°Р·РѕРІР°РЅРёСЏ (forecast-service)
 pricing:
   ml-service-url: ${PRICING_ML_SERVICE_URL:http://localhost:8090}
 
-# Конфигурация флористического бизнеса
+# РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ С„Р»РѕСЂРёСЃС‚РёС‡РµСЃРєРѕРіРѕ Р±РёР·РЅРµСЃР°
 floristic:
-  # Настройки календаря свежести
+  # РќР°СЃС‚СЂРѕР№РєРё РєР°Р»РµРЅРґР°СЂСЏ СЃРІРµР¶РµСЃС‚Рё
   freshness:
-    # Количество дней до истечения, когда нужна скидка
+    # РљРѕР»РёС‡РµСЃС‚РІРѕ РґРЅРµР№ РґРѕ РёСЃС‚РµС‡РµРЅРёСЏ, РєРѕРіРґР° РЅСѓР¶РЅР° СЃРєРёРґРєР°
     discount-threshold-days: 3
-    # Автоматические скидки по дням
+    # РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРёРµ СЃРєРёРґРєРё РїРѕ РґРЅСЏРј
     auto-discounts:
-      3: 10  # 10% скидка за 3 дня до истечения
-      2: 20  # 20% скидка за 2 дня до истечения
-      1: 30  # 30% скидка за 1 день до истечения
-    # Автоматическая очистка просроченных записей (дни)
+      3: 10  # 10% СЃРєРёРґРєР° Р·Р° 3 РґРЅСЏ РґРѕ РёСЃС‚РµС‡РµРЅРёСЏ
+      2: 20  # 20% СЃРєРёРґРєР° Р·Р° 2 РґРЅСЏ РґРѕ РёСЃС‚РµС‡РµРЅРёСЏ
+      1: 30  # 30% СЃРєРёРґРєР° Р·Р° 1 РґРµРЅСЊ РґРѕ РёСЃС‚РµС‡РµРЅРёСЏ
+    # РђРІС‚РѕРјР°С‚РёС‡РµСЃРєР°СЏ РѕС‡РёСЃС‚РєР° РїСЂРѕСЃСЂРѕС‡РµРЅРЅС‹С… Р·Р°РїРёСЃРµР№ (РґРЅРё)
     cleanup-expired-after-days: 30
   
-  # Настройки склада
+  # РќР°СЃС‚СЂРѕР№РєРё СЃРєР»Р°РґР°
   inventory:
-    # Минимальные остатки для предупреждения
+    # РњРёРЅРёРјР°Р»СЊРЅС‹Рµ РѕСЃС‚Р°С‚РєРё РґР»СЏ РїСЂРµРґСѓРїСЂРµР¶РґРµРЅРёСЏ
     low-stock-threshold:
-      flowers: 10  # штук
-      materials: 5.0  # метров
-    # Автоматическое обновление статусов свежести
+      flowers: 10  # С€С‚СѓРє
+      materials: 5.0  # РјРµС‚СЂРѕРІ
+    # РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРѕРµ РѕР±РЅРѕРІР»РµРЅРёРµ СЃС‚Р°С‚СѓСЃРѕРІ СЃРІРµР¶РµСЃС‚Рё
     auto-update-freshness: true
-    # Интервал обновления статусов (в минутах)
+    # Р�РЅС‚РµСЂРІР°Р» РѕР±РЅРѕРІР»РµРЅРёСЏ СЃС‚Р°С‚СѓСЃРѕРІ (РІ РјРёРЅСѓС‚Р°С…)
     freshness-update-interval: 60
 
 # JWT Configuration
 jwt:
   secret: ${JWT_SECRET:lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
 
-# Профили для разных окружений
+# РџСЂРѕС„РёР»Рё РґР»СЏ СЂР°Р·РЅС‹С… РѕРєСЂСѓР¶РµРЅРёР№
 ---
 spring:
   config:
     activate:
       on-profile: development
   
-  # Настройки для разработки
+  # РќР°СЃС‚СЂРѕР№РєРё РґР»СЏ СЂР°Р·СЂР°Р±РѕС‚РєРё
   jpa:
     show-sql: true
     properties:
@@ -236,7 +238,7 @@ spring:
     activate:
       on-profile: production
 
-  # Настройки для продакшена
+  # РќР°СЃС‚СЂРѕР№РєРё РґР»СЏ РїСЂРѕРґР°РєС€РµРЅР°
   datasource:
     hikari:
       maximum-pool-size: 50
@@ -279,3 +281,28 @@ spring:
 logging:
   level:
     com.omstu.lavanda.floristic: DEBUG
+
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://${ZIPKIN_HOST:localhost}:9411/api/v2/spans
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+# Circuit Breaker конфигурация (Resilience4j)
+resilience4j:
+  circuitbreaker:
+    instances:
+      mlService:
+        registerHealthIndicator: true
+        slidingWindowSize: 5
+        minimumNumberOfCalls: 3
+        permittedNumberOfCallsInHalfOpenState: 2
+        waitDurationInOpenState: 10s
+        failureRateThreshold: 50
+        eventConsumerBufferSize: 10

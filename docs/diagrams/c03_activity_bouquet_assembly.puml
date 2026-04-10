@@ -1,0 +1,63 @@
+@startuml c03_activity_bouquet_assembly
+!theme plain
+scale 0.72
+skinparam defaultFontSize 11
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam activityBorderColor #000000
+skinparam activityBackgroundColor #FFFFFF
+skinparam activityDiamondBackgroundColor #FFFFFF
+skinparam activityDiamondBorderColor #000000
+skinparam activityStartColor #000000
+skinparam activityEndColor #000000
+skinparam activityBarColor #000000
+skinparam swimlaneBorderColor #000000
+skinparam swimlaneTitleFontStyle bold
+
+title <b>Сборка букета</b>
+
+|Менеджер|
+start
+split
+  ->[По шаблону?] да;
+  :Выбрать\nшаблон;
+split again
+  ->нет;
+  :Указать состав\nвручную;
+end split
+
+|Bouquet Service|
+:Проверить наличие\nкомпонентов;
+split
+  ->[Все доступны?] нет;
+  :Уведомить\nменеджера;
+  |Менеджер|
+  :Скорректировать\nсостав;
+  |Bouquet Service|
+split again
+  ->да;
+end split
+:Зарезервировать\nкомпоненты;
+:Создать букет\n[статус: IN_PROGRESS];
+:Kafka: bouquet.created;
+
+|Флорист|
+:Получить задание;
+:Собрать и\nупаковать букет;
+split
+  ->[Качество ОК?] нет;
+  :Переделать\nбукет;
+split again
+  ->да;
+end split
+:Отметить\nготовность;
+
+|Bouquet Service|
+:Статус → READY;
+:Списать компоненты\nсо склада;
+:Kafka: bouquet.ready;
+
+|Менеджер|
+:Передать\nклиенту;
+stop
+@enduml

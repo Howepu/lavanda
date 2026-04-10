@@ -99,3 +99,15 @@ springdoc:
 # JWT Configuration
 jwt:
   secret: ${JWT_SECRET:lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://${ZIPKIN_HOST:localhost}:9411/api/v2/spans
+  endpoints:
+    web:
+      exposure:
+        include: "*"

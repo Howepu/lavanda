@@ -7,6 +7,7 @@ import com.omstu.inventoryservice.dto.DiscountPredictionRequest;
 import com.omstu.inventoryservice.dto.DiscountPredictionResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -48,6 +49,7 @@ public class DiscountMlClient {
      *
      * @return Optional с ответом или empty при ошибке (fallback на правила)
      */
+    @CircuitBreaker(name = "mlService", fallbackMethod = "predictDiscountFallback")
     public Optional<DiscountPredictionResponse> predictDiscount(DiscountPredictionRequest request) {
         try {
             String jsonBody = objectMapper.writeValueAsString(request);
@@ -77,4 +79,10 @@ public class DiscountMlClient {
             return Optional.empty();
         }
     }
+
+    public Optional<DiscountPredictionResponse> predictDiscountFallback(DiscountPredictionRequest request, Throwable t) {
+        log.warn("Circuit Breaker открыт или вызов к ML упал (откат). Причина: {}", t.getMessage());
+        return Optional.empty();
+    }
+
 }

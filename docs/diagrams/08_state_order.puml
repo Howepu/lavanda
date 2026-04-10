@@ -1,0 +1,54 @@
+@startuml 08_state_order
+!theme plain
+skinparam defaultFontSize 13
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam stateBorderColor #2C3E50
+skinparam stateBackgroundColor #EAF2FB
+skinparam stateArrowColor #2C3E50
+skinparam stateFontStyle bold
+skinparam noteBackgroundColor #FEF9E7
+skinparam noteBorderColor #F39C12
+
+title <b>Диаграмма состояний — Жизненный цикл заказа</b>
+
+[*] --> NEW : Менеджер оформляет заказ\n(POS / форма заказа)
+
+state NEW #D5F5E3 : **НОВЫЙ**\n---\nЗаказ создан, оплата\nещё не подтверждена
+state IN_PROGRESS #FFF3CD : **В РАБОТЕ**\n---\nТовар зарезервирован,\nфлорист приступил
+state READY #ABEBC6 : **ГОТОВ**\n---\nБукет собран,\nждёт выдачи / доставки
+state COMPLETED #2ECC71 : **ЗАВЕРШЁН**\n---\nПередан клиенту,\nтовары списаны со склада
+state CANCELLED #E74C3C : **ОТМЕНЁН**\n---\nРезерв снят,\nостатки возвращены
+
+NEW --> IN_PROGRESS : Подтверждение оплаты /\nназначение флориста
+NEW --> CANCELLED : Клиент отказался\nили нет оплаты
+
+IN_PROGRESS --> READY : Флорист отметил\nбукет готовым\n[bouquet.ready → Kafka]
+IN_PROGRESS --> CANCELLED : Отмена до сборки\n(по запросу клиента)
+
+READY --> COMPLETED : Менеджер выдал заказ\nклиенту / курьеру\n[order.completed → Kafka]
+READY --> IN_PROGRESS : Возврат на доработку\n(брак / правки)
+
+COMPLETED --> [*]
+CANCELLED --> [*]
+
+note right of IN_PROGRESS
+  При переходе в IN_PROGRESS:
+  — Inventory резервирует товары
+  — Kafka: order.updated
+end note
+
+note right of COMPLETED
+  При переходе в COMPLETED:
+  — Inventory списывает товары
+  — Discount Service начисляет бонусы
+  — Kafka: order.completed
+end note
+
+note right of CANCELLED
+  При отмене:
+  — Резерв снимается автоматически
+  — Kafka: order.cancelled
+end note
+
+@enduml

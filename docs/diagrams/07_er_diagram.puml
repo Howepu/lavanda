@@ -1,0 +1,215 @@
+@startuml 07_er_diagram
+!theme plain
+skinparam defaultFontSize 11
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam classBackgroundColor #EAF2FB
+skinparam classBorderColor #2C3E50
+skinparam classHeaderBackgroundColor #2C3E50
+skinparam classHeaderFontColor #FFFFFF
+skinparam classHeaderFontStyle bold
+skinparam arrowColor #2C3E50
+
+title <b>ER-диаграмма — Сущности системы LAVANDA</b>
+
+' ── INVENTORY ─────────────────────────────────────────────────
+entity "products\n(Product)" as PROD #D6EAF8 {
+  * id : BIGINT <<PK>>
+  --
+  * name : VARCHAR
+  * article_number : VARCHAR <<UQ>>
+  * category_id : BIGINT <<FK>>
+  price : DECIMAL(10,2)
+  quantity : INTEGER
+  status : ProductStatus
+  discount_percent : INTEGER
+  image_url : VARCHAR
+  description : TEXT
+  dtype : VARCHAR  /' SINGLE_TABLE: Product | FloristicProduct '/
+  ' FloristicProduct fields:
+  measurement_unit : MeasurementUnit
+  season : Season
+  freshness_days : INTEGER
+  min_stock : DECIMAL
+  is_seasonal : BOOLEAN
+}
+
+entity "categories\n(Category)" as CAT #D6EAF8 {
+  * id : BIGINT <<PK>>
+  --
+  * name : VARCHAR
+  description : TEXT
+}
+
+entity "freshness_calendar\n(FreshnessCalendar)" as FC #D6EAF8 {
+  * id : BIGINT <<PK>>
+  --
+  * flower_id : BIGINT <<FK>>
+  * batch_number : VARCHAR
+  * quantity : INTEGER
+  * delivery_date : DATE
+  * expiry_date : DATE
+  freshness_status : FreshnessStatus
+  discount_percentage : INTEGER
+  temperature_celsius : INTEGER
+  humidity_percentage : INTEGER
+  is_sold : BOOLEAN
+  sold_date : DATE
+  notes : TEXT
+  * created_at : TIMESTAMP
+  * updated_at : TIMESTAMP
+}
+
+' ── ORDERS ────────────────────────────────────────────────────
+entity "orders\n(Order)" as ORD #D5F5E3 {
+  * id : BIGINT <<PK>>
+  --
+  * order_number : VARCHAR <<UQ>>
+  * status : OrderStatus
+  * customer_name : VARCHAR
+  customer_phone : VARCHAR
+  customer_email : VARCHAR
+  delivery_address : TEXT
+  delivery_date : TIMESTAMP
+  * total_amount : DECIMAL(10,2)
+  discount_amount : DECIMAL(10,2)
+  * final_amount : DECIMAL(10,2)
+  payment_method : VARCHAR
+  payment_status : VARCHAR
+  assigned_florist_id : BIGINT <<FK>>
+  notes : TEXT
+  * created_at : TIMESTAMP
+  * updated_at : TIMESTAMP
+}
+
+entity "order_items\n(OrderItem)" as OI #D5F5E3 {
+  * id : BIGINT <<PK>>
+  --
+  * order_id : BIGINT <<FK>>
+  * product_id : BIGINT
+  * product_name : VARCHAR
+  product_sku : VARCHAR
+  product_type : VARCHAR
+  * quantity : DECIMAL(10,3)
+  unit_of_measure : VARCHAR
+  * unit_price : DECIMAL(10,2)
+  * total_price : DECIMAL(10,2)
+  discount_amount : DECIMAL(10,2)
+  is_bouquet_component : BOOLEAN
+  parent_bouquet_id : BIGINT
+}
+
+' ── BOUQUET ───────────────────────────────────────────────────
+entity "bouquets\n(Bouquet)" as BQ #FFF3CD {
+  * id : BIGINT <<PK>>
+  --
+  * name : VARCHAR
+  status : BouquetStatus
+  category_id : BIGINT <<FK>>
+  template_id : BIGINT <<FK>>
+  total_cost : DECIMAL(10,2)
+  selling_price : DECIMAL(10,2)
+  notes : TEXT
+  * created_at : TIMESTAMP
+}
+
+entity "bouquet_ingredients\n(BouquetIngredient)" as BI #FFF3CD {
+  * id : BIGINT <<PK>>
+  --
+  * bouquet_id : BIGINT <<FK>>
+  * product_id : BIGINT
+  * product_name : VARCHAR
+  ingredient_type : IngredientType
+  * quantity : DECIMAL(10,2)
+  unit_price : DECIMAL(10,2)
+  total_price : DECIMAL(10,2)
+}
+
+entity "bouquet_templates\n(BouquetTemplate)" as BT #FFF3CD {
+  * id : BIGINT <<PK>>
+  --
+  * name : VARCHAR
+  description : TEXT
+  season : Season
+  base_price : DECIMAL(10,2)
+}
+
+' ── EMPLOYEES ─────────────────────────────────────────────────
+entity "employees\n(Employee)" as EMP #FCE4EC {
+  * id : BIGINT <<PK>>
+  --
+  * first_name : VARCHAR
+  * last_name : VARCHAR
+  patronymic : VARCHAR
+  * department_id : BIGINT <<FK>>
+  position : VARCHAR
+  status : EmployeeStatus
+  phone : VARCHAR
+  email : VARCHAR
+  hire_date : DATE
+}
+
+entity "departments\n(Department)" as DEPT #FCE4EC {
+  * id : BIGINT <<PK>>
+  --
+  * name : VARCHAR
+  description : TEXT
+}
+
+' ── AUTH ──────────────────────────────────────────────────────
+entity "users\n(User)" as USR #E8DAEF {
+  * id : BIGINT <<PK>>
+  --
+  * username : VARCHAR <<UQ>>
+  * password_hash : VARCHAR
+  * email : VARCHAR <<UQ>>
+  * role : Role
+  is_active : BOOLEAN
+  created_at : TIMESTAMP
+}
+
+entity "refresh_tokens\n(RefreshToken)" as RT #E8DAEF {
+  * id : BIGINT <<PK>>
+  --
+  * user_id : BIGINT <<FK>>
+  * token : VARCHAR <<UQ>>
+  expiry_date : TIMESTAMP
+}
+
+' ── DISCOUNTS ─────────────────────────────────────────────────
+entity "discounts\n(Discount)" as DISC #E1F5FE {
+  * id : BIGINT <<PK>>
+  --
+  * name : VARCHAR
+  code : VARCHAR <<UQ>>
+  discount_type : DiscountType
+  value : DECIMAL
+  status : DiscountStatus
+  valid_from : DATE
+  valid_to : DATE
+  min_order_amount : DECIMAL
+}
+
+' ── RELATIONS ─────────────────────────────────────────────────
+CAT ||--o{ PROD : "категория"
+PROD ||--o{ FC : "партии"
+ORD ||--|{ OI : "содержит"
+BQ ||--|{ BI : "состоит из"
+BT ||--o{ BQ : "шаблон"
+DEPT ||--o{ EMP : "отдел"
+USR ||--o{ RT : "токены"
+
+note bottom of FC
+  FreshnessStatus:
+  FRESH / GOOD / FAIR
+  POOR / CRITICAL / EXPIRED
+end note
+
+note bottom of ORD
+  OrderStatus:
+  NEW → IN_PROGRESS
+  → READY → COMPLETED
+  → CANCELLED
+end note
+
+@enduml

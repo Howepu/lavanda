@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LAVANDA ERP — Диаграммы (A4-версия + BPMN)</title>
+<script src="https://unpkg.com/bpmn-js@17/dist/bpmn-viewer.development.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f4f6f9; color: #2c3e50; }
+  header { background: #2c3e50; color: white; padding: 18px 40px; }
+  header h1 { font-size: 20px; }
+  header p  { font-size: 12px; opacity: 0.7; margin-top: 3px; }
+  .tabs { background: #34495e; display: flex; padding: 0 40px; }
+  .tab { color: #bdc3c7; padding: 12px 22px; cursor: pointer; font-size: 13px; border-bottom: 3px solid transparent; }
+  .tab.active { color: white; border-bottom-color: #1abc9c; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 40px; background: #2c3e50; }
+  nav a { color: #ecf0f1; text-decoration: none; font-size: 11px;
+          background: #34495e; padding: 4px 9px; border-radius: 3px; }
+  nav a:hover { background: #1abc9c; }
+  main { max-width: 1300px; margin: 0 auto; padding: 24px 20px; }
+  .section { background: white; border-radius: 8px; padding: 24px;
+             margin-bottom: 32px; box-shadow: 0 2px 6px rgba(0,0,0,0.07); }
+  .section h2 { font-size: 15px; color: #2c3e50; margin-bottom: 6px;
+                border-left: 4px solid #1abc9c; padding-left: 10px; }
+  .badge { display:inline-block; font-size:10px; padding:1px 7px; border-radius:10px; margin-left:8px; }
+  .badge.fixed { background:#fff3cd; color:#856404; }
+  .badge.new   { background:#d1ecf1; color:#0c5460; }
+  .badge.bpmn  { background:#d4edda; color:#155724; }
+  .section p.desc { font-size: 12px; color: #7f8c8d; margin: 6px 0 12px 14px; }
+  .fix-note { background: #fff3cd; border-left: 3px solid #f39c12;
+              padding: 7px 11px; margin-bottom: 10px; font-size: 11px; border-radius: 0 3px 3px 0; }
+  .section img  { max-width: 100%; border: 1px solid #e8e8e8; border-radius: 4px; }
+
+  /* BPMN viewer */
+  .bpmn-container { border: 1px solid #e0e0e0; border-radius: 6px; overflow: hidden;
+                    background: #fafafa; position: relative; }
+  .bpmn-canvas { width: 100%; height: 520px; }
+  .bpmn-nav { padding: 8px 12px; background: #f8f9fa; border-top: 1px solid #e8e8e8;
+              display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .bpmn-nav button { font-size: 11px; padding: 3px 10px; border: 1px solid #ccc;
+                     border-radius: 3px; cursor: pointer; background: white; }
+  .bpmn-nav button:hover { background: #e8f5e9; }
+  .bpmn-nav .hint { font-size: 11px; color: #7f8c8d; margin-left: auto; }
+  .bpmn-tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+  .bpmn-tab { padding: 6px 14px; font-size: 12px; border: 1px solid #ccc;
+              border-radius: 4px; cursor: pointer; background: white; }
+  .bpmn-tab.active { background: #1abc9c; color: white; border-color: #1abc9c; }
+
+  footer { text-align: center; padding: 16px; font-size: 11px; color: #95a5a6; }
+  .a4-note { background: #d1ecf1; border-left: 3px solid #0c5460;
+             padding: 7px 11px; margin-bottom: 18px; font-size: 12px; border-radius: 0 4px 4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LAVANDA ERP — Диаграммы</h1>
+  <p>A4-формат (96dpi) · PlantUML · BPMN 2.0 | Для пояснительной записки</p>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('uml')">UML-диаграммы (A4)</div>
+  <div class="tab" onclick="showTab('bpmn')">BPMN-диаграммы</div>
+</div>
+
+<!-- ════════════════════ TAB 1: UML ════════════════════ -->
+<div id="tab-uml" class="tab-content active">
+<nav>
+  <a href="#d01">01 · Пополнение склада</a>
+  <a href="#d02">02 · Свежесть и ML</a>
+  <a href="#d03">03 · Сборка букета</a>
+  <a href="#d12">12 · Оформление заказа</a>
+  <a href="#d13">13 · Авторизация</a>
+  <a href="#d04">04 · Компоненты</a>
+  <a href="#d05">05 · Use Case</a>
+  <a href="#d06">06 · Заказ (seq)</a>
+  <a href="#d07">07 · ER</a>
+  <a href="#d08">08 · Состояния заказа</a>
+  <a href="#d09">09 · Развёртывание</a>
+  <a href="#d10">10 · Auth (seq)</a>
+  <a href="#d11">11 · Состояния свежести</a>
+</nav>
+<main>
+<div class="a4-note">
+  <b>Все диаграммы соответствуют размеру A4 при 96 dpi.</b>
+  Для вставки в Word: Insert → Pictures → выбрать .png из папки <code>docs/diagrams/</code>.
+  Для масштабирования: правая кнопка → «Размер и положение» → ширина 16 см (портрет) или 25 см (landscape).
+</div>
+
+<div class="section" id="d01">
+  <h2>01 — Диаграмма активности: Пополнение склада <span class="badge fixed">исправлена</span></h2>
+  <div class="fix-note"><b>Исправлено:</b> ветка «Да» условия «Товар в каталоге?» вела к «Создать карточку» вместо «Обновить остаток». Ошибка устранена, добавлен акт расхождений.</div>
+  <p class="desc">Участники: Поставщик, Менеджер, Inventory Service. Формат: A4 portrait.</p>
+  <img src="c01_activity_stock_replenishment.png" alt="Пополнение склада">
+</div>
+
+<div class="section" id="d02">
+  <h2>02 — Диаграмма активности: Управление свежестью и ML-скидками <span class="badge fixed">расширена</span></h2>
+  <div class="fix-note"><b>Исправлено:</b> добавлена ветка списания CRITICAL/EXPIRED, детализирована шкала скидок ML-модели (0/10/20/30/50%), Kafka-событие.</div>
+  <p class="desc">Участники: Планировщик, Inventory Service, ML-сервис, Менеджер. Формат: A4 portrait.</p>
+  <img src="c02_activity_freshness_ml.png" alt="Свежесть и ML-скидки">
+</div>
+
+<div class="section" id="d03">
+  <h2>03 — Диаграмма активности: Сборка букета <span class="badge fixed">исправлена</span></h2>
+  <div class="fix-note"><b>Исправлено:</b> дублирующийся узел «Зафиксировать статус» удалён. Добавлена ветка «По шаблону / вручную», ветка брака, явный переход в READY + Kafka-событие.</div>
+  <p class="desc">Участники: Менеджер, Bouquet Service, Флорист. Формат: A4 portrait.</p>
+  <img src="c03_activity_bouquet_assembly.png" alt="Сборка букета">
+</div>
+
+<div class="section" id="d12">
+  <h2>12 — Диаграмма активности: Оформление заказа <span class="badge new">новая</span></h2>
+  <p class="desc">Участники: Менеджер, Order Service, Inventory Service, Флорист. Полный жизненный цикл — от корзины до списания со склада. Формат: A4 portrait.</p>
+  <img src="c12_activity_order.png" alt="Оформление заказа">
+</div>
+
+<div class="section" id="d13">
+  <h2>13 — Диаграмма активности: Аутентификация пользователя <span class="badge new">новая</span></h2>
+  <p class="desc">Участники: Пользователь, Auth Service, Redis. Вход → JWT-токены → сохранение refresh в Redis. Формат: A4 portrait.</p>
+  <img src="c13_activity_auth.png" alt="Авторизация">
+</div>
+
+<div class="section" id="d04">
+  <h2>04 — Диаграмма компонентов <span class="badge new">новая</span></h2>
+  <p class="desc">Микросервисная архитектура: 7 Java-сервисов, Python Forecast, Gateway, Frontend, PostgreSQL, Kafka, Redis, MinIO, Prometheus, Grafana. Формат: A4 landscape.</p>
+  <img src="c04_component_diagram.png" alt="Компонентная диаграмма">
+</div>
+
+<div class="section" id="d05">
+  <h2>05 — Диаграмма вариантов использования <span class="badge new">новая</span></h2>
+  <p class="desc">Акторы: Менеджер, Флорист, Администратор, Планировщик. Формат: A4 portrait.</p>
+  <img src="c05_usecase_diagram.png" alt="Use Case">
+</div>
+
+<div class="section" id="d06">
+  <h2>06 — Диаграмма последовательности: Оформление заказа <span class="badge new">новая</span></h2>
+  <p class="desc">Gateway → Auth → Order → Inventory → Discount → Kafka → завершение. Формат: A4 portrait.</p>
+  <img src="c06_sequence_order.png" alt="Последовательность заказа">
+</div>
+
+<div class="section" id="d07">
+  <h2>07 — ER-диаграмма <span class="badge new">новая</span></h2>
+  <p class="desc">Основные сущности: Product (SINGLE_TABLE), FreshnessCalendar, Order, OrderItem, Bouquet, Employee, User, Discount. Формат: A4 landscape.</p>
+  <img src="c07_er_diagram.png" alt="ER-диаграмма">
+</div>
+
+<div class="section" id="d08">
+  <h2>08 — Диаграмма состояний: Жизненный цикл заказа <span class="badge new">новая</span></h2>
+  <p class="desc">NEW → IN_PROGRESS → READY → COMPLETED / CANCELLED. Формат: A4 portrait.</p>
+  <img src="c08_state_order.png" alt="Состояния заказа">
+</div>
+
+<div class="section" id="d09">
+  <h2>09 — Диаграмма развёртывания <span class="badge new">новая</span></h2>
+  <p class="desc">Docker Compose: все 14+ контейнеров, порты, volumes, network. Формат: A4 landscape.</p>
+  <img src="c09_deployment_diagram.png" alt="Развёртывание">
+</div>
+
+<div class="section" id="d10">
+  <h2>10 — Диаграмма последовательности: JWT-аутентификация <span class="badge new">новая</span></h2>
+  <p class="desc">Вход → access+refresh token → валидация каждого запроса → обновление → logout. Формат: A4 portrait.</p>
+  <img src="c10_sequence_auth.png" alt="Аутентификация">
+</div>
+
+<div class="section" id="d11">
+  <h2>11 — Диаграмма состояний: Жизненный цикл партии (свежесть) <span class="badge new">новая</span></h2>
+  <p class="desc">FRESH→GOOD→FAIR→POOR→CRITICAL→EXPIRED→WRITTEN_OFF. На каждом этапе ML-скидка и Kafka. Формат: A4 portrait.</p>
+  <img src="c11_state_freshness.png" alt="Состояния свежести">
+</div>
+</main>
+</div>
+
+<!-- ════════════════════ TAB 2: BPMN ════════════════════ -->
+<div id="tab-bpmn" class="tab-content">
+<main>
+<div class="a4-note" style="margin-top:20px">
+  <b>BPMN 2.0 — стандарт нотации бизнес-процессов (ISO/IEC 19510).</b>
+  Файлы <code>.bpmn</code> открываются в <b>bpmn.io</b> (бесплатно, в браузере) или <b>Camunda Modeler</b> (бесплатное ПО).
+  Для Word: кнопка «Экспорт PNG» ниже или File → Export As → SVG в Camunda Modeler.
+</div>
+
+<div class="section">
+  <h2>Просмотр BPMN-диаграмм <span class="badge bpmn">BPMN 2.0</span></h2>
+  <p class="desc">Выберите диаграмму для просмотра. Используйте колесо мыши для масштабирования.</p>
+
+  <div class="bpmn-tabs">
+    <button class="bpmn-tab active" onclick="loadBpmn('bpmn_01_stock_replenishment.bpmn',this)">
+      01 · Пополнение склада
+    </button>
+    <button class="bpmn-tab" onclick="loadBpmn('bpmn_02_order_process.bpmn',this)">
+      02 · Оформление заказа
+    </button>
+    <button class="bpmn-tab" onclick="loadBpmn('bpmn_03_bouquet_assembly.bpmn',this)">
+      03 · Сборка букета
+    </button>
+    <button class="bpmn-tab" onclick="loadBpmn('bpmn_04_freshness_ml.bpmn',this)">
+      04 · Свежесть и ML-скидки
+    </button>
+  </div>
+
+  <div class="bpmn-container">
+    <div class="bpmn-canvas" id="bpmnCanvas"></div>
+    <div class="bpmn-nav">
+      <button onclick="viewer.get('canvas').zoom('fit-viewport')">⌖ По размеру</button>
+      <button onclick="viewer.get('canvas').zoom(viewer.get('canvas').zoom() * 1.2)">+ Увеличить</button>
+      <button onclick="viewer.get('canvas').zoom(viewer.get('canvas').zoom() * 0.83)">− Уменьшить</button>
+      <button onclick="exportPng()">⬇ Экспорт PNG</button>
+      <span class="hint">Колесо мыши = масштаб · перетягивание = панорама</span>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>Описание процессов</h2>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px">
+    <div style="background:#f8f9fa;padding:14px;border-radius:6px;font-size:12px">
+      <b>01 — Пополнение склада</b><br>
+      Дорожки: Менеджер | Inventory Service<br>
+      Ключевые элементы: приёмка накладной, сверка, регистрация партии в календаре свежести.
+    </div>
+    <div style="background:#f8f9fa;padding:14px;border-radius:6px;font-size:12px">
+      <b>02 — Оформление заказа</b><br>
+      Дорожки: Менеджер | Order Service<br>
+      Ключевые элементы: проверка наличия товаров, применение промокода, публикация события в Kafka.
+    </div>
+    <div style="background:#f8f9fa;padding:14px;border-radius:6px;font-size:12px">
+      <b>03 — Сборка букета</b><br>
+      Дорожки: Менеджер | Bouquet Service | Флорист<br>
+      Ключевые элементы: резервирование компонентов, сборка, контроль качества, статус READY.
+    </div>
+    <div style="background:#f8f9fa;padding:14px;border-radius:6px;font-size:12px">
+      <b>04 — Управление свежестью и ML-скидками</b><br>
+      Дорожки: Планировщик | Inventory Service | ML-сервис<br>
+      Ключевые элементы: расчёт % свежести, запрос к ML, обновление скидки, список на списание.
+    </div>
+  </div>
+</div>
+</main>
+</div>
+
+<footer>LAVANDA ERP · PlantUML v1.2024.3 · BPMN 2.0 · Для пояснительной записки</footer>
+
+<script>
+// ─── Tab switching ────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'bpmn' && !viewer._loaded) {
+    loadBpmn('bpmn_01_stock_replenishment.bpmn', document.querySelector('.bpmn-tab'));
+  }
+}
+
+// ─── BPMN Viewer ─────────────────────────────────────────────────
+const viewer = new BpmnJS({ container: '#bpmnCanvas' });
+viewer._loaded = false;
+let currentFile = '';
+
+async function loadBpmn(file, btn) {
+  // Update tab buttons
+  document.querySelectorAll('.bpmn-tab').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  currentFile = file;
+
+  try {
+    const resp = await fetch(file);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const xml = await resp.text();
+    await viewer.importXML(xml);
+    viewer.get('canvas').zoom('fit-viewport');
+    viewer._loaded = true;
+  } catch (e) {
+    document.getElementById('bpmnCanvas').innerHTML =
+      `<div style="padding:40px;color:#e74c3c;font-size:13px">
+        <b>Ошибка загрузки:</b> ${e.message}<br><br>
+        Убедитесь, что файл открыт через HTTP-сервер, а не file://.<br>
+        <b>Запустите:</b> <code>python -m http.server 8888</code> в папке <code>docs/diagrams/</code>,<br>
+        затем откройте <a href="http://localhost:8888">http://localhost:8888</a>
+      </div>`;
+  }
+}
+
+// ─── Export PNG ───────────────────────────────────────────────────
+async function exportPng() {
+  try {
+    const { svg } = await viewer.saveSVG();
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    const blob = new Blob([svg], {type: 'image/svg+xml'});
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      canvas.width = img.width * 2;
+      canvas.height = img.height * 2;
+      ctx.scale(2, 2);
+      ctx.drawImage(img, 0, 0);
+      const a = document.createElement('a');
+      a.download = currentFile.replace('.bpmn', '.png');
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  } catch(e) {
+    alert('Ошибка экспорта: ' + e.message);
+  }
+}
+
+// Auto-load first BPMN when page loads if on bpmn tab
+window.addEventListener('load', () => {
+  // BPMN loads on tab click only (to avoid CORS on file://)
+});
+</script>
+</body>
+</html>

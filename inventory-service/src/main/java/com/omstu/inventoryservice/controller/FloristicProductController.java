@@ -1,6 +1,7 @@
 package com.omstu.inventoryservice.controller;
 
 import com.omstu.inventoryservice.dto.EffectivePriceDto;
+import com.omstu.inventoryservice.dto.FefoAllocationPlanDto;
 import com.omstu.inventoryservice.dto.FloristicProductDto;
 import com.omstu.inventoryservice.model.MeasurementUnit;
 import com.omstu.inventoryservice.model.Season;
@@ -102,6 +103,13 @@ public class FloristicProductController {
     @GetMapping("/{id}/effective-price")
     public ResponseEntity<EffectivePriceDto> getEffectivePrice(@PathVariable Long id) {
         return ResponseEntity.ok(floristicProductService.getEffectivePrice(id));
+    }
+
+    @GetMapping("/{id}/fefo-plan")
+    public ResponseEntity<FefoAllocationPlanDto> getFefoPlan(
+            @PathVariable Long id,
+            @RequestParam Integer quantity) {
+        return ResponseEntity.ok(floristicProductService.getFefoAllocationPlan(id, quantity));
     }
 
     @PatchMapping("/{id}/discount")

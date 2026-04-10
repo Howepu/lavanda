@@ -182,3 +182,67 @@ export function useOrderMutations() {
     deleteOrder,
   }
 }
+
+// ==================== Shift Hooks ====================
+export function useCurrentShift() {
+  const [data, setData] = useState<import('@/lib/api/types').ShiftDto | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<Error | null>(null)
+
+  const fetchData = useCallback(async () => {
+    try {
+      setLoading(true)
+      const result = await ordersApi.getCurrentShift()
+      setData(result)
+    } catch (err: any) {
+      if (err.status !== 404) {
+        setError(err instanceof Error ? err : new Error('Failed to fetch current shift'))
+      } else {
+        setData(null)
+      }
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  return { data, loading, error, refetch: fetchData }
+}
+
+export function useShiftMutations(onSuccess?: () => void) {
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<Error | null>(null)
+
+  const openShift = async () => {
+    try {
+      setLoading(true)
+      const result = await ordersApi.openShift()
+      onSuccess?.()
+      return result
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error('Failed to open shift'))
+      return null
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const closeShift = async () => {
+    try {
+      setLoading(true)
+      const result = await ordersApi.closeShift()
+      onSuccess?.()
+      return result
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error('Failed to close shift'))
+      return null
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return { loading, error, openShift, closeShift }
+}

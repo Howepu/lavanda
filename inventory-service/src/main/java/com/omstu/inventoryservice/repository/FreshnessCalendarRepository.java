@@ -40,6 +40,12 @@ public interface FreshnessCalendarRepository extends JpaRepository<FreshnessCale
     List<FreshnessCalendar> findByStatusIn(@Param("statuses") List<FreshnessStatus> statuses);
 
     /**
+     * Сумма quantity по всем непроданным партиям данного цветка.
+     */
+    @Query("SELECT COALESCE(SUM(fc.quantity), 0) FROM FreshnessCalendar fc WHERE fc.flowerId = :flowerId AND fc.isSold = false")
+    int sumQuantityByFlowerIdAndIsSoldFalse(@Param("flowerId") Long flowerId);
+
+    /**
      * Возвращает все завершённые партии (проданные, списанные, просроченные) —
      * обучающие данные для ML-модели.
      * Критерий: isSold = true ИЛИ expiryDate < сейчас.

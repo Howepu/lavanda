@@ -6,7 +6,7 @@ echo ═════════════════════════
 echo.
 
 echo [1/3] Сборка всех Java-сервисов (Maven)...
-call mvn clean package -DskipTests -B -q
+call mvnw.cmd clean package -DskipTests -B -q
 if %ERRORLEVEL% neq 0 (
     echo ОШИБКА: Maven-сборка не удалась!
     exit /b 1

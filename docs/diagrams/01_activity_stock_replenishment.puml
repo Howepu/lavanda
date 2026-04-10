@@ -1,0 +1,48 @@
+@startuml 01_activity_stock_replenishment
+!theme plain
+skinparam defaultFontSize 13
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam activityBorderColor #2C3E50
+skinparam activityBackgroundColor #FDFEFE
+skinparam activityDiamondBackgroundColor #F8C471
+skinparam activityDiamondBorderColor #E67E22
+skinparam activityStartColor #1ABC9C
+skinparam activityEndColor #E74C3C
+skinparam swimlaneBorderColor #2C3E50
+skinparam swimlaneTitleFontSize 13
+skinparam swimlaneTitleFontStyle bold
+
+title <b>Пополнение склада</b>\nДиаграмма активности
+
+|#DDEEFF|Поставщик|
+start
+:Формирование накладной\n(наименование, кол-во, цена);
+:Передача накладной\nменеджеру магазина;
+
+|#DDFFF0|Менеджер|
+:Получение накладной\nот поставщика;
+:Сверка физического товара\nс данными накладной;
+if (Есть расхождение\nв количестве/качестве?) then (да)
+  :Составить акт\nрасхождения;
+  |#DDEEFF|Поставщик|
+  :Скорректировать\nнакладную;
+  |#DDFFF0|Менеджер|
+endif
+:Создать запись приёмки\nв системе;
+
+|#FFE8D0|Система (Inventory Service)|
+if (Товар найден\nв каталоге?) then (нет)
+  :Создать новую карточку\nтовара в каталоге;
+else (да)
+  :Обновить остаток\nна складе;
+endif
+:Зарегистрировать партию\nв календаре свежести;\
+:Рассчитать дату\nистечения срока годности;
+:Сформировать документ\nо приёмке товара;
+:Отправить уведомление\nменеджеру об успешной приёмке;
+
+|#DDFFF0|Менеджер|
+:Подтвердить приёмку\nи разместить товар;
+stop
+@enduml

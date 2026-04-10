@@ -1,0 +1,91 @@
+@startuml c04_component_diagram
+!theme plain
+skinparam defaultFontSize 11
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam rectangleBorderColor #2C3E50
+skinparam componentBorderColor #2C3E50
+skinparam componentBackgroundColor #EAF2FB
+skinparam databaseBorderColor #2C3E50
+skinparam databaseBackgroundColor #EAF2FB
+skinparam queueBorderColor #2C3E50
+skinparam queueBackgroundColor #EAF2FB
+skinparam storageBorderColor #2C3E50
+skinparam storageBackgroundColor #EAF2FB
+skinparam arrowColor #2C3E50
+skinparam ArrowFontSize 10
+skinparam linetype ortho
+
+scale max 1050 width
+title <b>Диаграмма компонентов — LAVANDA ERP</b>
+
+actor ":Пользователь" as U
+
+rectangle "Представление" {
+  [Frontend\nNext.js :3000] as FE
+}
+
+rectangle "Шлюз" {
+  [API Gateway\n:8080\nJWT · Rate Limit] as GW
+}
+
+rectangle "Микросервисы" {
+  [Auth :8086] as AUTH
+  [Order :8081] as ORD
+  [Inventory :8082] as INV
+  [Employee :8083] as EMP
+  [Discount :8084] as DISC
+  [Bouquet :8085] as BQ
+  [Forecast :8090\n(Python)] as FC
+}
+
+rectangle "Инфраструктура" {
+  database "PostgreSQL\n7 БД" as PG
+  queue "Kafka" as KF
+  database "Redis" as RD
+  storage "MinIO" as MN
+}
+
+rectangle "Мониторинг" {
+  [Prometheus] as PR
+  [Grafana] as GR
+}
+
+U --> FE
+FE --> GW
+
+GW --> AUTH
+GW --> ORD
+GW --> INV
+GW --> EMP
+GW --> DISC
+GW --> BQ
+GW --> FC
+
+AUTH --> PG
+AUTH --> RD
+
+ORD --> PG
+ORD --> KF
+
+INV --> PG
+INV --> KF
+INV --> RD
+INV --> MN
+INV --> FC
+
+EMP --> PG
+
+DISC --> PG
+DISC --> KF
+
+BQ --> PG
+BQ --> KF
+BQ --> RD
+BQ -right-> INV : REST
+
+GR --> PR
+PR --> GW
+PR --> ORD
+PR --> INV
+@enduml

@@ -1,0 +1,56 @@
+@startuml c06_sequence_order
+!theme plain
+skinparam defaultFontSize 10
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam sequenceArrowColor #2C3E50
+skinparam sequenceLifeLineBorderColor #7F8C8D
+skinparam sequenceParticipantBorderColor #2C3E50
+skinparam sequenceParticipantBackgroundColor #EAF2FB
+skinparam responseMessageBelowArrow true
+
+scale max 760 width
+title <b>Последовательность: Оформление заказа</b>
+
+participant "Менеджер" as M
+participant "Gateway\n:8080" as GW
+participant "Auth\n:8086" as AU
+participant "Order\n:8081" as OR
+participant "Inventory\n:8082" as IN
+participant "Discount\n:8084" as DS
+participant "Kafka" as KF
+database "PostgreSQL" as PG
+
+M -> GW : POST /orders [JWT]
+GW -> AU : validateToken(jwt)
+AU --> GW : userId, role
+
+GW -> OR : POST /order-service/orders
+
+loop Каждая позиция заказа
+  OR -> IN : GET /products/{id}
+  IN -> PG : SELECT product
+  PG --> IN : Product(qty, price)
+  IN --> OR : ProductDTO
+end
+
+alt промокод указан
+  OR -> DS : validate /discounts/{code}
+  DS --> OR : DiscountDTO
+  OR -> OR : пересчитать finalAmount
+end
+
+OR -> PG : INSERT orders + order_items
+OR -> KF : order.created
+KF --> IN : резервировать остатки [async]
+OR --> GW : 201 { orderId, finalAmount }
+GW --> M : 201 Created
+
+== Выдача заказа ==
+M -> GW : PATCH /orders/{id}/status\n{COMPLETED}
+GW -> OR : обновить статус
+OR -> PG : UPDATE status=COMPLETED
+OR -> KF : order.completed
+KF --> IN : списать со склада [async]
+OR --> M : 200 OK
+@enduml

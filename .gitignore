@@ -45,6 +45,14 @@ logs/
 front_lavanda/.next/
 front_lavanda/node_modules/
 
+### Python ###
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
 ### Misc ###
+.env
 check-html.bat
 check-server.bat

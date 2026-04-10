@@ -35,6 +35,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final OrderEventPublisher eventPublisher;
     private final WebSocketNotificationService wsNotificationService;
+    private final com.omstu.lavanda.order.service.shift.ShiftService shiftService;
 
     @Override
     @Transactional
@@ -56,6 +57,15 @@ public class OrderServiceImpl implements OrderService {
         order.calculateTotalAmount();
         
         Order savedOrder = orderRepository.save(order);
+        try {
+            com.omstu.lavanda.order.dto.shift.ShiftDto shift = shiftService.getCurrentShift();
+            if (shift.isOpen()) {
+                boolean isCash = "CASH".equalsIgnoreCase(order.getPaymentMethod());
+                shiftService.incrementSales(shift.getId(), savedOrder.getFinalAmount(), isCash);
+            }
+        } catch (Exception e) {
+            log.error("Failed to increment shift sales", e);
+        }
         log.info("Заказ создан с ID: {} и номером: {}", savedOrder.getId(), savedOrder.getOrderNumber());
         
         // Публикуем событие создания заказа в Kafka

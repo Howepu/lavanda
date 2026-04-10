@@ -1,0 +1,63 @@
+@startuml c10_sequence_auth
+!theme plain
+skinparam defaultFontSize 10
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam sequenceArrowColor #2C3E50
+skinparam sequenceLifeLineBorderColor #7F8C8D
+skinparam sequenceParticipantBorderColor #2C3E50
+skinparam sequenceParticipantBackgroundColor #EAF2FB
+skinparam responseMessageBelowArrow true
+
+scale max 740 width
+title <b>Последовательность: Аутентификация JWT</b>
+
+participant "Менеджер" as M
+participant "Frontend" as FE
+participant "Gateway" as GW
+participant "Auth\n:8086" as AU
+database "PostgreSQL" as PG
+database "Redis" as RD
+
+== Вход ==
+M -> FE : логин / пароль
+FE -> GW : POST /auth/login
+GW -> AU : POST /auth/login (без JWT)
+AU -> PG : SELECT user WHERE username=?
+PG --> AU : User { hash, role }
+AU -> AU : BCrypt.verify()
+
+alt успех
+  AU -> AU : генерировать JWT (1h)\n+ refreshToken (30d)
+  AU -> RD : SET refresh:{userId}=token EX 30d
+  AU --> FE : 200 { accessToken, refreshToken }
+  FE -> FE : сохранить в localStorage
+else ошибка
+  AU --> FE : 401 Unauthorized
+end
+
+== Запрос к API ==
+M -> GW : GET /orders [Bearer JWT]
+GW -> AU : POST /auth/validate {token}
+AU -> AU : verify(signature, expiry)
+
+alt токен валиден
+  AU --> GW : 200 { userId, role }
+  GW -> GW : добавить X-User-Id, X-User-Role
+  GW --> M : данные заказов
+else токен истёк
+  AU --> GW : 401
+  GW --> FE : 401
+  FE -> GW : POST /auth/refresh {refreshToken}
+  GW -> AU : обновить токен
+  AU -> RD : GET refresh:{userId}
+  RD --> AU : токен
+  AU --> FE : 200 { newAccessToken }
+end
+
+== Выход ==
+M -> GW : POST /auth/logout [JWT]
+GW -> AU : logout
+AU -> RD : DEL refresh:{userId}
+AU --> M : 200 OK
+@enduml

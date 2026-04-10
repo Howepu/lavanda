@@ -152,6 +152,7 @@ export default function ProductsPage() {
   const [page, setPage] = useState(0)
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCategory, setSelectedCategory] = useState<string>("all")
+  const [dialogTab, setDialogTab] = useState<"basic" | "ingredients">("ingredients")
 
   // Form state
   const [newProductData, setNewProductData] = useState<CreateBouquetTemplateRequest>({
@@ -380,7 +381,10 @@ export default function ProductsPage() {
                   <RefreshCw className={`h-4 w-4 mr-2 ${templatesLoading ? 'animate-spin' : ''}`} />
                   Обновить
                 </Button>
-                <Button onClick={() => setIsNewProductOpen(true)}>
+                  <Button onClick={() => {
+                    setDialogTab("ingredients")
+                    setIsNewProductOpen(true)
+                  }}>
                   <Plus className="h-4 w-4 mr-2" />
                   Добавить букет
                 </Button>
@@ -552,18 +556,26 @@ export default function ProductsPage() {
       </div>
 
       {/* New Product Dialog */}
-      <Dialog open={isNewProductOpen} onOpenChange={setIsNewProductOpen}>
+      <Dialog
+        open={isNewProductOpen}
+        onOpenChange={(open) => {
+          setIsNewProductOpen(open)
+          if (!open) {
+            setDialogTab("ingredients")
+          }
+        }}
+      >
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Добавить новый букет</DialogTitle>
             <DialogDescription>Создайте новый шаблон букета с рецептурой</DialogDescription>
           </DialogHeader>
 
-          <Tabs defaultValue="basic" className="w-full">
+          <Tabs value={dialogTab} onValueChange={(value) => setDialogTab(value as "basic" | "ingredients")} className="w-full">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="basic">Основная информация</TabsTrigger>
               <TabsTrigger value="ingredients">
-                Состав ({newProductData.ingredients?.length || 0})
+                Состав и рецептура ({newProductData.ingredients?.length || 0})
               </TabsTrigger>
             </TabsList>
 

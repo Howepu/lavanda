@@ -1,0 +1,76 @@
+@startuml c09_deployment_diagram
+!theme plain
+skinparam defaultFontSize 10
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam nodeBorderColor #2C3E50
+skinparam nodeBackgroundColor #EAF2FB
+skinparam componentBorderColor #7F8C8D
+skinparam componentBackgroundColor #FDFEFE
+skinparam databaseBorderColor #2C3E50
+skinparam databaseBackgroundColor #EAF2FB
+skinparam queueBorderColor #2C3E50
+skinparam queueBackgroundColor #EAF2FB
+skinparam storageBorderColor #2C3E50
+skinparam storageBackgroundColor #EAF2FB
+skinparam arrowColor #2C3E50
+skinparam linetype ortho
+
+title <b>Диаграмма развёртывания — Docker Compose</b>
+
+actor ":Браузер" as BR
+
+node "Docker Host" {
+  node "lavanda-network" {
+
+    [Frontend :3000\nNext.js] as FE #D6EAF8
+    [Gateway :8080\nSpring Cloud] as GW #D6EAF8
+
+    node "Java-сервисы" {
+      [Auth :8086] as AU
+      [Order :8081] as OR
+      [Inventory :8082] as IV
+      [Employee :8083] as EM
+      [Discount :8084] as DC
+      [Bouquet :8085] as BQ
+    }
+
+    [Forecast :8090\nPython/FastAPI] as FC
+
+    database "PostgreSQL :5433\n7 баз данных" as PG
+    queue "Kafka :9092\n(KRaft)" as KF
+    database "Redis :6379" as RD
+    storage "MinIO :9000" as MN
+    [Prometheus :9090] as PR
+    [Grafana :3001] as GR
+  }
+}
+
+BR --> FE : HTTP
+FE --> GW : REST
+GW --> AU
+GW --> OR
+GW --> IV
+GW --> EM
+GW --> DC
+GW --> BQ
+GW --> FC
+
+AU --> PG
+AU --> RD
+OR --> PG
+OR --> KF
+IV --> PG
+IV --> KF
+IV --> RD
+IV --> MN
+IV --> FC
+EM --> PG
+DC --> PG
+DC --> KF
+BQ --> PG
+BQ --> KF
+BQ --> RD
+PR --> GW
+GR --> PR
+@enduml

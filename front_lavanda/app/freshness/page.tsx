@@ -1,6 +1,6 @@
-"use client"
+  "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { AlertTriangle, TrendingDown, Trash2, Package, Clock, DollarSign, RefreshCw, Tag, Loader2, Brain, Sparkles } from "lucide-react"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
@@ -140,7 +140,19 @@ export default function FreshnessCalendar() {
     }
   }
 
-  if (loading || statsLoading) {
+  // Спиннер теперь гарантированно показывается ТОЛЬКО один раз при первой загрузке страницы,
+  // чтобы интерфейс не пропадал и скролл не сбрасывался.
+  const [initialLoadDone, setInitialLoadDone] = useState(false);
+  useEffect(() => {
+    if (!loading && !statsLoading) {
+      setInitialLoadDone(true);
+    }
+  }, [loading, statsLoading]);
+
+  // Показывать лоадер только если первичное скачивание еще не завершено
+  const showLoader = !initialLoadDone && (loading || statsLoading);
+
+  if (showLoader) {
     return (
       <div className="flex min-h-screen bg-background">
         <DashboardSidebar />
@@ -197,9 +209,14 @@ export default function FreshnessCalendar() {
               <p className="text-gray-600">Отслеживание жизненного цикла и срока годности цветов</p>
             </div>
             <Button 
-              variant="outline" 
+              type="button"
+              variant="outline"
               size="sm" 
-              onClick={() => { refetch(); refetchStats(); }}
+              onClick={(e) => { 
+                e.preventDefault();
+                refetch(); 
+                refetchStats(); 
+              }}
               className="gap-2"
             >
               <RefreshCw className="h-4 w-4" />
@@ -348,7 +365,7 @@ export default function FreshnessCalendar() {
                                   const freshness = item.freshnessPercentage || 0
                                   const freshnessColor = freshness > 70 ? 'text-green-700' : freshness > 40 ? 'text-yellow-700' : freshness > 10 ? 'text-orange-700' : 'text-red-700'
                                   return (
-                                    <tr key={item.id} className="border-b last:border-0 hover:bg-muted/20">
+                                    <tr key={item.id || item.batchNumber} className="border-b last:border-0 hover:bg-muted/20">
                                       <td className="p-2 font-mono text-xs">{item.batchNumber}</td>
                                       <td className="p-2">{item.quantity} шт</td>
                                       <td className="p-2">{new Date(item.deliveryDate).toLocaleDateString("ru-RU")}</td>
@@ -372,11 +389,16 @@ export default function FreshnessCalendar() {
                                       <td className="p-2">
                                         {item.freshnessStatus === "EXPIRED" ? (
                                           <Button
-                                            onClick={() => handleWriteOff(item.id!, item.flowerName || '')}
-                                            disabled={mutationLoading}
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.preventDefault();
+                                              if (mutationLoading) return;
+                                              handleWriteOff(item.id!, item.flowerName || '');
+                                            }}
+                                            data-disabled={mutationLoading}
                                             size="sm"
                                             variant="outline"
-                                            className="h-7 text-xs text-red-700 border-red-300 hover:bg-red-100"
+                                            className={`h-7 text-xs text-red-700 border-red-300 ${mutationLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-100'}`}
                                           >
                                             <Trash2 className="h-3 w-3 mr-1" />
                                             Списать
@@ -384,20 +406,30 @@ export default function FreshnessCalendar() {
                                         ) : (
                                           <div className="flex gap-1">
                                             <Button
-                                              onClick={() => handleApplyDiscount(item.id!, item.flowerName || '')}
-                                              disabled={mutationLoading}
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.preventDefault();
+                                                if (mutationLoading) return;
+                                                handleApplyDiscount(item.id!, item.flowerName || '');
+                                              }}
+                                              data-disabled={mutationLoading}
                                               size="sm"
                                               variant="outline"
-                                              className="h-7 text-xs"
+                                              className={`h-7 text-xs ${mutationLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
                                             >
                                               <Tag className="h-3 w-3 mr-1" />
                                               {item.recommendedDiscount || 0}%
                                             </Button>
                                             <Button
-                                              onClick={() => handleApplyMlDiscount(item.id!, item.flowerName || '')}
-                                              disabled={mutationLoading}
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.preventDefault();
+                                                if (mutationLoading) return;
+                                                handleApplyMlDiscount(item.id!, item.flowerName || '');
+                                              }}
+                                              data-disabled={mutationLoading}
                                               size="sm"
-                                              className="h-7 text-xs bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+                                              className={`h-7 text-xs ${mutationLoading ? 'opacity-50 cursor-not-allowed' : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white'}`}
                                             >
                                               <Sparkles className="h-3 w-3 mr-1" />
                                               ML
@@ -465,11 +497,16 @@ export default function FreshnessCalendar() {
                               {getStatusText(item.freshnessStatus)}
                             </Badge>
                             <Button
-                              onClick={() => handleWriteOff(item.id!, item.flowerName || '')}
-                              disabled={mutationLoading}
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                if (mutationLoading) return;
+                                handleWriteOff(item.id!, item.flowerName || '');
+                              }}
+                              data-disabled={mutationLoading}
                               size="sm"
                               variant="outline"
-                              className="h-7 text-xs text-red-700 border-red-300 hover:bg-red-100"
+                              className={`h-7 text-xs text-red-700 border-red-300 ${mutationLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-100'}`}
                             >
                               <Trash2 className="h-3 w-3 mr-1" />
                               Списать

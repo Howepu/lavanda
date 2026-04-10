@@ -1,0 +1,67 @@
+@startuml c13_activity_auth
+!theme plain
+scale 0.91
+skinparam defaultFontSize 11
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam activityBorderColor #000000
+skinparam activityBackgroundColor #FFFFFF
+skinparam activityDiamondBackgroundColor #FFFFFF
+skinparam activityDiamondBorderColor #000000
+skinparam activityStartColor #000000
+skinparam activityEndColor #000000
+skinparam activityBarColor #000000
+skinparam swimlaneBorderColor #000000
+skinparam swimlaneTitleFontSize 11
+skinparam swimlaneTitleFontStyle bold
+
+title <b>Аутентификация и авторизация пользователя</b>
+
+|Пользователь|
+start
+:Ввести логин\nи пароль;
+
+|Auth Service|
+:Найти пользователя\nв базе данных;
+split
+  ->[Пользователь существует?] нет;
+  :Вернуть ошибку\n«Неверный логин»;
+  |Пользователь|
+  :Повторить ввод;
+  |Auth Service|
+split again
+  ->да;
+end split
+:Проверить пароль\n(BCrypt.verify);
+split
+  ->[Пароль верный?] нет;
+  :Вернуть ошибку\n«Неверный пароль»;
+  |Пользователь|
+  :Повторить ввод;
+  |Auth Service|
+split again
+  ->да;
+end split
+:Сгенерировать\naccessToken (1 час);
+:Сгенерировать\nrefreshToken (30 дней);
+
+|Redis|
+:Сохранить refreshToken\n(SET refresh:{userId});
+
+|Auth Service|
+:Вернуть токены\nпользователю;
+
+|Пользователь|
+:Сохранить токены\nв localStorage;
+:Перейти в\nрабочий кабинет;
+
+note right
+  При каждом запросе:
+  Gateway → Auth Service
+  проверяет accessToken.
+  Если истёк — обновить
+  через refreshToken.
+end note
+
+stop
+@enduml

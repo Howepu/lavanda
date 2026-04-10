@@ -84,6 +84,19 @@ spring:
                 redis-rate-limiter.requestedTokens: 1
                 key-resolver: "#{@ipKeyResolver}"
 
+        - id: shifts-service
+          uri: http://${ORDER_HOST:localhost}:8081
+          predicates:
+            - Path=/api/shifts/**,/api/shifts
+          filters:
+            - RewritePath=/api/shifts(?<segment>/?.*), /order-service/api/shifts${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
         # ══════════════════════════════════════
         # WEBSOCKET (order-service, порт 8081)
         # ══════════════════════════════════════
@@ -347,6 +360,12 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://${ZIPKIN_HOST:localhost}:9411/api/v2/spans
 
 # ─── Информация о приложении ───
 info:

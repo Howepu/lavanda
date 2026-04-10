@@ -1,0 +1,53 @@
+@startuml c01_activity_stock_replenishment
+!theme plain
+scale max 780 width
+skinparam defaultFontSize 11
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam activityBorderColor #000000
+skinparam activityBackgroundColor #FFFFFF
+skinparam activityDiamondBackgroundColor #FFFFFF
+skinparam activityDiamondBorderColor #000000
+skinparam activityStartColor #000000
+skinparam activityEndColor #000000
+skinparam activityBarColor #000000
+skinparam swimlaneBorderColor #000000
+skinparam swimlaneTitleFontSize 11
+skinparam swimlaneTitleFontStyle bold
+
+title <b>Пополнение склада</b>
+
+|Поставщик|
+start
+:Сформировать\nнакладную;
+:Передать\nменеджеру;
+
+|Менеджер|
+:Принять и\nсверить товар;
+split
+  ->[Расхождения?] да;
+  :Составить акт\nрасхождений;
+  |Поставщик|
+  :Скорректировать\nнакладную;
+  |Менеджер|
+split again
+  ->нет;
+end split
+:Внести данные\nо поставке;
+
+|Система|
+split
+  ->[Товар в каталоге?] нет;
+  :Создать карточку\nтовара;
+split again
+  ->да;
+  :Обновить\nостаток;
+end split
+:Записать партию\nв календарь свежести;
+:Рассчитать срок\nгодности;
+:Уведомить\nменеджера;
+
+|Менеджер|
+:Подтвердить\nприёмку;
+stop
+@enduml

@@ -1,0 +1,63 @@
+@startuml 03_activity_bouquet_assembly
+!theme plain
+skinparam defaultFontSize 13
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam activityBorderColor #2C3E50
+skinparam activityBackgroundColor #FDFEFE
+skinparam activityDiamondBackgroundColor #F8C471
+skinparam activityDiamondBorderColor #E67E22
+skinparam activityStartColor #1ABC9C
+skinparam activityEndColor #E74C3C
+skinparam swimlaneBorderColor #2C3E50
+skinparam swimlaneTitleFontStyle bold
+
+title <b>Сборка букета</b>\nДиаграмма активности
+
+|#DDFFF0|Менеджер|
+start
+:Получить заказ\nна сборку букета;
+if (Заказ по готовому\nшаблону?) then (да)
+  :Выбрать шаблон\nиз каталога;
+else (нет)
+  :Указать состав букета\nвручную (ингредиенты,\nколичество, упаковка);
+endif
+
+|#DDEEFF|Сервис букетов (Bouquet)|
+:Проверить наличие\nвсех компонентов\nна складе;
+if (Все компоненты\nдоступны?) then (нет)
+  :Уведомить менеджера\nоб отсутствии позиций;
+  |#DDFFF0|Менеджер|
+  :Скорректировать\nсостав или перенести заказ;
+  |#DDEEFF|Сервис букетов (Bouquet)|
+else (да)
+endif
+:Зарезервировать\nкомпоненты на складе;
+:Создать запись букета\nсо статусом IN_PROGRESS;
+:Опубликовать событие\n<b>bouquet.created</b> → Kafka;
+
+|#FFE8CC|Флорист|
+:Получить задание\nна сборку;
+:Подготовить цветы\n(обрезка стеблей,\nобработка);
+:Собрать букет\nпо составу;
+:Упаковать\nбукет;
+if (Качество\nсоответствует?) then (нет)
+  :Сообщить о браке;
+  |#DDEEFF|Сервис букетов (Bouquet)|
+  :Создать заявку\nна замену компонентов;
+  |#FFE8CC|Флорист|
+  :Переделать\nбукет;
+else (да)
+endif
+:Отметить готовность\nбукета;
+
+|#DDEEFF|Сервис букетов (Bouquet)|
+:Обновить статус\nна READY;
+:Списать использованные\nкомпоненты со склада;
+:Рассчитать итоговую\nстоимость букета;
+:Опубликовать событие\n<b>bouquet.ready</b> → Kafka;
+
+|#DDFFF0|Менеджер|
+:Передать букет\nклиенту / на доставку;
+stop
+@enduml

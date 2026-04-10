@@ -1,6 +1,7 @@
 package com.omstu.bouquetservice.controller;
 
 import com.omstu.bouquetservice.dto.BouquetTemplateDto;
+import com.omstu.bouquetservice.dto.BouquetFefoPreviewDto;
 import com.omstu.bouquetservice.dto.CreateBouquetTemplateRequest;
 import com.omstu.bouquetservice.dto.RecalculatedPriceDto;
 import com.omstu.bouquetservice.service.BouquetTemplateService;
@@ -62,6 +63,12 @@ public class BouquetTemplateController {
     @Operation(summary = "Получить шаблон по артикулу")
     public ResponseEntity<BouquetTemplateDto> getTemplateByArticle(@PathVariable String articleNumber) {
         return ResponseEntity.ok(templateService.getTemplateByArticle(articleNumber));
+    }
+
+    @GetMapping("/{id}/fefo-preview")
+    @Operation(summary = "Получить FEFO-превью шаблона букета")
+    public ResponseEntity<BouquetFefoPreviewDto> getFefoPreview(@PathVariable Long id) {
+        return ResponseEntity.ok(templateService.getFefoPreview(id));
     }
 
     @GetMapping("/top-selling")

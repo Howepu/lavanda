@@ -131,3 +131,24 @@ export async function deleteOrder(id: number): Promise<void> {
     method: 'DELETE',
   })
 }
+
+export async function getCurrentShift(): Promise<import('./types').ShiftDto | null> {
+  try {
+    return await apiFetch<import('./types').ShiftDto>(buildApiUrl(BASE_URL, '/api/shifts/current'))
+  } catch (err: any) {
+    if (err.message && err.message.includes('404')) return null
+    throw err
+  }
+}
+
+export async function openShift(): Promise<import('./types').ShiftDto> {
+  return await apiFetch<import('./types').ShiftDto>(buildApiUrl(BASE_URL, '/api/shifts/open'), { method: 'POST' })
+}
+
+export async function closeShift(): Promise<import('./types').ShiftDto> {
+  return await apiFetch<import('./types').ShiftDto>(buildApiUrl(BASE_URL, '/api/shifts/close'), { method: 'POST' })
+}
+
+export async function getXReport(): Promise<import('./types').ShiftDto> {
+  return await apiFetch<import('./types').ShiftDto>(buildApiUrl(BASE_URL, '/api/shifts/reports/x'))
+}

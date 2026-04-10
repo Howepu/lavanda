@@ -1,0 +1,69 @@
+@startuml c05_usecase_diagram
+!theme plain
+skinparam defaultFontSize 11
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam usecaseBorderColor #2C3E50
+skinparam usecaseBackgroundColor #EAF2FB
+skinparam actorBorderColor #2C3E50
+skinparam rectangleBorderColor #7F8C8D
+skinparam arrowColor #2C3E50
+left to right direction
+
+scale 0.92
+title <b>Диаграмма вариантов использования</b>
+
+actor "Менеджер" as M
+actor "Флорист" as F
+actor "Администратор" as A
+actor "Планировщик" as S
+
+rectangle "Заказы и продажи" {
+  usecase "Оформить заказ (POS)" as UC1
+  usecase "Применить скидку" as UC2
+  usecase "Просмотреть аналитику" as UC3
+}
+
+rectangle "Склад и свежесть" {
+  usecase "Приём товара" as UC4
+  usecase "Просмотр каталога" as UC5
+  usecase "Списать товар" as UC6
+  usecase "Обновить статусы свежести" as UC7
+  usecase "Получить ML-скидку" as UC8
+}
+
+rectangle "Букеты" {
+  usecase "Создать букет" as UC9
+  usecase "Отметить букет готовым" as UC10
+  usecase "Управлять шаблонами" as UC11
+}
+
+rectangle "Персонал и система" {
+  usecase "Управлять сотрудниками" as UC12
+  usecase "Управлять пользователями" as UC13
+  usecase "Войти в систему" as UC14
+}
+
+M --> UC1
+M --> UC2
+M --> UC3
+M --> UC4
+M --> UC5
+M --> UC6
+M --> UC9
+M --> UC14
+
+F --> UC5
+F --> UC10
+F --> UC14
+
+A --> UC11
+A --> UC12
+A --> UC13
+A --> UC14
+
+S --> UC7
+UC7 .> UC8 : <<include>>
+UC1 .> UC2 : <<extend>>
+UC4 .> UC5 : <<include>>
+@enduml

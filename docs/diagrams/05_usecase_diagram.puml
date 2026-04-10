@@ -1,0 +1,105 @@
+@startuml 05_usecase_diagram
+!theme plain
+skinparam defaultFontSize 12
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam usecaseBorderColor #2C3E50
+skinparam usecaseBackgroundColor #EAF2FB
+skinparam actorBorderColor #2C3E50
+skinparam rectangleBorderColor #95A5A6
+skinparam arrowColor #2C3E50
+
+title <b>Диаграмма вариантов использования — LAVANDA ERP</b>
+
+left to right direction
+
+actor "Менеджер" as MGR
+actor "Флорист" as FL
+actor "Администратор" as ADM
+actor "Планировщик\n(Scheduler)" as SCH
+
+rectangle "Управление заказами" {
+  usecase "Создать заказ (POS)" as UC1
+  usecase "Просмотреть заказы" as UC2
+  usecase "Изменить статус заказа" as UC3
+  usecase "Применить скидку\nк заказу" as UC4
+  usecase "Просмотреть аналитику\nпродаж" as UC5
+}
+
+rectangle "Управление складом" {
+  usecase "Приём товара\nот поставщика" as UC6
+  usecase "Просмотр каталога\nи остатков" as UC7
+  usecase "Редактировать карточку\nтовара" as UC8
+  usecase "Загрузить изображение\nтовара (MinIO)" as UC9
+  usecase "Списать товар" as UC10
+}
+
+rectangle "Управление свежестью" {
+  usecase "Просмотреть календарь\nсвежести" as UC11
+  usecase "Получить ML-рекомендацию\nпо скидке" as UC12
+  usecase "Авто-обновление статусов\nсвежести (ежедневно)" as UC13
+}
+
+rectangle "Конструктор букетов" {
+  usecase "Создать букет\nиз шаблона" as UC14
+  usecase "Создать букет\nвручную" as UC15
+  usecase "Управлять шаблонами\nбукетов" as UC16
+  usecase "Отметить букет готовым" as UC17
+}
+
+rectangle "Управление персоналом" {
+  usecase "Добавить / изменить\nсотрудника" as UC18
+  usecase "Назначить флориста\nна заказ" as UC19
+}
+
+rectangle "Управление скидками" {
+  usecase "Создать акцию /\nпромокод" as UC20
+  usecase "Просмотреть\nактивные скидки" as UC21
+}
+
+rectangle "Аутентификация" {
+  usecase "Войти в систему\n(JWT)" as UC22
+  usecase "Управлять\nпользователями" as UC23
+}
+
+' Менеджер
+MGR --> UC1
+MGR --> UC2
+MGR --> UC3
+MGR --> UC4
+MGR --> UC5
+MGR --> UC6
+MGR --> UC7
+MGR --> UC8
+MGR --> UC9
+MGR --> UC10
+MGR --> UC11
+MGR --> UC14
+MGR --> UC15
+MGR --> UC19
+MGR --> UC20
+MGR --> UC21
+MGR --> UC22
+
+' Флорист
+FL --> UC2
+FL --> UC7
+FL --> UC17
+FL --> UC22
+
+' Администратор
+ADM --> UC18
+ADM --> UC23
+ADM --> UC16
+ADM --> UC22
+
+' Scheduler
+SCH --> UC13
+UC13 .> UC12 : <<include>>
+
+' Relations
+UC1 .> UC4 : <<extend>>
+UC6 .> UC11 : <<include>>
+UC14 .> UC16 : <<include>>
+
+@enduml

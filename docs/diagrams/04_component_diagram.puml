@@ -1,0 +1,100 @@
+@startuml 04_component_diagram
+!theme plain
+skinparam defaultFontSize 12
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam componentBorderColor #2C3E50
+skinparam componentBackgroundColor #FDFEFE
+skinparam databaseBorderColor #7F8C8D
+skinparam databaseBackgroundColor #ECF0F1
+skinparam rectangleBorderColor #95A5A6
+skinparam rectangleBackgroundColor #FDFEFE
+skinparam arrowColor #2C3E50
+skinparam ArrowFontSize 11
+skinparam noteBorderColor #F39C12
+skinparam noteBackgroundColor #FEF9E7
+
+title <b>Диаграмма компонентов — LAVANDA ERP</b>\nМикросервисная архитектура
+
+actor "Менеджер / Флорист\n(браузер)" as User
+
+rectangle "Внешний периметр" {
+  [Frontend\nNext.js :3000] as FE #D6EAF8
+}
+
+rectangle "Инфраструктура" {
+  database "PostgreSQL :5433\n7 схем / БД" as PG #D5F5E3
+  queue "Apache Kafka\n(KRaft) :9092" as KAFKA #FDEBD0
+  database "Redis :6379\n(кэш / сессии)" as REDIS #FFF3CD
+  storage "MinIO :9000\n(изображения)" as MINIO #F8F9FA
+}
+
+rectangle "API-слой" {
+  [API Gateway\nSpring Cloud :8080\n— JWT-валидация\n— Rate Limiting\n— Маршрутизация] as GW #D6EAF8
+}
+
+rectangle "Микросервисы" {
+  [Auth Service\n:8086\nJWT + RefreshToken] as AUTH #E8DAEF
+  [Order Service\n:8081\nЗаказы / POS / Аналитика] as ORDER #D5F5E3
+  [Inventory Service\n:8082\nСклад / Свежесть / Каталог] as INV #FDEBD0
+  [Employee Service\n:8083\nСотрудники / Отделы] as EMP #FFF3CD
+  [Discount Service\n:8084\nСкидки / Промокоды] as DISC #FCE4EC
+  [Bouquet Service\n:8085\nКонструктор букетов] as BQ #E1F5FE
+  [Forecast Service\n:8090\nML-прогнозы (Python)] as FC #F3E5F5
+}
+
+rectangle "Мониторинг" {
+  [Prometheus :9090] as PROM #F8F9FA
+  [Grafana :3001] as GRF #F8F9FA
+}
+
+' User flow
+User --> FE : HTTPS
+FE --> GW : REST API
+GW --> AUTH : /auth/**
+GW --> ORDER : /orders/**\n/pos/**
+GW --> INV : /inventory/**\n/products/**
+GW --> EMP : /employees/**
+GW --> DISC : /discounts/**
+GW --> BQ : /bouquets/**
+GW --> FC : /forecast/**
+
+' Auth
+AUTH --> PG : lavanda_auth
+AUTH --> REDIS : refresh tokens
+
+' Order Service
+ORDER --> PG : lavanda_orders
+ORDER --> KAFKA : order.created\norder.updated
+
+' Inventory Service
+INV --> PG : lavanda_inventory
+INV --> KAFKA : stock.updated\ndiscount.updated
+INV --> REDIS : product cache
+INV --> MINIO : product images
+INV --> FC : ML discount request
+
+' Employee Service
+EMP --> PG : lavanda_employees
+
+' Discount Service
+DISC --> PG : lavanda_discounts
+DISC --> KAFKA : discount.applied
+
+' Bouquet Service
+BQ --> PG : lavanda_bouquet
+BQ --> KAFKA : bouquet.created\nbouquet.ready
+BQ --> REDIS : template cache
+BQ --> INV : REST (stock check)
+
+' Kafka consumers
+ORDER <-- KAFKA : bouquet.ready
+DISC <-- KAFKA : order.created
+
+' Monitoring
+PROM --> GW : /actuator/metrics
+PROM --> ORDER
+PROM --> INV
+GRF --> PROM : PromQL
+
+@enduml

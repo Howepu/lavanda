@@ -1,15 +1,15 @@
-
+﻿
 services:
-  # PostgreSQL база данных для всех микросервисов LAVANDA
+  # PostgreSQL Р±Р°Р·Р° РґР°РЅРЅС‹С… РґР»СЏ РІСЃРµС… РјРёРєСЂРѕСЃРµСЂРІРёСЃРѕРІ LAVANDA
   postgres:
     image: postgres:15-alpine
     container_name: lavanda-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: lavanda
-      POSTGRES_USER: lavanda_user
-      POSTGRES_PASSWORD: lavanda_password
-      POSTGRES_MULTIPLE_DATABASES: lavanda_orders,lavanda_inventory,lavanda_finance,lavanda_employees,lavanda_discounts,lavanda_bouquet,lavanda_auth
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_MULTIPLE_DATABASES: ${POSTGRES_MULTIPLE_DATABASES}
     ports:
       - "5433:5432"
     volumes:
@@ -18,18 +18,18 @@ services:
     networks:
       - lavanda-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U lavanda_user -d lavanda"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # Apache Kafka (KRaft) для Event-Driven Architecture (межсервисные события)
+  # Apache Kafka (KRaft) РґР»СЏ Event-Driven Architecture (РјРµР¶СЃРµСЂРІРёСЃРЅС‹Рµ СЃРѕР±С‹С‚РёСЏ)
   kafka:
     image: apache/kafka:3.8.0
     container_name: lavanda-kafka
     restart: unless-stopped
     environment:
-      # KRaft mode (без Zookeeper)
+      # KRaft mode (Р±РµР· Zookeeper)
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
@@ -59,14 +59,14 @@ services:
       timeout: 10s
       retries: 5
 
-  # MinIO — S3-совместимое объектное хранилище для изображений
+  # MinIO вЂ” S3-СЃРѕРІРјРµСЃС‚РёРјРѕРµ РѕР±СЉРµРєС‚РЅРѕРµ С…СЂР°РЅРёР»РёС‰Рµ РґР»СЏ РёР·РѕР±СЂР°Р¶РµРЅРёР№
   minio:
     image: minio/minio:latest
     container_name: lavanda-minio
     restart: unless-stopped
     environment:
-      MINIO_ROOT_USER: lavanda_minio
-      MINIO_ROOT_PASSWORD: lavanda_minio_secret
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     command: server /data --console-address ":9001"
     ports:
       - "9000:9000"
@@ -81,7 +81,7 @@ services:
       timeout: 10s
       retries: 3
 
-  # Redis для кэширования и сессий
+  # Redis РґР»СЏ РєСЌС€РёСЂРѕРІР°РЅРёСЏ Рё СЃРµСЃСЃРёР№
   redis:
     image: redis:7-alpine
     container_name: lavanda-redis
@@ -98,14 +98,14 @@ services:
       timeout: 3s
       retries: 3
 
-  # pgAdmin для управления базой данных (опционально)
+  # pgAdmin РґР»СЏ СѓРїСЂР°РІР»РµРЅРёСЏ Р±Р°Р·РѕР№ РґР°РЅРЅС‹С… (РѕРїС†РёРѕРЅР°Р»СЊРЅРѕ)
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: lavanda-pgadmin
     restart: unless-stopped
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@lavanda.ru
-      PGADMIN_DEFAULT_PASSWORD: admin123
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
     ports:
       - "5050:80"
     volumes:
@@ -115,7 +115,7 @@ services:
     depends_on:
       - postgres
 
-  # Forecast Service (прогнозирование спроса)
+  # Forecast Service (РїСЂРѕРіРЅРѕР·РёСЂРѕРІР°РЅРёРµ СЃРїСЂРѕСЃР°)
   forecast-service:
     build:
       context: ./forecast-service
@@ -136,11 +136,11 @@ services:
       inventory-service:
         condition: service_healthy
 
-  # ═══════════════════════════════════════════════════════════════
+  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
   #  JAVA MICROSERVICES
-  # ═══════════════════════════════════════════════════════════════
+  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
 
-  # Auth Service — аутентификация и авторизация (JWT + Redis)
+  # Auth Service вЂ” Р°СѓС‚РµРЅС‚РёС„РёРєР°С†РёСЏ Рё Р°РІС‚РѕСЂРёР·Р°С†РёСЏ (JWT + Redis)
   auth-service:
     build:
       context: ./auth-service
@@ -155,7 +155,7 @@ services:
       DB_PASSWORD: lavanda_password
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+      JWT_SECRET: ${JWT_SECRET}
     ports:
       - "8086:8086"
     networks:
@@ -172,7 +172,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Order Service — управление заказами
+  # Order Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ Р·Р°РєР°Р·Р°РјРё
   order-service:
     build:
       context: ./order-service
@@ -186,7 +186,8 @@ services:
       DB_USERNAME: lavanda_user
       DB_PASSWORD: lavanda_password
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+      JWT_SECRET: ${JWT_SECRET}
+      SPRING_LIQUIBASE_CONTEXTS: dev,default
     ports:
       - "8081:8081"
     networks:
@@ -203,7 +204,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Inventory Service — управление инвентарём
+  # Inventory Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ РёРЅРІРµРЅС‚Р°СЂС‘Рј
   inventory-service:
     build:
       context: ./inventory-service
@@ -220,10 +221,11 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       MINIO_ENDPOINT: http://minio:9000
-      MINIO_ACCESS_KEY: lavanda_minio
-      MINIO_SECRET_KEY: lavanda_minio_secret
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       PRICING_ML_SERVICE_URL: http://forecast-service:8090
-      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+      JWT_SECRET: ${JWT_SECRET}
+      SPRING_PROFILES_ACTIVE: development
     ports:
       - "8082:8082"
     networks:
@@ -244,7 +246,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Employee Service — управление сотрудниками
+  # Employee Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ СЃРѕС‚СЂСѓРґРЅРёРєР°РјРё
   employee-service:
     build:
       context: ./employee-service
@@ -257,7 +259,8 @@ services:
       DB_NAME: lavanda_employees
       DB_USERNAME: lavanda_user
       DB_PASSWORD: lavanda_password
-      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+      JWT_SECRET: ${JWT_SECRET}
+      SPRING_LIQUIBASE_CONTEXTS: dev,default
     ports:
       - "8083:8083"
     networks:
@@ -272,7 +275,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Discount Service — управление скидками и промокодами
+  # Discount Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ СЃРєРёРґРєР°РјРё Рё РїСЂРѕРјРѕРєРѕРґР°РјРё
   discount-service:
     build:
       context: ./discount-service
@@ -286,7 +289,7 @@ services:
       DB_USERNAME: lavanda_user
       DB_PASSWORD: lavanda_password
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+      JWT_SECRET: ${JWT_SECRET}
     ports:
       - "8084:8084"
     networks:
@@ -303,7 +306,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Bouquet Service — конструктор букетов
+  # Bouquet Service вЂ” РєРѕРЅСЃС‚СЂСѓРєС‚РѕСЂ Р±СѓРєРµС‚РѕРІ
   bouquet-service:
     build:
       context: ./bouquet-service
@@ -320,7 +323,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       INVENTORY_HOST: inventory-service
-      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+      JWT_SECRET: ${JWT_SECRET}
     ports:
       - "8085:8085"
     networks:
@@ -339,7 +342,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # API Gateway — единая точка входа (JWT-валидация, Rate Limiting)
+  # API Gateway вЂ” РµРґРёРЅР°СЏ С‚РѕС‡РєР° РІС…РѕРґР° (JWT-РІР°Р»РёРґР°С†РёСЏ, Rate Limiting)
   gateway-service:
     build:
       context: ./gateway-service
@@ -349,7 +352,7 @@ services:
     environment:
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value
+      JWT_SECRET: ${JWT_SECRET}
       AUTH_HOST: auth-service
       ORDER_HOST: order-service
       INVENTORY_HOST: inventory-service
@@ -383,9 +386,9 @@ services:
       retries: 3
       start_period: 40s
 
-  # ═══════════════════════════════════════════════════════════════
+  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
   #  FRONTEND (Next.js)
-  # ═══════════════════════════════════════════════════════════════
+  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
   frontend:
     build:
       context: ./front_lavanda
@@ -403,11 +406,28 @@ services:
       gateway-service:
         condition: service_healthy
 
-  # ═══════════════════════════════════════════════════════════════
+  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
   #  MONITORING (Prometheus + Grafana)
-  # ═══════════════════════════════════════════════════════════════
+  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
 
-  # Prometheus — сбор метрик со всех микросервисов
+
+  # Zipkin  распределенная трассировка микросервисов
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: lavanda-zipkin
+    restart: unless-stopped
+    ports:
+      - "9411:9411"
+    networks:
+      - lavanda-network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9411/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+
+  # Zipkin 
+  # Prometheus вЂ” СЃР±РѕСЂ РјРµС‚СЂРёРє СЃРѕ РІСЃРµС… РјРёРєСЂРѕСЃРµСЂРІРёСЃРѕРІ
   prometheus:
     image: prom/prometheus:v2.53.0
     container_name: lavanda-prometheus
@@ -428,14 +448,14 @@ services:
       gateway-service:
         condition: service_healthy
 
-  # Grafana — визуализация метрик и дашборды
+  # Grafana вЂ” РІРёР·СѓР°Р»РёР·Р°С†РёСЏ РјРµС‚СЂРёРє Рё РґР°С€Р±РѕСЂРґС‹
   grafana:
     image: grafana/grafana:11.1.0
     container_name: lavanda-grafana
     restart: unless-stopped
     environment:
-      GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: lavanda123
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana_data:/var/lib/grafana
@@ -469,3 +489,5 @@ networks:
   lavanda-network:
     driver: bridge
     name: lavanda-network
+
+

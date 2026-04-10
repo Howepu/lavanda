@@ -1,0 +1,69 @@
+@startuml 02_activity_freshness_ml
+!theme plain
+skinparam defaultFontSize 13
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam activityBorderColor #2C3E50
+skinparam activityBackgroundColor #FDFEFE
+skinparam activityDiamondBackgroundColor #F8C471
+skinparam activityDiamondBorderColor #E67E22
+skinparam activityStartColor #1ABC9C
+skinparam activityEndColor #E74C3C
+skinparam swimlaneBorderColor #2C3E50
+skinparam swimlaneTitleFontStyle bold
+
+title <b>Управление свежестью и ML-скидками</b>\nДиаграмма активности
+
+|#E8E8FF|Планировщик (Scheduler)|
+start
+:Запуск ежедневного задания\n[каждый день в 00:00];
+
+|#DDEEFF|Сервис склада (Inventory)|
+:Выгрузить все активные партии\nиз таблицы freshness_calendar;
+
+fork
+  :Рассчитать % свежести\nдля каждой партии;
+  note right
+    freshness% =
+    days_remaining / total_days * 100
+  end note
+  :Обновить статус свежести\n(FRESH / GOOD / FAIR\nPOOR / CRITICAL / EXPIRED);
+fork again
+  :Запросить прогноз скидки\nу ML-сервиса;
+
+  |#FFE8CC|ML-сервис (Forecast)|
+  :Получить историю продаж\nи остатки по категориям;
+  :Запустить модель\n(gradient boosting);
+  :Рассчитать рекомендуемую\nскидку:
+  — свежесть > 70% → 0%
+  — 51–70% → 10%
+  — 31–50% → 20%
+  — 11–30% → 30%
+  — ≤ 10% → 50%;
+  :Вернуть рекомендацию\nдля каждой партии;
+
+  |#DDEEFF|Сервис склада (Inventory)|
+  if (ML-скидка >\nтекущей скидки?) then (да)
+    :Обновить скидку\nна партию и товар;
+    :Опубликовать событие\n<b>discount.updated</b> → Kafka;
+  else (нет)
+    :Оставить текущую скидку;
+  endif
+end fork
+
+if (Есть партии со статусом\nCRITICAL или EXPIRED?) then (да)
+  :Сформировать список\nна списание;
+  :Уведомить менеджера;
+
+  |#DDFFF0|Менеджер|
+  :Провести физическое\nсписание товара;
+  :Подтвердить списание\nв системе;
+
+  |#DDEEFF|Сервис склада (Inventory)|
+  :Изменить статус партии\nна WRITTEN_OFF;
+else (нет)
+endif
+
+:Записать результат\nобработки в лог;
+stop
+@enduml

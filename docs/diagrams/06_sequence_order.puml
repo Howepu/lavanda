@@ -1,0 +1,94 @@
+@startuml 06_sequence_order
+!theme plain
+skinparam defaultFontSize 12
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam sequenceArrowColor #2C3E50
+skinparam sequenceLifeLineBorderColor #2C3E50
+skinparam sequenceParticipantBorderColor #2C3E50
+skinparam sequenceParticipantBackgroundColor #EAF2FB
+skinparam sequenceActorBorderColor #2C3E50
+skinparam sequenceGroupBorderColor #E74C3C
+skinparam sequenceGroupBackgroundColor #FDEDEC
+skinparam noteBorderColor #F39C12
+skinparam noteBackgroundColor #FEF9E7
+
+title <b>Диаграмма последовательности — Оформление заказа</b>
+
+actor "Менеджер" as MGR
+participant "Frontend\n(Next.js)" as FE
+participant "API Gateway\n:8080" as GW
+participant "Auth Service\n:8086" as AUTH
+participant "Order Service\n:8081" as ORDER
+participant "Inventory Service\n:8082" as INV
+participant "Discount Service\n:8084" as DISC
+participant "Kafka" as KAFKA
+database "PostgreSQL" as PG
+
+== Аутентификация ==
+
+MGR -> FE : Ввод логина и пароля
+FE -> GW : POST /auth/login
+GW -> AUTH : POST /auth-service/auth/login
+AUTH -> PG : Найти пользователя\nпо username
+PG --> AUTH : User (roles, hash)
+AUTH -> AUTH : Проверить bcrypt-хэш
+AUTH --> GW : { accessToken, refreshToken }
+GW --> FE : 200 OK + JWT
+FE -> FE : Сохранить токен\nв localStorage
+
+== Создание заказа (POS) ==
+
+MGR -> FE : Добавить товары в корзину
+MGR -> FE : Нажать «Оформить заказ»
+FE -> GW : POST /orders\n[Bearer JWT]
+
+GW -> AUTH : Валидация JWT-токена
+AUTH --> GW : 200 OK (userId, role)
+
+GW -> ORDER : POST /order-service/orders
+
+group Проверка наличия товаров [для каждой позиции]
+  ORDER -> INV : GET /inventory-service/products/{id}
+  INV -> PG : SELECT * FROM products WHERE id=?
+  PG --> INV : Product (quantity, price, status)
+  INV --> ORDER : ProductDTO
+  alt Товар недоступен или количество < запрошенного
+    ORDER --> GW : 400 Bad Request\n"Недостаточно товара на складе"
+    GW --> FE : 400 Bad Request
+    FE --> MGR : Уведомление об ошибке
+  end
+end
+
+group Применение скидки [если указан промокод]
+  ORDER -> DISC : GET /discount-service/discounts/validate/{code}
+  DISC -> PG : SELECT * FROM discounts WHERE code=?
+  PG --> DISC : Discount
+  DISC --> ORDER : DiscountDTO (percent, type)
+  ORDER -> ORDER : Пересчитать finalAmount\nс учётом скидки
+end
+
+ORDER -> PG : INSERT INTO orders + order_items
+PG --> ORDER : orderId, orderNumber
+
+ORDER -> KAFKA : Publish: <b>order.created</b>\n{ orderId, items, totalAmount }
+KAFKA --> DISC : Consume: order.created\n[начислить бонусы]
+KAFKA --> INV : (async) Зарезервировать\nтовары на складе
+
+ORDER --> GW : 201 Created\n{ orderId, orderNumber, finalAmount }
+GW --> FE : 201 Created
+FE --> MGR : Чек / подтверждение заказа
+
+== Завершение заказа ==
+
+MGR -> FE : Отметить заказ «Выдан»
+FE -> GW : PATCH /orders/{id}/status\n{ status: COMPLETED }
+GW -> ORDER : PATCH /order-service/orders/{id}/status
+ORDER -> PG : UPDATE orders SET status='COMPLETED'
+ORDER -> KAFKA : Publish: <b>order.completed</b>
+KAFKA --> INV : Consume: списать товары\nсо склада
+ORDER --> GW : 200 OK
+GW --> FE : 200 OK
+FE --> MGR : Заказ завершён
+
+@enduml

@@ -1,0 +1,100 @@
+@startuml 09_deployment_diagram
+!theme plain
+skinparam defaultFontSize 12
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam nodeBorderColor #2C3E50
+skinparam nodeBackgroundColor #EAF2FB
+skinparam componentBorderColor #7F8C8D
+skinparam componentBackgroundColor #FDFEFE
+skinparam databaseBorderColor #7F8C8D
+skinparam databaseBackgroundColor #D5F5E3
+skinparam arrowColor #2C3E50
+skinparam ArrowFontSize 10
+
+title <b>Диаграмма развёртывания — LAVANDA ERP</b>\nDocker Compose (одиночный сервер)
+
+node "Сервер / Docker Host" as HOST {
+
+  node "lavanda-network\n(Docker bridge)" as NET {
+
+    node "Клиентский уровень" {
+      component "Frontend\nNext.js\nContainer: lavanda-frontend\n:3000" as FE #D6EAF8
+    }
+
+    node "API-уровень" {
+      component "API Gateway\nSpring Cloud Gateway\nContainer: lavanda-gateway\n:8080" as GW #D6EAF8
+    }
+
+    node "Сервисный уровень" {
+      component "Auth Service\n:8086" as AUTH #E8DAEF
+      component "Order Service\n:8081" as ORDER #D5F5E3
+      component "Inventory Service\n:8082" as INV #FDEBD0
+      component "Employee Service\n:8083" as EMP #FFF3CD
+      component "Discount Service\n:8084" as DISC #FCE4EC
+      component "Bouquet Service\n:8085" as BQ #E1F5FE
+      component "Forecast Service\n(Python/FastAPI)\n:8090" as FC #F3E5F5
+    }
+
+    node "Инфраструктурный уровень" {
+      database "PostgreSQL 15\nContainer: lavanda-postgres\n:5433\n— lavanda_auth\n— lavanda_orders\n— lavanda_inventory\n— lavanda_employees\n— lavanda_discounts\n— lavanda_bouquet" as PG #D5F5E3
+      database "Redis 7\nContainer: lavanda-redis\n:6379" as REDIS #FFF3CD
+      component "Apache Kafka (KRaft)\nContainer: lavanda-kafka\n:9092 / :29092" as KAFKA #FDEBD0
+      storage "MinIO\nContainer: lavanda-minio\n:9000 (API)\n:9001 (Console)" as MINIO #F8F9FA
+    }
+
+    node "Мониторинг" {
+      component "Prometheus\n:9090" as PROM #F8F9FA
+      component "Grafana\n:3001" as GRF #F8F9FA
+      component "pgAdmin\n:5050" as PGA #F8F9FA
+    }
+  }
+}
+
+actor "Пользователь\n(браузер)" as USER
+
+USER --> FE : HTTP :3000
+FE --> GW : HTTP :8080
+GW --> AUTH
+GW --> ORDER
+GW --> INV
+GW --> EMP
+GW --> DISC
+GW --> BQ
+GW --> FC
+
+AUTH --> PG
+AUTH --> REDIS
+ORDER --> PG
+ORDER --> KAFKA
+INV --> PG
+INV --> KAFKA
+INV --> REDIS
+INV --> MINIO
+EMP --> PG
+DISC --> PG
+DISC --> KAFKA
+BQ --> PG
+BQ --> KAFKA
+BQ --> REDIS
+FC --> ORDER : HTTP (данные продаж)
+FC --> INV : HTTP (остатки)
+
+PROM --> GW : /actuator/metrics
+PROM --> ORDER
+PROM --> INV
+GRF --> PROM
+PGA --> PG
+
+note bottom of PG
+  Volume: postgres_data
+  Init: init-multiple-databases.sh
+  Порт хоста: 5433
+end note
+
+note bottom of KAFKA
+  KRaft mode (без ZooKeeper)
+  Внешний порт: 29092
+end note
+
+@enduml

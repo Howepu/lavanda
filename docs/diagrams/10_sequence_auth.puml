@@ -1,0 +1,103 @@
+@startuml 10_sequence_auth
+!theme plain
+skinparam defaultFontSize 12
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam sequenceArrowColor #2C3E50
+skinparam sequenceLifeLineBorderColor #2C3E50
+skinparam sequenceParticipantBorderColor #2C3E50
+skinparam sequenceParticipantBackgroundColor #EAF2FB
+skinparam sequenceActorBorderColor #2C3E50
+skinparam sequenceGroupBorderColor #27AE60
+skinparam sequenceGroupBackgroundColor #EAFAF1
+skinparam noteBorderColor #F39C12
+skinparam noteBackgroundColor #FEF9E7
+
+title <b>Диаграмма последовательности — Аутентификация (JWT + Redis)</b>
+
+actor "Менеджер" as MGR
+participant "Frontend\n(Next.js)" as FE
+participant "API Gateway\n:8080" as GW
+participant "Auth Service\n:8086" as AUTH
+database "PostgreSQL\n(lavanda_auth)" as PG
+database "Redis\n:6379" as REDIS
+
+== Вход в систему ==
+
+MGR -> FE : Ввод логина / пароля
+FE -> GW : POST /auth/login\n{ username, password }
+GW -> AUTH : POST /auth-service/auth/login\n(без JWT-проверки)
+AUTH -> PG : SELECT * FROM users\nWHERE username = ?
+PG --> AUTH : User { id, passwordHash, role, isActive }
+
+alt Пользователь не найден или заблокирован
+  AUTH --> GW : 401 Unauthorized
+  GW --> FE : 401
+  FE --> MGR : «Неверный логин или пароль»
+else Пользователь найден
+  AUTH -> AUTH : BCrypt.verify(password, hash)
+  alt Пароль неверный
+    AUTH --> GW : 401 Unauthorized
+    GW --> FE : 401
+    FE --> MGR : «Неверный логин или пароль»
+  else Аутентификация успешна
+    AUTH -> AUTH : Сгенерировать accessToken\n(JWT, expires: 1h)
+    AUTH -> AUTH : Сгенерировать refreshToken\n(UUID, expires: 30d)
+    AUTH -> REDIS : SET refresh:{userId} = token\nEX 2592000 (30 дней)
+    AUTH -> PG : INSERT INTO refresh_tokens\n{ userId, token, expiryDate }
+    AUTH --> GW : 200 OK\n{ accessToken, refreshToken, role }
+    GW --> FE : 200 OK
+    FE -> FE : Сохранить accessToken\nв localStorage
+    FE --> MGR : Перенаправление в кабинет
+  end
+end
+
+== Запрос к защищённому ресурсу ==
+
+MGR -> FE : Действие (просмотр заказов)
+FE -> GW : GET /orders\n[Authorization: Bearer <accessToken>]
+GW -> GW : Извлечь JWT из заголовка
+
+GW -> AUTH : POST /auth-service/auth/validate\n{ token: accessToken }
+AUTH -> AUTH : Проверить подпись JWT\nи срок действия
+AUTH --> GW : 200 OK { userId, role }\n(или 401 если токен истёк)
+
+alt Токен действителен
+  GW -> GW : Добавить X-User-Id,\nX-User-Role в заголовки
+  GW -> GW : Маршрутизировать запрос\nв Order Service
+  note right of GW : Передаётся userId для\nаудита и авторизации
+else Токен истёк (401)
+  GW --> FE : 401 Unauthorized
+  FE -> FE : Токен устарел → обновить
+
+  == Обновление токена ==
+  FE -> GW : POST /auth/refresh\n{ refreshToken }
+  GW -> AUTH : POST /auth-service/auth/refresh
+  AUTH -> REDIS : GET refresh:{userId}
+  REDIS --> AUTH : saved token
+  alt refreshToken совпадает
+    AUTH -> AUTH : Выписать новый accessToken
+    AUTH --> GW : 200 OK { newAccessToken }
+    GW --> FE : 200 OK
+    FE -> FE : Обновить accessToken
+  else refreshToken не найден или истёк
+    AUTH -> REDIS : DEL refresh:{userId}
+    AUTH --> GW : 401 — требуется повторный вход
+    GW --> FE : 401
+    FE --> MGR : Сессия истекла,\nвойдите заново
+  end
+end
+
+== Выход из системы ==
+
+MGR -> FE : Нажать «Выйти»
+FE -> GW : POST /auth/logout\n[Bearer <accessToken>]
+GW -> AUTH : POST /auth-service/auth/logout
+AUTH -> REDIS : DEL refresh:{userId}
+AUTH -> PG : DELETE FROM refresh_tokens\nWHERE userId = ?
+AUTH --> GW : 200 OK
+GW --> FE : 200 OK
+FE -> FE : Очистить localStorage
+FE --> MGR : Перенаправление на /login
+
+@enduml

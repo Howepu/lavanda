@@ -1,0 +1,39 @@
+name: Java Backend CI
+
+on:
+  push:
+    branches: [ "main", "dev" ]
+    paths:
+      - '**/*.java'
+      - '**/pom.xml'
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: 
+          - auth-service
+          - bouquet-service
+          - discount-service
+          - employee-service
+          - gateway-service
+          - inventory-service
+          - order-service
+
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up JDK 21
+      uses: actions/setup-java@v4
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+        cache: maven
+        
+    - name: Build with Maven
+      working-directory: ./${{ matrix.service }}
+      run: mvn clean package -DskipTests
+      # Позже уберем -DskipTests, когда убедимся, что тесты настроены для CI (не требуют реальной БД, либо используют Testcontainers)

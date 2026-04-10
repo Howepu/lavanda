@@ -1,0 +1,33 @@
+@startuml c08_state_order
+!theme plain
+skinparam defaultFontSize 11
+skinparam defaultFontName "Arial"
+skinparam shadowing false
+skinparam stateBorderColor #2C3E50
+skinparam stateBackgroundColor #EAF2FB
+skinparam stateArrowColor #2C3E50
+skinparam stateFontStyle bold
+
+scale max 720 width
+title <b>Состояния заказа</b>
+
+[*] --> NEW
+
+state NEW #D5F5E3 : NEW\nЗаказ создан
+state IN_PROGRESS #FFF3CD : IN_PROGRESS\nФлорист работает
+state READY #ABEBC6 : READY\nГотов к выдаче
+state COMPLETED #27AE60 : COMPLETED\nВыдан клиенту
+state CANCELLED #E74C3C : CANCELLED\nОтменён
+
+NEW --> IN_PROGRESS : подтверждение оплаты
+NEW --> CANCELLED : отказ клиента
+
+IN_PROGRESS --> READY : букет готов\n[bouquet.ready → Kafka]
+IN_PROGRESS --> CANCELLED : отмена до сборки
+
+READY --> COMPLETED : выдача клиенту\n[order.completed → Kafka]
+READY --> IN_PROGRESS : возврат на доработку
+
+COMPLETED --> [*]
+CANCELLED --> [*]
+@enduml

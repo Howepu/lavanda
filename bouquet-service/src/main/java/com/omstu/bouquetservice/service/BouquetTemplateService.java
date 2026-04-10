@@ -76,6 +76,134 @@ public class BouquetTemplateService {
         return mapper.toTemplateDto(template);
     }
 
+    /**
+     * Возвращает FEFO-превью шаблона: какие цветочные партии будут израсходованы первыми.
+     */
+    @Transactional(readOnly = true)
+    public BouquetFefoPreviewDto getFefoPreview(Long templateId) {
+        BouquetTemplate template = templateRepository.findById(templateId)
+                .orElseThrow(() -> new EntityNotFoundException("Шаблон букета не найден: " + templateId));
+
+        List<BouquetFefoIngredientPlanDto> ingredientPlans = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
+
+        int flowerIngredientCount = 0;
+        int requestedFlowerQuantity = 0;
+        int availableFlowerQuantity = 0;
+        int fulfilledFlowerQuantity = 0;
+        int shortageFlowerQuantity = 0;
+
+        for (BouquetIngredient ingredient : template.getIngredients()) {
+            if (ingredient.getIngredientType() != IngredientType.FLOWER) {
+                ingredientPlans.add(BouquetFefoIngredientPlanDto.builder()
+                        .materialId(ingredient.getMaterialId())
+                        .materialName(ingredient.getMaterialName())
+                        .ingredientType(ingredient.getIngredientType() != null ? ingredient.getIngredientType().name() : "UNKNOWN")
+                        .requestedQuantity(ingredient.getQuantity())
+                        .allocationQuantity(null)
+                        .roundedUp(false)
+                        .allocationApplicable(false)
+                        .availableQuantity(null)
+                        .fulfilledQuantity(null)
+                        .shortageQuantity(null)
+                        .fullyAllocated(true)
+                        .selectionPolicy("not-applicable")
+                        .note("FEFO применяется только к цветам")
+                        .batchAllocations(List.of())
+                        .build());
+                continue;
+            }
+
+            flowerIngredientCount++;
+
+            BigDecimal requestedQuantity = ingredient.getQuantity() != null ? ingredient.getQuantity() : BigDecimal.ZERO;
+            if (requestedQuantity.compareTo(BigDecimal.ZERO) <= 0) {
+                warnings.add("Ингредиент " + ingredient.getMaterialName() + " имеет некорректное количество");
+                ingredientPlans.add(BouquetFefoIngredientPlanDto.builder()
+                        .materialId(ingredient.getMaterialId())
+                        .materialName(ingredient.getMaterialName())
+                        .ingredientType(ingredient.getIngredientType().name())
+                        .requestedQuantity(requestedQuantity)
+                        .allocationQuantity(0)
+                        .roundedUp(false)
+                        .allocationApplicable(true)
+                        .availableQuantity(0)
+                        .fulfilledQuantity(0)
+                        .shortageQuantity(0)
+                        .fullyAllocated(false)
+                        .selectionPolicy("invalid-quantity")
+                        .note("Количество должно быть больше нуля")
+                        .batchAllocations(List.of())
+                        .build());
+                continue;
+            }
+
+            int allocationQuantity = requestedQuantity.setScale(0, RoundingMode.CEILING).intValueExact();
+            boolean roundedUp = requestedQuantity.stripTrailingZeros().scale() > 0;
+            if (roundedUp) {
+                warnings.add("Количество " + ingredient.getMaterialName() + " округлено вверх до " + allocationQuantity + " для FEFO-плана");
+            }
+
+            Optional<InventoryClient.FefoAllocationPlanResponse> planOpt =
+                    inventoryClient.getFefoAllocationPlan(ingredient.getMaterialId(), allocationQuantity);
+
+            if (planOpt.isEmpty()) {
+                warnings.add("Не удалось получить FEFO-план для материала " + ingredient.getMaterialName());
+                ingredientPlans.add(BouquetFefoIngredientPlanDto.builder()
+                        .materialId(ingredient.getMaterialId())
+                        .materialName(ingredient.getMaterialName())
+                        .ingredientType(ingredient.getIngredientType().name())
+                        .requestedQuantity(requestedQuantity)
+                        .allocationQuantity(allocationQuantity)
+                        .roundedUp(roundedUp)
+                        .allocationApplicable(true)
+                        .availableQuantity(null)
+                        .fulfilledQuantity(0)
+                        .shortageQuantity(allocationQuantity)
+                        .fullyAllocated(false)
+                        .selectionPolicy("inventory-unavailable")
+                        .note("Inventory-service недоступен")
+                        .batchAllocations(List.of())
+                        .build());
+                continue;
+            }
+
+            InventoryClient.FefoAllocationPlanResponse plan = planOpt.get();
+            int availableQuantity = plan.getAvailableQuantity() != null ? plan.getAvailableQuantity() : 0;
+            int fulfilledQuantity = plan.getFulfilledQuantity() != null ? plan.getFulfilledQuantity() : 0;
+            int shortageQuantity = plan.getShortageQuantity() != null ? plan.getShortageQuantity() : 0;
+
+            requestedFlowerQuantity += allocationQuantity;
+            availableFlowerQuantity += availableQuantity;
+            fulfilledFlowerQuantity += fulfilledQuantity;
+            shortageFlowerQuantity += shortageQuantity;
+
+            if (Boolean.FALSE.equals(plan.getFullyAllocated())) {
+                warnings.add("Для материала " + ingredient.getMaterialName() + " не хватает " + shortageQuantity + " шт.");
+            }
+
+            ingredientPlans.add(mapFefoIngredientPlan(ingredient, requestedQuantity, allocationQuantity, roundedUp, plan));
+        }
+
+        boolean fullyAllocated = shortageFlowerQuantity == 0 && ingredientPlans.stream()
+                .filter(plan -> Boolean.TRUE.equals(plan.getAllocationApplicable()))
+                .allMatch(plan -> Boolean.TRUE.equals(plan.getFullyAllocated()));
+
+        return BouquetFefoPreviewDto.builder()
+                .templateId(template.getId())
+                .templateName(template.getName())
+                .flowerIngredientCount(flowerIngredientCount)
+                .requestedFlowerQuantity(requestedFlowerQuantity)
+                .availableFlowerQuantity(availableFlowerQuantity)
+                .fulfilledFlowerQuantity(fulfilledFlowerQuantity)
+                .shortageFlowerQuantity(shortageFlowerQuantity)
+                .fullyAllocated(fullyAllocated)
+                .selectionPolicy("expiryDate ASC, discountPercentage DESC, deliveryDate ASC, id ASC; expired batches excluded")
+                .warnings(warnings)
+                .ingredientPlans(ingredientPlans)
+                .build();
+    }
+
     @Cacheable(value = "bouquet-top-selling", key = "#limit")
     @Transactional(readOnly = true)
     public List<BouquetTemplateDto> getTopSelling(int limit) {
@@ -339,6 +467,59 @@ public class BouquetTemplateService {
                 .markupPercent(markup)
                 .discountedIngredientsCount(discountedCount)
                 .ingredientChanges(changes)
+                .build();
+    }
+
+    private BouquetFefoIngredientPlanDto mapFefoIngredientPlan(
+            BouquetIngredient ingredient,
+            BigDecimal requestedQuantity,
+            Integer allocationQuantity,
+            boolean roundedUp,
+            InventoryClient.FefoAllocationPlanResponse plan) {
+
+        List<BouquetFefoBatchAllocationDto> batchAllocations = plan.getBatchAllocations() == null
+                ? List.of()
+                : plan.getBatchAllocations().stream()
+                .map(batch -> BouquetFefoBatchAllocationDto.builder()
+                        .sequence(batch.getSequence())
+                        .freshnessId(batch.getFreshnessId())
+                        .flowerId(batch.getFlowerId())
+                        .flowerName(batch.getFlowerName())
+                        .batchNumber(batch.getBatchNumber())
+                        .availableQuantity(batch.getAvailableQuantity())
+                        .allocatedQuantity(batch.getAllocatedQuantity())
+                        .remainingQuantityAfterAllocation(batch.getRemainingQuantityAfterAllocation())
+                        .deliveryDate(batch.getDeliveryDate())
+                        .expiryDate(batch.getExpiryDate())
+                        .freshnessStatus(batch.getFreshnessStatus())
+                        .discountPercentage(batch.getDiscountPercentage())
+                        .build())
+                .toList();
+
+        String note;
+        if (roundedUp) {
+            note = "Количество округлено вверх для FEFO-планирования";
+        } else if (Boolean.FALSE.equals(plan.getFullyAllocated())) {
+            note = "Есть дефицит " + plan.getShortageQuantity() + " шт.";
+        } else {
+            note = "OK";
+        }
+
+        return BouquetFefoIngredientPlanDto.builder()
+                .materialId(ingredient.getMaterialId())
+                .materialName(ingredient.getMaterialName())
+                .ingredientType(ingredient.getIngredientType() != null ? ingredient.getIngredientType().name() : "UNKNOWN")
+                .requestedQuantity(requestedQuantity)
+                .allocationQuantity(allocationQuantity)
+                .roundedUp(roundedUp)
+                .allocationApplicable(true)
+                .availableQuantity(plan.getAvailableQuantity())
+                .fulfilledQuantity(plan.getFulfilledQuantity())
+                .shortageQuantity(plan.getShortageQuantity())
+                .fullyAllocated(plan.getFullyAllocated())
+                .selectionPolicy(plan.getSelectionPolicy())
+                .note(note)
+                .batchAllocations(batchAllocations)
                 .build();
     }
 
