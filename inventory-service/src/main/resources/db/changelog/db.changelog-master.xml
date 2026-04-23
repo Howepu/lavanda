@@ -60,4 +60,29 @@
     <!-- Пересчёт скидок по прогрессивной формуле (линейная интерполяция) -->
     <include file="db/changelog/022-recalculate-discounts.xml"/>
 
+    <!-- Реалистичные min_stock для флористических товаров, чтобы план пополнения показывал данные -->
+    <include file="db/changelog/023-seed-restock-plan-demo.xml"/>
+
+    <!-- Синхронизация общего остатка флористики с суммой активных партий -->
+    <include file="db/changelog/024-sync-floristic-product-quantities.xml"/>
+
+    <!-- Актуализация дат партий свежести под текущую дату -->
+    <include file="db/changelog/025-refresh-freshness-current-data.xml"/>
+
+    <!-- Закупки, поставщики и приемка -->
+    <include file="db/changelog/026-create-procurement-tables.xml"/>
+    <include file="db/changelog/027-seed-procurement-suppliers.xml"/>
+
+    <!-- Жизненный цикл партий, частичное потребление и списания -->
+    <include file="db/changelog/028-add-freshness-lifecycle-columns.xml"/>
+
+    <!-- Резервы FEFO для производственных заданий -->
+    <include file="db/changelog/029-create-freshness-reservations-table.xml"/>
+
+    <!-- Актуализация дат/статусов партий под текущую дату при каждом старте (runAlways) -->
+    <include file="db/changelog/030-refresh-freshness-on-startup.xml"/>
+
+    <!-- Досев сырья под новые букеты + гарантированный дефицит для демонстрации закупок -->
+    <include file="db/changelog/031-seed-missing-bouquet-materials-and-procurement-demand.xml"/>
+
 </databaseChangeLog>
