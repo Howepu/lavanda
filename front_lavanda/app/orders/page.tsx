@@ -1,6 +1,6 @@
-"use client"
+﻿"use client"
 
-import { useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { ProtectedRoute } from "@/components/protected-route"
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Search, Plus, Filter, ShoppingCart, Clock, CheckCircle, XCircle, Loader2, RefreshCw, Download, Truck, ArrowRight, RotateCcw, Eye, Package } from "lucide-react"
+import { AlertCircle, ArrowRight, CheckCircle, Clock, Download, Eye, Filter, Loader2, Package, Plus, RefreshCw, RotateCcw, Search, ShoppingCart, Truck, Wrench, XCircle } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -21,11 +21,15 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Separator } from "@/components/ui/separator"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useOrders, useOrderStatistics, useOrderMutations } from "@/hooks/use-orders"
-import { useProducts } from "@/hooks/use-inventory"
-import { OrderDto, OrderStatus, CreateOrderRequest, CreateOrderItemRequest, ProductDto } from "@/lib/api/types"
+import { useBouquetTemplates } from "@/hooks/use-bouquets"
+import { useWebSocket } from "@/hooks/use-websocket"
+import { OrderDto, OrderStatus, CreateOrderRequest, CreateOrderItemRequest } from "@/lib/api/types"
 import { useToast } from "@/hooks/use-toast"
-import { getAuthHeaders } from "@/lib/api/config"
+import { ApiError, getAuthHeaders } from "@/lib/api/config"
+import * as auditApi from "@/lib/api/audit"
+import type { AuditLogDto } from "@/lib/api/audit"
 
 // Маппинг статусов для отображения
 const STATUS_LABELS: Record<OrderStatus, string> = {
@@ -49,6 +53,79 @@ const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   'DELIVERED': [],
   'CANCELLED': [],
   'RETURNED': ['CANCELLED'],
+}
+
+const ORDER_STATUS_SEQUENCE: OrderStatus[] = [
+  'NEW',
+  'CONFIRMED',
+  'IN_PROGRESS',
+  'READY',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'CANCELLED',
+  'RETURNED',
+]
+
+const NEEDS_ACTION_STATUSES: OrderStatus[] = ['NEW', 'CONFIRMED', 'IN_PROGRESS']
+const DELIVERY_STATUSES: OrderStatus[] = ['READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'RETURNED']
+
+const FILTERS_STORAGE_KEY = 'orders_page_filters_v1'
+
+type QuickFilterKey = 'ALL' | 'NEEDS_ACTION' | 'DELIVERY' | 'TODAY'
+
+const QUICK_FILTER_LABELS: Record<QuickFilterKey, string> = {
+  ALL: 'Все',
+  NEEDS_ACTION: 'Требуют обработки',
+  DELIVERY: 'По доставке',
+  TODAY: 'Сегодня',
+}
+
+const ORDERS_FALLBACK_POLL_MS = 25_000
+const ORDERS_REALTIME_MIN_REFRESH_INTERVAL_MS = 3_000
+const ORDERS_VIRTUALIZATION_THRESHOLD = 40
+const ORDER_ROW_ESTIMATED_HEIGHT_PX = 76
+const ORDER_TABLE_VIEWPORT_HEIGHT_PX = 560
+const ORDER_TABLE_VIRTUAL_OVERSCAN = 6
+
+function normalizeDate(dateValue: string) {
+  return new Date(dateValue).toISOString().split('T')[0]
+}
+
+function getApiErrorMessage(error: Error | null | undefined) {
+  if (!error) {
+    return null
+  }
+
+  const fallback = 'Не удалось выполнить запрос к серверу.'
+  if (error instanceof ApiError) {
+    if (error.status === 401) {
+      return 'Сессия истекла. Требуется повторный вход.'
+    }
+    if (error.status >= 500) {
+      return 'Сервис временно недоступен. Попробуйте повторить позже.'
+    }
+  }
+
+  const rawMessage = error.message?.trim()
+  if (!rawMessage) {
+    return fallback
+  }
+
+  if (rawMessage.startsWith('{') || rawMessage.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(rawMessage)
+      if (typeof parsed?.message === 'string') {
+        return parsed.message
+      }
+      if (typeof parsed?.error === 'string') {
+        return parsed.error
+      }
+    } catch {
+      return fallback
+    }
+  }
+
+  return rawMessage
 }
 
 // Fallback mock data when API is not available
@@ -125,10 +202,16 @@ export default function OrdersPage() {
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [selectedOrder, setSelectedOrder] = useState<OrderDto | null>(null)
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(20)
+  const [searchInput, setSearchInput] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
-  const [filterStatus, setFilterStatus] = useState("all")
+  const [quickFilter, setQuickFilter] = useState<QuickFilterKey>('ALL')
+  const [filterStatus, setFilterStatus] = useState<OrderStatus | "all">("all")
   const [filterDateFrom, setFilterDateFrom] = useState("")
   const [filterDateTo, setFilterDateTo] = useState("")
+  const [orderAuditLogs, setOrderAuditLogs] = useState<AuditLogDto[]>([])
+  const [orderAuditLoading, setOrderAuditLoading] = useState(false)
+  const [orderAuditError, setOrderAuditError] = useState<string | null>(null)
   
   // Form state for new order
   const [newOrderData, setNewOrderData] = useState({
@@ -144,18 +227,46 @@ export default function OrdersPage() {
   const [orderItems, setOrderItems] = useState<CreateOrderItemRequest[]>([])
 
   const { toast } = useToast()
-  const { data: ordersData, loading: ordersLoading, error: ordersError, refetch: refetchOrders } = useOrders({ page, size: 20 })
-  const { data: stats, loading: statsLoading } = useOrderStatistics()
-  const { createOrder, updateOrderStatus, cancelOrder, loading: mutationLoading } = useOrderMutations()
-  const { data: availableProducts } = useProducts()
-
-  // State for order detail modal
+  const {
+    data: ordersData,
+    loading: ordersLoading,
+    error: ordersError,
+    refetch: refetchOrders,
+    prefetch,
+  } = useOrders({ page, size: pageSize })
+  const {
+    data: stats,
+    loading: statsLoading,
+    error: statsError,
+    refetch: refetchStats,
+  } = useOrderStatistics()
+  const {
+    createOrder,
+    updateOrderStatus,
+    cancelOrder,
+    loading: mutationLoading,
+    error: mutationError,
+  } = useOrderMutations()
+  const { data: availableProductsData } = useBouquetTemplates({ size: 100 })
+  const {
+    connected: ordersRealtimeConnected,
+    notifications: orderRealtimeNotifications,
+  } = useWebSocket({ topics: ['/topic/orders'], maxNotifications: 10 })
+  const availableProducts = availableProductsData?.content || []
   const [isDetailOpen, setIsDetailOpen] = useState(false)
   const [statusChanging, setStatusChanging] = useState(false)
+  const [desktopTableScrollTop, setDesktopTableScrollTop] = useState(0)
+  const lastRealtimeNotificationIdRef = useRef<string | null>(null)
+  const lastRealtimeSyncAtRef = useRef(0)
 
   // Use API data if available, otherwise fallback to mock data
-  const orders = ordersError ? MOCK_ORDERS : (ordersData?.content || MOCK_ORDERS)
-  const useMockData = !!ordersError || !ordersData
+  const useMockData = !!ordersError
+  const orders = useMockData ? MOCK_ORDERS : (ordersData?.content || [])
+
+  const refetchOrdersAndStats = useCallback(() => {
+    void refetchOrders()
+    void refetchStats()
+  }, [refetchOrders, refetchStats])
 
   const getStatusColor = (status: OrderStatus) => {
     switch (status) {
@@ -203,6 +314,189 @@ export default function OrdersPage() {
     }
   }
 
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    try {
+      const raw = window.localStorage.getItem(FILTERS_STORAGE_KEY)
+      if (!raw) {
+        return
+      }
+
+      const parsed = JSON.parse(raw) as {
+        searchQuery?: string
+        filterStatus?: OrderStatus | 'all'
+        filterDateFrom?: string
+        filterDateTo?: string
+        quickFilter?: QuickFilterKey
+        pageSize?: number
+      }
+
+      setSearchInput(parsed.searchQuery ?? '')
+      setSearchQuery(parsed.searchQuery ?? '')
+      setFilterStatus(parsed.filterStatus ?? 'all')
+      setFilterDateFrom(parsed.filterDateFrom ?? '')
+      setFilterDateTo(parsed.filterDateTo ?? '')
+      setQuickFilter(parsed.quickFilter ?? 'ALL')
+      if (parsed.pageSize && [20, 50, 100].includes(parsed.pageSize)) {
+        setPageSize(parsed.pageSize)
+      }
+    } catch {
+      window.localStorage.removeItem(FILTERS_STORAGE_KEY)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    window.localStorage.setItem(
+      FILTERS_STORAGE_KEY,
+      JSON.stringify({
+        searchQuery,
+        filterStatus,
+        filterDateFrom,
+        filterDateTo,
+        quickFilter,
+        pageSize,
+      }),
+    )
+  }, [searchQuery, filterStatus, filterDateFrom, filterDateTo, quickFilter, pageSize])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearchQuery(searchInput.trim())
+      setPage(0)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [searchInput])
+
+  useEffect(() => {
+    if (useMockData || !ordersData) {
+      return
+    }
+
+    if (!ordersData.last) {
+      prefetch({ page: page + 1, size: pageSize })
+    }
+
+    if (!ordersData.first && page > 0) {
+      prefetch({ page: page - 1, size: pageSize })
+    }
+  }, [ordersData, page, pageSize, prefetch, useMockData])
+
+  useEffect(() => {
+    const latestNotification = orderRealtimeNotifications[0]
+    if (!ordersRealtimeConnected || !latestNotification || useMockData) {
+      return
+    }
+
+    if (latestNotification.entityType && latestNotification.entityType !== 'ORDER') {
+      return
+    }
+
+    if (lastRealtimeNotificationIdRef.current === latestNotification.id) {
+      return
+    }
+
+    const now = Date.now()
+    if (now - lastRealtimeSyncAtRef.current < ORDERS_REALTIME_MIN_REFRESH_INTERVAL_MS) {
+      lastRealtimeNotificationIdRef.current = latestNotification.id
+      return
+    }
+
+    lastRealtimeNotificationIdRef.current = latestNotification.id
+    lastRealtimeSyncAtRef.current = now
+    refetchOrdersAndStats()
+  }, [orderRealtimeNotifications, ordersRealtimeConnected, refetchOrdersAndStats, useMockData])
+
+  useEffect(() => {
+    if (ordersRealtimeConnected || useMockData) {
+      return
+    }
+
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return
+      }
+      refetchOrdersAndStats()
+    }, ORDERS_FALLBACK_POLL_MS)
+
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [ordersRealtimeConnected, refetchOrdersAndStats, useMockData])
+
+  useEffect(() => {
+    if (!isDetailOpen || !selectedOrder) {
+      setOrderAuditLogs([])
+      setOrderAuditError(null)
+      setOrderAuditLoading(false)
+      return
+    }
+
+    let active = true
+    const loadAudit = async () => {
+      try {
+        setOrderAuditLoading(true)
+        setOrderAuditError(null)
+        const auditPage = await auditApi.getAuditLogs({ entityType: 'ORDER', page: 0, size: 100 })
+        if (!active) {
+          return
+        }
+
+        const candidates = [String(selectedOrder.id), selectedOrder.orderNumber]
+        const logs = auditPage.content
+          .filter((log) => candidates.some((candidate) => log.entityId === candidate))
+          .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+
+        setOrderAuditLogs(logs)
+      } catch (error) {
+        if (!active) {
+          return
+        }
+        setOrderAuditError(getApiErrorMessage(error as Error) ?? 'Не удалось загрузить историю изменений.')
+      } finally {
+        if (active) {
+          setOrderAuditLoading(false)
+        }
+      }
+    }
+
+    loadAudit()
+    return () => {
+      active = false
+    }
+  }, [isDetailOpen, selectedOrder])
+
+  const resetFilters = () => {
+    setSearchInput('')
+    setSearchQuery('')
+    setQuickFilter('ALL')
+    setFilterStatus('all')
+    setFilterDateFrom('')
+    setFilterDateTo('')
+    setPage(0)
+  }
+
+  const applyQuickFilter = (filter: QuickFilterKey) => {
+    setQuickFilter(filter)
+    setPage(0)
+
+    if (filter === 'TODAY') {
+      const today = new Date().toISOString().split('T')[0]
+      setFilterDateFrom(today)
+      setFilterDateTo(today)
+      return
+    }
+
+    setFilterDateFrom('')
+    setFilterDateTo('')
+  }
+
   const handleNewOrder = () => {
     setOrderItems([])
     setNewOrderData({
@@ -236,7 +530,7 @@ export default function OrdersPage() {
         })
         // Update selectedOrder in place to reflect change immediately
         setSelectedOrder(prev => prev ? { ...prev, status: newStatus } : null)
-        refetchOrders()
+        refetchOrdersAndStats()
       } else {
         toast({
           title: "Ошибка",
@@ -262,7 +556,7 @@ export default function OrdersPage() {
       if (result) {
         toast({ title: "Заказ отменён" })
         setSelectedOrder(prev => prev ? { ...prev, status: 'CANCELLED' as OrderStatus } : null)
-        refetchOrders()
+        refetchOrdersAndStats()
       } else {
         toast({ title: "Ошибка", description: "Не удалось отменить заказ", variant: "destructive" })
       }
@@ -305,7 +599,7 @@ export default function OrdersPage() {
 
     // Fix deliveryDate: append :00 seconds if needed for LocalDateTime format
     let deliveryDate = newOrderData.deliveryDate || undefined
-    if (deliveryDate && !deliveryDate.match(/:\d{2}$/)) {
+    if (deliveryDate && deliveryDate.length === 16) {
       deliveryDate = deliveryDate + ":00"
     }
 
@@ -338,7 +632,7 @@ export default function OrdersPage() {
         notes: "",
       })
       setOrderItems([])
-      refetchOrders()
+      refetchOrdersAndStats()
     } else {
       toast({
         title: "Ошибка",
@@ -366,60 +660,188 @@ export default function OrdersPage() {
     }).format(amount)
   }
 
-  // Calculate mock statistics
   const mockStats = {
-    newOrders: MOCK_ORDERS.filter(o => o.status === 'NEW').length,
-    inProgress: MOCK_ORDERS.filter(o => o.status === 'IN_PROGRESS').length,
-    ready: MOCK_ORDERS.filter(o => o.status === 'READY').length,
-    totalRevenue: MOCK_ORDERS.reduce((sum, o) => sum + o.finalAmount, 0),
+    byStatus: ORDER_STATUS_SEQUENCE.reduce<Record<OrderStatus, number>>((acc, status) => {
+      acc[status] = MOCK_ORDERS.filter((order) => order.status === status).length
+      return acc
+    }, {} as Record<OrderStatus, number>),
+    totalRevenue: MOCK_ORDERS.reduce((sum, order) => sum + order.finalAmount, 0),
   }
 
+  const getStatusCount = (statuses: OrderStatus[]) => {
+    if (!useMockData && stats?.ordersByStatus) {
+      return statuses.reduce((sum, status) => sum + (stats.ordersByStatus[status] ?? 0), 0)
+    }
+
+    return statuses.reduce((sum, status) => sum + (mockStats.byStatus[status] ?? 0), 0)
+  }
+
+  const statusCenterCounts = useMemo(() => {
+    return ORDER_STATUS_SEQUENCE.reduce<Record<OrderStatus, number>>((acc, status) => {
+      acc[status] = orders.filter((order) => order.status === status).length
+      return acc
+    }, {} as Record<OrderStatus, number>)
+  }, [orders])
+
+  const filteredOrders = useMemo(() => {
+    const normalizedQuery = searchQuery.toLowerCase()
+    const today = new Date().toISOString().split('T')[0]
+
+    return orders.filter((order) => {
+      if (
+        normalizedQuery &&
+        !order.orderNumber.toLowerCase().includes(normalizedQuery) &&
+        !order.customerName.toLowerCase().includes(normalizedQuery)
+      ) {
+        return false
+      }
+
+      if (quickFilter === 'NEEDS_ACTION' && !NEEDS_ACTION_STATUSES.includes(order.status)) {
+        return false
+      }
+      if (quickFilter === 'DELIVERY' && !DELIVERY_STATUSES.includes(order.status)) {
+        return false
+      }
+      if (quickFilter === 'TODAY' && normalizeDate(order.createdAt) !== today) {
+        return false
+      }
+
+      if (filterStatus !== 'all' && order.status !== filterStatus) {
+        return false
+      }
+
+      const orderDate = normalizeDate(order.createdAt)
+      if (filterDateFrom && orderDate < filterDateFrom) {
+        return false
+      }
+      if (filterDateTo && orderDate > filterDateTo) {
+        return false
+      }
+
+      return true
+    })
+  }, [orders, searchQuery, quickFilter, filterStatus, filterDateFrom, filterDateTo])
+
+  useEffect(() => {
+    setDesktopTableScrollTop(0)
+  }, [page, pageSize, searchQuery, quickFilter, filterStatus, filterDateFrom, filterDateTo])
+
+  const isDesktopVirtualized = filteredOrders.length >= ORDERS_VIRTUALIZATION_THRESHOLD
+  const desktopVirtualRange = useMemo(() => {
+    if (!isDesktopVirtualized) {
+      return { start: 0, end: filteredOrders.length }
+    }
+
+    const start = Math.max(
+      0,
+      Math.floor(desktopTableScrollTop / ORDER_ROW_ESTIMATED_HEIGHT_PX) - ORDER_TABLE_VIRTUAL_OVERSCAN,
+    )
+    const viewportItems = Math.ceil(ORDER_TABLE_VIEWPORT_HEIGHT_PX / ORDER_ROW_ESTIMATED_HEIGHT_PX)
+    const end = Math.min(
+      filteredOrders.length,
+      start + viewportItems + ORDER_TABLE_VIRTUAL_OVERSCAN * 2,
+    )
+
+    return { start, end }
+  }, [desktopTableScrollTop, filteredOrders.length, isDesktopVirtualized])
+
+  const desktopVisibleOrders = useMemo(() => {
+    if (!isDesktopVirtualized) {
+      return filteredOrders
+    }
+    return filteredOrders.slice(desktopVirtualRange.start, desktopVirtualRange.end)
+  }, [desktopVirtualRange.end, desktopVirtualRange.start, filteredOrders, isDesktopVirtualized])
+
+  const desktopVirtualTopSpacerHeight = isDesktopVirtualized
+    ? desktopVirtualRange.start * ORDER_ROW_ESTIMATED_HEIGHT_PX
+    : 0
+  const desktopVirtualBottomSpacerHeight = isDesktopVirtualized
+    ? Math.max(0, (filteredOrders.length - desktopVirtualRange.end) * ORDER_ROW_ESTIMATED_HEIGHT_PX)
+    : 0
+
+  const hasAnyFilters = Boolean(
+    searchQuery || quickFilter !== 'ALL' || filterStatus !== 'all' || filterDateFrom || filterDateTo,
+  )
+  const activeApiError = mutationError ?? ordersError ?? statsError
+  const apiErrorMessage = getApiErrorMessage(activeApiError)
+  const shouldSuggestReLogin = activeApiError instanceof ApiError && activeApiError.status === 401
+
+  const newOrdersCount = getStatusCount(NEEDS_ACTION_STATUSES)
+  const inProgressCount = getStatusCount(['IN_PROGRESS'])
+  const readyForDeliveryCount = getStatusCount(['READY'])
+  const totalRevenue = useMockData ? mockStats.totalRevenue : (stats?.totalRevenue ?? 0)
+  const totalOrders = useMockData ? orders.length : (stats?.totalOrders ?? orders.length)
+
   return (
-    <ProtectedRoute allowedRoles={["ADMIN", "MANAGER", "CASHIER"]}>
+    <ProtectedRoute allowedRoles={["ADMIN", "MANAGER", "CASHIER", "FLORIST"]}>
       <div className="flex min-h-screen bg-background">
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
           <DashboardHeader />
-          <main className="flex-1 p-6 space-y-6">
-            <div className="flex items-center justify-between">
+          <main className="flex-1 overflow-x-hidden px-4 py-4 space-y-4 sm:px-6 sm:py-6 sm:space-y-6">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <h1 className="text-3xl font-bold text-balance">Управление заказами</h1>
-                <p className="text-muted-foreground">
+                <h1 className="text-2xl font-bold text-balance sm:text-3xl">Управление заказами</h1>
+                <p className="text-sm text-muted-foreground sm:text-base">
                   Обработка заказов от получения до доставки
                   {useMockData && <span className="text-yellow-600 ml-2">(демо-данные)</span>}
                 </p>
               </div>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => refetchOrders()}>
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="flex items-center justify-center gap-2 rounded-md border px-2.5 py-2 text-xs text-muted-foreground">
+                  <span className={`h-2 w-2 rounded-full ${ordersRealtimeConnected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                  {ordersRealtimeConnected ? 'Live updates' : 'Polling 25s'}
+                </div>
+                <Button variant="outline" onClick={refetchOrdersAndStats} className="w-full sm:w-auto">
                   <RefreshCw className={`w-4 h-4 mr-2 ${ordersLoading ? 'animate-spin' : ''}`} />
                   Обновить
                 </Button>
-                <Button variant="outline" onClick={handleExport}>
+                <Button variant="outline" onClick={handleExport} className="w-full sm:w-auto">
                   <Download className="w-4 h-4 mr-2" />
                   Экспорт Excel
                 </Button>
-                <Button className="bg-primary hover:bg-primary/90" onClick={handleNewOrder}>
+                <Button className="bg-primary hover:bg-primary/90 w-full sm:w-auto" onClick={handleNewOrder}>
                   <Plus className="w-4 h-4 mr-2" />
                   Новый заказ
                 </Button>
               </div>
             </div>
 
+            {apiErrorMessage && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Проблема с API</AlertTitle>
+                <AlertDescription>
+                  <p>{apiErrorMessage}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" onClick={refetchOrdersAndStats}>
+                      <RefreshCw className="mr-2 h-3.5 w-3.5" />
+                      Повторить
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={resetFilters}>
+                      Сбросить фильтры
+                    </Button>
+                    {shouldSuggestReLogin && (
+                      <Button size="sm" onClick={() => { window.location.href = '/login' }}>
+                        Войти заново
+                      </Button>
+                    )}
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
+
             {/* Статистика заказов */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Новые заказы</CardTitle>
                   <ShoppingCart className="h-4 w-4 text-blue-500" />
                 </CardHeader>
                 <CardContent>
-                  {statsLoading && !useMockData ? (
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                  ) : (
+                  {statsLoading && !useMockData ? <Loader2 className="h-6 w-6 animate-spin" /> : (
                     <>
-                      <div className="text-2xl font-bold text-blue-600">
-                        {stats?.ordersByStatus?.NEW || mockStats.newOrders}
-                      </div>
+                      <div className="text-2xl font-bold text-blue-600">{newOrdersCount}</div>
                       <p className="text-xs text-muted-foreground">Требуют обработки</p>
                     </>
                   )}
@@ -431,13 +853,9 @@ export default function OrdersPage() {
                   <Clock className="h-4 w-4 text-yellow-500" />
                 </CardHeader>
                 <CardContent>
-                  {statsLoading && !useMockData ? (
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                  ) : (
+                  {statsLoading && !useMockData ? <Loader2 className="h-6 w-6 animate-spin" /> : (
                     <>
-                      <div className="text-2xl font-bold text-yellow-600">
-                        {stats?.ordersByStatus?.IN_PROGRESS || mockStats.inProgress}
-                      </div>
+                      <div className="text-2xl font-bold text-yellow-600">{inProgressCount}</div>
                       <p className="text-xs text-muted-foreground">В процессе выполнения</p>
                     </>
                   )}
@@ -449,13 +867,9 @@ export default function OrdersPage() {
                   <CheckCircle className="h-4 w-4 text-green-500" />
                 </CardHeader>
                 <CardContent>
-                  {statsLoading && !useMockData ? (
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                  ) : (
+                  {statsLoading && !useMockData ? <Loader2 className="h-6 w-6 animate-spin" /> : (
                     <>
-                      <div className="text-2xl font-bold text-green-600">
-                        {stats?.ordersByStatus?.READY || mockStats.ready}
-                      </div>
+                      <div className="text-2xl font-bold text-green-600">{readyForDeliveryCount}</div>
                       <p className="text-xs text-muted-foreground">Ожидают курьера</p>
                     </>
                   )}
@@ -467,58 +881,203 @@ export default function OrdersPage() {
                   <CheckCircle className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  {statsLoading && !useMockData ? (
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                  ) : (
+                  {statsLoading && !useMockData ? <Loader2 className="h-6 w-6 animate-spin" /> : (
                     <>
-                      <div className="text-2xl font-bold">
-                        {formatCurrency(stats?.totalRevenue || mockStats.totalRevenue)}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Всего заказов: {stats?.totalOrders || MOCK_ORDERS.length}
-                      </p>
+                      <div className="text-2xl font-bold">{formatCurrency(totalRevenue)}</div>
+                      <p className="text-xs text-muted-foreground">Всего заказов: {totalOrders}</p>
                     </>
                   )}
                 </CardContent>
               </Card>
             </div>
 
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Truck className="h-4 w-4" />
+                  Центр статусов заказа и доставки
+                </CardTitle>
+                <CardDescription>
+                  Единая лента статусов для быстрого контроля и фильтрации текущего списка.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  {ORDER_STATUS_SEQUENCE.map((status) => (
+                    <Button
+                      key={status}
+                      type="button"
+                      size="sm"
+                      variant={filterStatus === status ? 'default' : 'outline'}
+                      className="gap-2"
+                      onClick={() => {
+                        setFilterStatus((prev) => prev === status ? 'all' : status)
+                        setPage(0)
+                      }}
+                    >
+                      {getStatusIcon(status)}
+                      {STATUS_LABELS[status]}
+                      <Badge variant="secondary" className="ml-1">{statusCenterCounts[status] ?? 0}</Badge>
+                    </Button>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Последовательность: Новый → Подтвержден → В работе → Готов → В доставке → Доставлен.
+                </p>
+              </CardContent>
+            </Card>
+
             {/* Список заказов */}
             <Card>
               <CardHeader>
                 <CardTitle>Список заказов</CardTitle>
-                <CardDescription>Управление заказами и их статусами</CardDescription>
+                <CardDescription>Управление заказами, фильтрами и статусами</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="flex gap-4 mb-6">
+                <div className="mb-4 flex flex-wrap gap-2">
+                  {(Object.keys(QUICK_FILTER_LABELS) as QuickFilterKey[]).map((filter) => (
+                    <Button
+                      key={filter}
+                      variant={quickFilter === filter ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => applyQuickFilter(filter)}
+                    >
+                      {QUICK_FILTER_LABELS[filter]}
+                    </Button>
+                  ))}
+                </div>
+
+                <div className="mb-6 flex flex-col gap-3 lg:flex-row">
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                    <Input 
-                      placeholder="Поиск по номеру заказа или клиенту..." 
+                    <Input
+                      placeholder="Поиск по номеру заказа или клиенту..."
                       className="pl-10"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
                     />
                   </div>
-                  <Button variant="outline" onClick={handleFilter}>
-                    <Filter className="w-4 h-4 mr-2" />
-                    Фильтры
-                  </Button>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Select
+                      value={String(pageSize)}
+                      onValueChange={(value) => {
+                        setPageSize(Number(value))
+                        setPage(0)
+                      }}
+                    >
+                      <SelectTrigger className="w-full sm:w-[130px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="20">20 / стр.</SelectItem>
+                        <SelectItem value="50">50 / стр.</SelectItem>
+                        <SelectItem value="100">100 / стр.</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Button variant="outline" onClick={handleFilter} className="w-full lg:w-auto">
+                      <Filter className="mr-2 h-4 w-4" />
+                      Фильтры
+                    </Button>
+                    <Button variant="ghost" onClick={resetFilters} className="w-full lg:w-auto">
+                      Сброс
+                    </Button>
+                  </div>
                 </div>
 
                 {/* Loading State */}
                 {ordersLoading && !useMockData && (
-                  <div className="flex justify-center items-center py-12">
+                  <div className="flex items-center justify-center py-12">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     <span className="ml-2">Загрузка заказов...</span>
                   </div>
                 )}
 
+                {/* Empty State */}
+                {!ordersLoading && filteredOrders.length === 0 && (
+                  <div className="rounded-md border border-dashed py-10 text-center">
+                    <Wrench className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+                    <p className="font-medium">Заказы не найдены</p>
+                    <p className="text-sm text-muted-foreground">
+                      {hasAnyFilters
+                        ? 'Сбросьте часть фильтров или измените поисковый запрос.'
+                        : 'Пока нет заказов для отображения на этой странице.'}
+                    </p>
+                    {hasAnyFilters && (
+                      <Button className="mt-3" variant="outline" onClick={resetFilters}>
+                        Очистить фильтры
+                      </Button>
+                    )}
+                  </div>
+                )}
+
                 {/* Orders Table */}
-                {(!ordersLoading || useMockData) && orders.length > 0 && (
+                {(!ordersLoading || useMockData) && filteredOrders.length > 0 && (
                   <>
-                    <div className="rounded-md border">
-                      <div className="overflow-x-auto">
+                    <div className="space-y-3 md:hidden">
+                      {filteredOrders.map((order) => (
+                        <Card key={order.id} className="overflow-hidden">
+                          <CardContent className="space-y-3 p-4">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <div className="font-semibold">#{order.orderNumber}</div>
+                                <div className="text-xs text-muted-foreground">{formatDate(order.createdAt)}</div>
+                              </div>
+                              <Badge className={`${getStatusColor(order.status)} flex w-fit items-center gap-1 text-xs`}>
+                                {getStatusIcon(order.status)}
+                                {STATUS_LABELS[order.status]}
+                              </Badge>
+                            </div>
+
+                            <div className="grid gap-2 text-sm">
+                              <div className="flex items-start justify-between gap-3">
+                                <span className="text-muted-foreground">Клиент</span>
+                                <span className="text-right font-medium">{order.customerName}</span>
+                              </div>
+                              <div className="flex items-start justify-between gap-3">
+                                <span className="text-muted-foreground">Телефон</span>
+                                <span className="text-right">{order.customerPhone}</span>
+                              </div>
+                              <div className="flex items-start justify-between gap-3">
+                                <span className="text-muted-foreground">Товары</span>
+                                <span className="max-w-[60%] line-clamp-2 text-right text-sm">
+                                  {order.items?.map((item) => item.productName).join(', ') || 'Нет товаров'}
+                                </span>
+                              </div>
+                              <div className="flex items-start justify-between gap-3">
+                                <span className="text-muted-foreground">Сумма</span>
+                                <span className="font-medium">{formatCurrency(order.finalAmount)}</span>
+                              </div>
+                              <div className="flex items-start justify-between gap-3">
+                                <span className="text-muted-foreground">Доставка</span>
+                                <span className="text-right">{order.deliveryDate ? formatDate(order.deliveryDate) : 'Не указано'}</span>
+                              </div>
+                            </div>
+
+                            <Button variant="outline" size="sm" className="w-full" onClick={() => handleViewOrder(order)}>
+                              <Eye className="mr-2 h-4 w-4" />
+                              Просмотр
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+
+                    {isDesktopVirtualized && (
+                      <p className="hidden text-xs text-muted-foreground md:block">
+                        Виртуализированный режим активен для больших списков ({filteredOrders.length} заказов).
+                      </p>
+                    )}
+
+                    <div className="hidden rounded-md border md:block">
+                      <div
+                        className={`overflow-x-auto ${isDesktopVirtualized ? 'max-h-[560px] overflow-y-auto' : ''}`}
+                        onScroll={
+                          isDesktopVirtualized
+                            ? (event) => setDesktopTableScrollTop(event.currentTarget.scrollTop)
+                            : undefined
+                        }
+                      >
                         <table className="w-full">
                           <thead>
                             <tr className="border-b bg-muted/50">
@@ -532,31 +1091,17 @@ export default function OrdersPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {orders
-                              .filter(order => {
-                                if (searchQuery && 
-                                  !order.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) &&
-                                  !order.customerName.toLowerCase().includes(searchQuery.toLowerCase())
-                                ) return false
-                                if (filterStatus !== "all" && order.status !== filterStatus) return false
-                                if (filterDateFrom) {
-                                  const orderDate = new Date(order.createdAt).toISOString().split("T")[0]
-                                  if (orderDate < filterDateFrom) return false
-                                }
-                                if (filterDateTo) {
-                                  const orderDate = new Date(order.createdAt).toISOString().split("T")[0]
-                                  if (orderDate > filterDateTo) return false
-                                }
-                                return true
-                              })
-                              .map((order) => (
+                            {desktopVirtualTopSpacerHeight > 0 && (
+                              <tr aria-hidden>
+                                <td colSpan={7} className="p-0" style={{ height: `${desktopVirtualTopSpacerHeight}px` }} />
+                              </tr>
+                            )}
+                            {desktopVisibleOrders.map((order) => (
                               <tr key={order.id} className="border-b hover:bg-muted/50">
                                 <td className="p-4">
                                   <div>
                                     <div className="font-medium">#{order.orderNumber}</div>
-                                    <div className="text-sm text-muted-foreground">
-                                      {formatDate(order.createdAt)}
-                                    </div>
+                                    <div className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</div>
                                   </div>
                                 </td>
                                 <td className="p-4">
@@ -565,16 +1110,14 @@ export default function OrdersPage() {
                                     <div className="text-sm text-muted-foreground">{order.customerPhone}</div>
                                   </div>
                                 </td>
-                                <td className="p-4 max-w-xs">
+                                <td className="max-w-xs p-4">
                                   <div className="truncate text-sm">
-                                    {order.items?.map(item => item.productName).join(', ') || 'Нет товаров'}
+                                    {order.items?.map((item) => item.productName).join(', ') || 'Нет товаров'}
                                   </div>
                                 </td>
-                                <td className="p-4 font-medium">
-                                  {formatCurrency(order.finalAmount)}
-                                </td>
+                                <td className="p-4 font-medium">{formatCurrency(order.finalAmount)}</td>
                                 <td className="p-4">
-                                  <Badge className={`${getStatusColor(order.status)} flex items-center gap-1 w-fit`}>
+                                  <Badge className={`${getStatusColor(order.status)} flex w-fit items-center gap-1`}>
                                     {getStatusIcon(order.status)}
                                     {STATUS_LABELS[order.status]}
                                   </Badge>
@@ -585,13 +1128,18 @@ export default function OrdersPage() {
                                 <td className="p-4">
                                   <div className="flex gap-2">
                                     <Button variant="ghost" size="sm" onClick={() => handleViewOrder(order)}>
-                                      <Eye className="w-4 h-4 mr-1" />
+                                      <Eye className="mr-1 h-4 w-4" />
                                       Просмотр
                                     </Button>
                                   </div>
                                 </td>
                               </tr>
                             ))}
+                            {desktopVirtualBottomSpacerHeight > 0 && (
+                              <tr aria-hidden>
+                                <td colSpan={7} className="p-0" style={{ height: `${desktopVirtualBottomSpacerHeight}px` }} />
+                              </tr>
+                            )}
                           </tbody>
                         </table>
                       </div>
@@ -599,23 +1147,23 @@ export default function OrdersPage() {
 
                     {/* Pagination */}
                     {ordersData && ordersData.totalPages > 1 && (
-                      <div className="flex justify-center items-center gap-2 mt-4">
-                        <Button 
-                          variant="outline" 
+                      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                        <Button
+                          variant="outline"
                           size="sm"
                           disabled={ordersData.first}
-                          onClick={() => setPage(p => Math.max(0, p - 1))}
+                          onClick={() => setPage((p) => Math.max(0, p - 1))}
                         >
                           Назад
                         </Button>
                         <span className="text-sm text-muted-foreground">
-                          Страница {ordersData.number + 1} из {ordersData.totalPages}
+                          Страница {ordersData.number + 1} из {ordersData.totalPages} · {ordersData.totalElements} заказов
                         </span>
-                        <Button 
-                          variant="outline" 
+                        <Button
+                          variant="outline"
                           size="sm"
                           disabled={ordersData.last}
-                          onClick={() => setPage(p => p + 1)}
+                          onClick={() => setPage((p) => p + 1)}
                         >
                           Далее
                         </Button>
@@ -631,13 +1179,13 @@ export default function OrdersPage() {
 
       {/* Modal: Create Order */}
       <Dialog open={isNewOrderOpen} onOpenChange={setIsNewOrderOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Создать новый заказ</DialogTitle>
             <DialogDescription>Заполните информацию о новом заказе</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="customer">Имя клиента *</Label>
                 <Input 
@@ -657,7 +1205,7 @@ export default function OrdersPage() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input 
@@ -704,7 +1252,7 @@ export default function OrdersPage() {
               </div>
               
               {/* Add product selector */}
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <Select onValueChange={(value) => {
                   const product = availableProducts.find(p => p.id === Number(value))
                   if (product) {
@@ -721,7 +1269,7 @@ export default function OrdersPage() {
                         productSku: product.articleNumber,
                         quantity: 1,
                         unit: "шт",
-                        unitPrice: product.price,
+                        unitPrice: product.basePrice,
                       }])
                     }
                   }
@@ -732,7 +1280,7 @@ export default function OrdersPage() {
                   <SelectContent>
                     {availableProducts.map(product => (
                       <SelectItem key={product.id} value={String(product.id)}>
-                        {product.name} — {formatCurrency(product.price)} (ост. {product.quantity})
+                        {product.name} — {formatCurrency(product.basePrice)}
                       </SelectItem>
                     ))}
                     {availableProducts.length === 0 && (
@@ -751,12 +1299,12 @@ export default function OrdersPage() {
               {orderItems.length > 0 && (
                 <div className="border rounded-md divide-y">
                   {orderItems.map((item, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-3">
+                    <div key={idx} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex-1">
                         <div className="font-medium text-sm">{item.productName}</div>
                         <div className="text-xs text-muted-foreground">{formatCurrency(item.unitPrice)} за шт.</div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                         <Button variant="outline" size="sm" className="h-7 w-7 p-0" onClick={() => {
                           setOrderItems(prev => prev.map((it, i) => i === idx ? { ...it, quantity: Math.max(1, it.quantity - 1) } : it))
                         }}>-</Button>
@@ -796,7 +1344,7 @@ export default function OrdersPage() {
 
       {/* Modal: Order Detail */}
       <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           {selectedOrder && (
             <>
               <DialogHeader>
@@ -816,7 +1364,7 @@ export default function OrdersPage() {
                 {/* Информация о клиенте */}
                 <div>
                   <h4 className="text-sm font-semibold mb-2">Информация о клиенте</h4>
-                  <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="grid gap-3 text-sm md:grid-cols-2">
                     <div>
                       <span className="text-muted-foreground">Имя:</span>
                       <span className="ml-2 font-medium">{selectedOrder.customerName}</span>
@@ -839,7 +1387,7 @@ export default function OrdersPage() {
                 {/* Доставка */}
                 <div>
                   <h4 className="text-sm font-semibold mb-2">Доставка</h4>
-                  <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="grid gap-3 text-sm md:grid-cols-2">
                     <div>
                       <span className="text-muted-foreground">Дата доставки:</span>
                       <span className="ml-2">{selectedOrder.deliveryDate ? formatDate(selectedOrder.deliveryDate) : 'Не указано'}</span>
@@ -867,14 +1415,14 @@ export default function OrdersPage() {
                   {selectedOrder.items && selectedOrder.items.length > 0 ? (
                     <div className="border rounded-md divide-y">
                       {selectedOrder.items.map((item, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-3">
+                        <div key={idx} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="flex-1">
                             <div className="font-medium text-sm">{item.productName}</div>
                             {item.productSku && (
                               <div className="text-xs text-muted-foreground">Арт. {item.productSku}</div>
                             )}
                           </div>
-                          <div className="flex items-center gap-4 text-sm">
+                          <div className="flex flex-wrap items-center gap-2 text-sm sm:justify-end sm:gap-4">
                             <span className="text-muted-foreground">{item.quantity} шт. × {formatCurrency(item.unitPrice)}</span>
                             <span className="font-medium w-24 text-right">{formatCurrency(item.totalPrice)}</span>
                           </div>
@@ -912,6 +1460,40 @@ export default function OrdersPage() {
                     </div>
                   </>
                 )}
+
+                <Separator />
+
+                <div>
+                  <h4 className="mb-2 text-sm font-semibold">История изменений</h4>
+                  {orderAuditLoading ? (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Загрузка аудита...
+                    </div>
+                  ) : orderAuditError ? (
+                    <Alert variant="destructive" className="py-2">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertDescription>{orderAuditError}</AlertDescription>
+                    </Alert>
+                  ) : orderAuditLogs.length > 0 ? (
+                    <div className="max-h-44 space-y-2 overflow-y-auto rounded-md border p-2">
+                      {orderAuditLogs.slice(0, 20).map((log) => (
+                        <div key={log.id} className="rounded border bg-muted/30 p-2 text-xs">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="font-medium">{log.action}</span>
+                            <span className="text-muted-foreground">{formatDate(log.timestamp)}</span>
+                          </div>
+                          <div className="mt-1 text-muted-foreground">
+                            Пользователь: {log.username || 'system'}
+                          </div>
+                          {log.description && <div className="mt-1">{log.description}</div>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">По заказу пока нет записей в аудит-логе.</p>
+                  )}
+                </div>
 
                 <Separator />
 
@@ -976,7 +1558,7 @@ export default function OrdersPage() {
 
       {/* Modal: Filters */}
       <Dialog open={isFilterOpen} onOpenChange={setIsFilterOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Фильтры заказов</DialogTitle>
             <DialogDescription>Настройте фильтры для поиска заказов</DialogDescription>
@@ -984,7 +1566,13 @@ export default function OrdersPage() {
           <div className="grid gap-4 py-4">
             <div className="space-y-2">
               <Label>Статус заказа</Label>
-              <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <Select
+                value={filterStatus}
+                onValueChange={(value) => {
+                  setFilterStatus(value as OrderStatus | 'all')
+                  setPage(0)
+                }}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="Все статусы" />
                 </SelectTrigger>
@@ -1001,7 +1589,7 @@ export default function OrdersPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label>Дата от</Label>
                 <Input type="date" value={filterDateFrom} onChange={(e) => setFilterDateFrom(e.target.value)} />
@@ -1013,10 +1601,10 @@ export default function OrdersPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setFilterStatus("all"); setFilterDateFrom(""); setFilterDateTo(""); setIsFilterOpen(false) }}>
+            <Button variant="outline" onClick={() => { resetFilters(); setIsFilterOpen(false) }}>
               Сбросить
             </Button>
-            <Button onClick={() => setIsFilterOpen(false)}>
+            <Button onClick={() => { setPage(0); setIsFilterOpen(false) }}>
               Применить
             </Button>
           </DialogFooter>
@@ -1025,3 +1613,4 @@ export default function OrdersPage() {
     </ProtectedRoute>
   )
 }
+

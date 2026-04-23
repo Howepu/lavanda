@@ -4,6 +4,37 @@ import { useState, useEffect, useCallback } from 'react'
 import * as ordersApi from '@/lib/api/orders'
 import { OrderDto, Page, OrderStatus, OrderStatisticsDto, CreateOrderRequest, UpdateOrderStatusRequest } from '@/lib/api/types'
 
+type OrdersQueryParams = {
+  page?: number
+  size?: number
+  sortBy?: string
+  sortDir?: 'asc' | 'desc'
+}
+
+const ORDERS_CACHE_TTL_MS = 30_000
+const ORDERS_CACHE_MAX_ENTRIES = 30
+
+const ordersCache = new Map<string, { timestamp: number; data: Page<OrderDto> }>()
+
+function buildOrdersCacheKey(params?: OrdersQueryParams) {
+  return JSON.stringify({
+    page: params?.page ?? 0,
+    size: params?.size ?? 20,
+    sortBy: params?.sortBy ?? null,
+    sortDir: params?.sortDir ?? null,
+  })
+}
+
+function setOrdersCacheEntry(key: string, data: Page<OrderDto>) {
+  if (ordersCache.size >= ORDERS_CACHE_MAX_ENTRIES) {
+    const oldestKey = ordersCache.keys().next().value
+    if (oldestKey) {
+      ordersCache.delete(oldestKey)
+    }
+  }
+  ordersCache.set(key, { timestamp: Date.now(), data })
+}
+
 // ==================== useOrders Hook ====================
 export function useOrders(params?: {
   page?: number
@@ -15,24 +46,62 @@ export function useOrders(params?: {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
 
-  const fetchData = useCallback(async () => {
+  const cacheKey = buildOrdersCacheKey(params)
+
+  const fetchData = useCallback(async (force = false) => {
     try {
+      if (!force) {
+        const cached = ordersCache.get(cacheKey)
+        if (cached && Date.now() - cached.timestamp < ORDERS_CACHE_TTL_MS) {
+          setError(null)
+          setData(cached.data)
+          setLoading(false)
+          return cached.data
+        }
+      }
+
       setLoading(true)
       setError(null)
       const result = await ordersApi.getOrders(params)
       setData(result)
+      setOrdersCacheEntry(cacheKey, result)
+      return result
     } catch (err) {
       setError(err instanceof Error ? err : new Error('Failed to fetch orders'))
+      return null
     } finally {
       setLoading(false)
     }
-  }, [params?.page, params?.size, params?.sortBy, params?.sortDir])
+  }, [cacheKey, params?.page, params?.size, params?.sortBy, params?.sortDir])
+
+  const prefetch = useCallback(async (prefetchParams: OrdersQueryParams) => {
+    const prefetchKey = buildOrdersCacheKey(prefetchParams)
+    const cached = ordersCache.get(prefetchKey)
+    if (cached && Date.now() - cached.timestamp < ORDERS_CACHE_TTL_MS) {
+      return
+    }
+
+    try {
+      const result = await ordersApi.getOrders(prefetchParams)
+      setOrdersCacheEntry(prefetchKey, result)
+    } catch {
+      // Silent prefetch failure: UI fetch will still handle visible page loading/errors.
+    }
+  }, [])
 
   useEffect(() => {
     fetchData()
   }, [fetchData])
 
-  return { data, loading, error, refetch: fetchData }
+  const refetch = useCallback(() => fetchData(true), [fetchData])
+
+  return {
+    data,
+    loading,
+    error,
+    refetch,
+    prefetch,
+  }
 }
 
 // ==================== useOrder Hook ====================
