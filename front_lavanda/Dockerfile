@@ -5,7 +5,12 @@ WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
 COPY package.json pnpm-lock.yaml .npmrc ./
-RUN pnpm install --frozen-lockfile
+RUN sh -c 'for i in 1 2 3; do \
+  pnpm install --no-frozen-lockfile --fetch-retries=8 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=120000 --fetch-timeout=120000 && exit 0; \
+  echo "pnpm install failed (attempt $i), retrying..."; \
+  sleep 5; \
+done; \
+exit 1'
 
 # ── Stage 2: Build ─────────────────────────────────────────────
 FROM node:20-alpine AS build
@@ -47,6 +52,6 @@ USER lavanda
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=20s \
-  CMD wget -qO- http://localhost:3000/ || exit 1
+  CMD wget -qO- http://127.0.0.1:3000/ || exit 1
 
 CMD ["pnpm", "start"]
