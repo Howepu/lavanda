@@ -83,18 +83,11 @@ front_lavanda/test-results/
 front_lavanda/playwright-report/
 
 ### Obsidian ###
-.obsidian/workspace.json
-.obsidian/graph.json
-.obsidian/plugins/
-.obsidian/themes/
-.obsidian/snippets/
-.obsidian/backlink.json
-.obsidian/appearance.json
-.obsidian/hotkeys.json
-.obsidian/page-preview.json
-.obsidian/publish.json
-.obsidian/switcher.json
-.obsidian/workspaces.json
+.obsidian/
+00 - Index/
+02 - Domain/
+05 - Daily/
+06 - Templates/
 
 ### E2E ###
 **/.replay/**
@@ -111,3 +104,10 @@ front_lavanda/playwright-report/
 *.swp
 *.swo
 *~
+
+### ML Models ###
+*.pkl
+
+### Dependency lists ###
+deps.txt
+deps_list.txt
