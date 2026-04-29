@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="041-seed-procurement-shortage-demo" author="lavanda-dev">
+        <comment>
+            Демонстрационный дефицит для страницы закупок.
+            Снижаем остатки нескольких флористических товаров ниже min_stock,
+            чтобы план пополнения показывал реальные позиции с разными приоритетами.
+        </comment>
+        <sql>
+            -- Роза красная: остаток 3, min_stock 70 → CRITICAL
+            UPDATE products SET quantity = 3,  min_stock = 70,  status = 'OUT_OF_STOCK'
+            WHERE name = 'Роза красная ''Ред Наоми''' AND dtype = 'FloristicProduct';
+
+            -- Тюльпан желтый: остаток 8, min_stock 60 → CRITICAL
+            UPDATE products SET quantity = 8,  min_stock = 60,  status = 'OUT_OF_STOCK'
+            WHERE name = 'Тюльпан желтый' AND dtype = 'FloristicProduct';
+
+            -- Хризантема: остаток 15, min_stock 50 → HIGH
+            UPDATE products SET quantity = 15, min_stock = 50,  status = 'LOW_STOCK'
+            WHERE name = 'Хризантема кустовая белая' AND dtype = 'FloristicProduct';
+
+            -- Лилия: остаток 20, min_stock 55 → HIGH
+            UPDATE products SET quantity = 20, min_stock = 55,  status = 'LOW_STOCK'
+            WHERE name = 'Лилия белая' AND dtype = 'FloristicProduct';
+
+            -- Пион: остаток 25, min_stock 60 → MEDIUM
+            UPDATE products SET quantity = 25, min_stock = 60,  status = 'LOW_STOCK'
+            WHERE name = 'Пион белый' AND dtype = 'FloristicProduct';
+
+            -- Гербера: остаток 30, min_stock 70 → MEDIUM
+            UPDATE products SET quantity = 30, min_stock = 70,  status = 'LOW_STOCK'
+            WHERE name = 'Гербера розовая' AND dtype = 'FloristicProduct';
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

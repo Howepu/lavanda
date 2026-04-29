@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!--
+        Актуализация партий календаря свежести под текущую дату при каждом старте сервиса.
+        runAlways="true" — чтобы демонстрационные данные всегда оставались "живыми"
+        относительно current_date, независимо от того, сколько дней прошло с предыдущего запуска.
+
+        Логика:
+          1. Для каждой несолённой/незакрытой партии распределяем 6 сценариев жизненного цикла
+             (FRESH / GOOD / FAIR / POOR / CRITICAL / EXPIRED) по round-robin в рамках одного flower_id.
+          2. Для каждой партии пересчитываем delivery_date и expiry_date относительно current_date
+             так, чтобы сохранялись характерные для её статуса сроки годности.
+          3. freshness_status и discount_percentage выставляются синхронно с новыми датами.
+          4. Все остальные partии (проданные/списанные/закрытые) не трогаем.
+    -->
+    <changeSet id="030-refresh-freshness-on-startup" author="inventory-service" runAlways="true" runOnChange="true">
+        <comment>Пересчёт дат и статусов партий свежести относительно текущей даты при каждом старте</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH ranked_batches AS (
+                SELECT
+                    fc.id,
+                    fc.flower_id,
+                    ROW_NUMBER() OVER (PARTITION BY fc.flower_id ORDER BY fc.id) AS rn
+                FROM freshness_calendar fc
+                WHERE fc.is_sold = false
+                  AND fc.closed_at IS NULL
+            ),
+            refreshed_batches AS (
+                SELECT
+                    id,
+                    CASE (rn - 1) % 6
+                        WHEN 0 THEN current_date - 1
+                        WHEN 1 THEN current_date - 2
+                        WHEN 2 THEN current_date - 4
+                        WHEN 3 THEN current_date - 7
+                        WHEN 4 THEN current_date - 11
+                        ELSE current_date - 14
+                    END AS delivery_date,
+                    CASE (rn - 1) % 6
+                        WHEN 0 THEN current_date + 10
+                        WHEN 1 THEN current_date + 7
+                        WHEN 2 THEN current_date + 4
+                        WHEN 3 THEN current_date + 2
+                        WHEN 4 THEN current_date + 1
+                        ELSE current_date - 1
+                    END AS expiry_date,
+                    CASE (rn - 1) % 6
+                        WHEN 0 THEN 'FRESH'
+                        WHEN 1 THEN 'GOOD'
+                        WHEN 2 THEN 'FAIR'
+                        WHEN 3 THEN 'POOR'
+                        WHEN 4 THEN 'CRITICAL'
+                        ELSE 'EXPIRED'
+                    END AS freshness_status,
+                    CASE (rn - 1) % 6
+                        WHEN 0 THEN 0
+                        WHEN 1 THEN 0
+                        WHEN 2 THEN 10
+                        WHEN 3 THEN 20
+                        WHEN 4 THEN 30
+                        ELSE 50
+                    END AS discount_percentage,
+                    CASE (rn - 1) % 6
+                        WHEN 0 THEN 'Свежая поставка с актуальной датой'
+                        WHEN 1 THEN 'Актуальная партия, хороший запас'
+                        WHEN 2 THEN 'Нужен контроль продаж и скидка'
+                        WHEN 3 THEN 'Рекомендуется уценка'
+                        WHEN 4 THEN 'Срочная распродажа'
+                        ELSE 'Просроченная партия для списания'
+                    END AS note_text
+                FROM ranked_batches
+            )
+            UPDATE freshness_calendar fc
+            SET delivery_date = refreshed_batches.delivery_date,
+                expiry_date = refreshed_batches.expiry_date,
+                freshness_status = refreshed_batches.freshness_status,
+                discount_percentage = refreshed_batches.discount_percentage,
+                sold_date = NULL,
+                notes = refreshed_batches.note_text,
+                updated_at = current_timestamp
+            FROM refreshed_batches
+            WHERE fc.id = refreshed_batches.id;
+            ]]>
+        </sql>
+
+        <!-- Финальный контрольный пересчёт статуса: защита, если формула выше разойдётся с фактическим соотношением дат -->
+        <sql>
+            UPDATE freshness_calendar
+            SET freshness_status = CASE
+                WHEN expiry_date &lt; CURRENT_DATE THEN 'EXPIRED'
+                WHEN (expiry_date - CURRENT_DATE)::float / NULLIF((expiry_date - delivery_date)::float, 0) * 100 >= 80 THEN 'FRESH'
+                WHEN (expiry_date - CURRENT_DATE)::float / NULLIF((expiry_date - delivery_date)::float, 0) * 100 >= 50 THEN 'GOOD'
+                WHEN (expiry_date - CURRENT_DATE)::float / NULLIF((expiry_date - delivery_date)::float, 0) * 100 >= 30 THEN 'FAIR'
+                WHEN (expiry_date - CURRENT_DATE)::float / NULLIF((expiry_date - delivery_date)::float, 0) * 100 >= 10 THEN 'POOR'
+                WHEN (expiry_date - CURRENT_DATE)::float / NULLIF((expiry_date - delivery_date)::float, 0) * 100 > 0 THEN 'CRITICAL'
+                ELSE 'EXPIRED'
+            END,
+            updated_at = current_timestamp
+            WHERE is_sold = false
+              AND closed_at IS NULL;
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

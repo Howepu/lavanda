@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="024-sync-floristic-product-quantities" author="inventory-service">
+        <comment>Синхронизация quantity и status флористических товаров с суммой активных партий</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH batch_totals AS (
+                SELECT
+                    flower_id,
+                    COALESCE(SUM(quantity), 0)::int AS total_quantity
+                FROM freshness_calendar
+                WHERE is_sold = false
+                GROUP BY flower_id
+            ),
+            resolved AS (
+                SELECT
+                    p.id,
+                    COALESCE(bt.total_quantity, 0) AS total_quantity
+                FROM products p
+                LEFT JOIN batch_totals bt ON bt.flower_id = p.id
+                WHERE p.dtype = 'FloristicProduct'
+            )
+            UPDATE products p
+            SET quantity = resolved.total_quantity,
+                status = CASE
+                    WHEN resolved.total_quantity = 0 THEN 'OUT_OF_STOCK'
+                    WHEN resolved.total_quantity < 3 THEN 'CRITICAL'
+                    WHEN resolved.total_quantity < 5 THEN 'LOW_STOCK'
+                    ELSE 'AVAILABLE'
+                END
+            FROM resolved
+            WHERE p.id = resolved.id;
+            ]]>
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

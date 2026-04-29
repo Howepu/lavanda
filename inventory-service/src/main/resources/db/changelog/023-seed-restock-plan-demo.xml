@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="023-seed-restock-plan-demo" author="lavanda-system">
+        <comment>Заполнение min_stock и статусов для флористических товаров, чтобы план пополнения показывал реальные позиции</comment>
+
+        <sql>
+            UPDATE products SET min_stock = 70.00, status = 'LOW_STOCK' WHERE id = 28;
+            UPDATE products SET min_stock = 50.00, status = 'LOW_STOCK' WHERE id = 29;
+            UPDATE products SET min_stock = 45.00, status = 'LOW_STOCK' WHERE id = 30;
+            UPDATE products SET min_stock = 90.00, status = 'AVAILABLE' WHERE id = 31;
+            UPDATE products SET min_stock = 90.00, status = 'LOW_STOCK' WHERE id = 32;
+            UPDATE products SET min_stock = 35.00, status = 'LOW_STOCK' WHERE id = 33;
+            UPDATE products SET min_stock = 50.00, status = 'LOW_STOCK' WHERE id = 34;
+            UPDATE products SET min_stock = 55.00, status = 'AVAILABLE' WHERE id = 35;
+            UPDATE products SET min_stock = 20.00, status = 'CRITICAL' WHERE id = 36;
+            UPDATE products SET min_stock = 40.00, status = 'CRITICAL' WHERE id = 37;
+            UPDATE products SET min_stock = 140.00, status = 'LOW_STOCK' WHERE id = 38;
+            UPDATE products SET min_stock = 120.00, status = 'LOW_STOCK' WHERE id = 39;
+            UPDATE products SET min_stock = 100.00, status = 'LOW_STOCK' WHERE id = 40;
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

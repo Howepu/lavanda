@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="038-normalize-product-status-values" author="lavanda">
+        <comment>Нормализация legacy-статусов товаров под enum ProductStatus</comment>
+
+        <sql>
+            UPDATE products
+            SET status = 'AVAILABLE'
+            WHERE status = 'IN_STOCK';
+        </sql>
+
+        <rollback>
+            <sql>SELECT 1;</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
