@@ -85,4 +85,37 @@
     <!-- Досев сырья под новые букеты + гарантированный дефицит для демонстрации закупок -->
     <include file="db/changelog/031-seed-missing-bouquet-materials-and-procurement-demand.xml"/>
 
+    <!-- Расширенный набор расходных материалов для демо-склада -->
+    <include file="db/changelog/035-seed-demo-materials.xml"/>
+
+    <!-- Расширенный набор цветов для демо-каталога -->
+    <include file="db/changelog/036-seed-demo-flowers.xml"/>
+
+    <!-- Пион розовый как товар для фронта и партия свежести -->
+    <include file="db/changelog/037-seed-pink-peony-product.xml"/>
+
+    <!-- Добавляем недостающие цветы из шаблонов букетов -->
+
+
+    <!-- Создаем закупочные заявки для недостающего сырья -->
+    <!-- <include file="db/changelog/033-create-procurement-requests.xml"/> -->
+
+    <!-- Добавляем эустому в products для использования в букетах -->
+    <include file="db/changelog/034-add-eustoma-to-products.sql"/>
+
+    <!-- Добавляем недостающие упаковочные материалы и мох для шляпных коробок -->
+    <include file="db/changelog/035-add-packaging-and-moss-materials.xml"/>
+
+    <!-- Нормализация legacy-статусов товаров под enum ProductStatus -->
+    <include file="db/changelog/038-normalize-product-status-values.xml"/>
+
+    <!-- Массовый досев сырья для более наполненного склада -->
+    <include file="db/changelog/039-seed-bulk-materials.sql"/>
+
+    <!-- Дополнительные партии свежести для Аспидистры -->
+    <include file="db/changelog/040-seed-aspidistra-freshness-batches.sql"/>
+
+    <!-- Демонстрационный дефицит для страницы закупок: несколько цветков ниже min_stock -->
+    <include file="db/changelog/041-seed-procurement-shortage-demo.xml"/>
+
 </databaseChangeLog>

@@ -3,6 +3,7 @@ package com.omstu.inventoryservice.controller;
 import com.omstu.inventoryservice.dto.EffectivePriceDto;
 import com.omstu.inventoryservice.dto.FefoAllocationPlanDto;
 import com.omstu.inventoryservice.dto.FloristicProductDto;
+import com.omstu.inventoryservice.dto.FefoConsumeRequestDto;
 import com.omstu.inventoryservice.model.MeasurementUnit;
 import com.omstu.inventoryservice.model.Season;
 import com.omstu.inventoryservice.service.FloristicProductService;
@@ -110,6 +111,34 @@ public class FloristicProductController {
             @PathVariable Long id,
             @RequestParam Integer quantity) {
         return ResponseEntity.ok(floristicProductService.getFefoAllocationPlan(id, quantity));
+    }
+
+    @PostMapping("/{id}/fefo-consume")
+    public ResponseEntity<FefoAllocationPlanDto> consumeByFefo(
+            @PathVariable Long id,
+            @Valid @RequestBody FefoConsumeRequestDto request) {
+        return ResponseEntity.ok(floristicProductService.consumeByFefo(id, request));
+    }
+
+    @PostMapping("/{id}/fefo-reserve")
+    public ResponseEntity<FefoAllocationPlanDto> reserveByFefo(
+            @PathVariable Long id,
+            @Valid @RequestBody FefoConsumeRequestDto request) {
+        return ResponseEntity.ok(floristicProductService.reserveByFefo(id, request));
+    }
+
+    @PostMapping("/{id}/fefo-release")
+    public ResponseEntity<FefoAllocationPlanDto> releaseFefoReservation(
+            @PathVariable Long id,
+            @Valid @RequestBody FefoConsumeRequestDto request) {
+        return ResponseEntity.ok(floristicProductService.releaseFefoReservation(id, request));
+    }
+
+    @PostMapping("/{id}/fefo-write-off")
+    public ResponseEntity<FefoAllocationPlanDto> writeOffByFefo(
+            @PathVariable Long id,
+            @Valid @RequestBody FefoConsumeRequestDto request) {
+        return ResponseEntity.ok(floristicProductService.writeOffByFefo(id, request));
     }
 
     @PatchMapping("/{id}/discount")

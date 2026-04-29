@@ -3,18 +3,22 @@ package com.omstu.inventoryservice.service;
 import com.omstu.inventoryservice.dto.EffectivePriceDto;
 import com.omstu.inventoryservice.dto.FefoAllocationPlanDto;
 import com.omstu.inventoryservice.dto.FefoBatchAllocationDto;
+import com.omstu.inventoryservice.dto.FefoConsumeRequestDto;
 import com.omstu.inventoryservice.dto.FloristicProductDto;
 import com.omstu.inventoryservice.exception.ResourceNotFoundException;
 import com.omstu.inventoryservice.mapper.FloristicProductMapper;
 import com.omstu.inventoryservice.model.Category;
 import com.omstu.inventoryservice.model.FloristicProduct;
 import com.omstu.inventoryservice.model.FreshnessCalendar;
+import com.omstu.inventoryservice.model.FreshnessReservation;
+import com.omstu.inventoryservice.model.FreshnessReservationStatus;
 import com.omstu.inventoryservice.model.MeasurementUnit;
 import com.omstu.inventoryservice.model.ProductStatus;
 import com.omstu.inventoryservice.model.Season;
 import com.omstu.inventoryservice.repository.CategoryRepository;
 import com.omstu.inventoryservice.repository.FloristicProductRepository;
 import com.omstu.inventoryservice.repository.FreshnessCalendarRepository;
+import com.omstu.inventoryservice.repository.FreshnessReservationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,10 +28,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -36,7 +42,17 @@ public class FloristicProductService {
     private final FloristicProductRepository floristicProductRepository;
     private final CategoryRepository categoryRepository;
     private final FreshnessCalendarRepository freshnessCalendarRepository;
+    private final FreshnessReservationRepository freshnessReservationRepository;
+    private final FreshnessCalendarService freshnessCalendarService;
     private final FloristicProductMapper floristicProductMapper;
+
+    private enum FefoOperation {
+        PLAN,
+        RESERVE,
+        CONSUME,
+        WRITE_OFF,
+        RELEASE
+    }
 
     @Transactional(readOnly = true)
     public List<FloristicProductDto> getAllFloristicProducts() {
@@ -251,7 +267,7 @@ public class FloristicProductService {
 
         int remaining = requestedQuantity;
         int availableQuantity = batches.stream()
-                .mapToInt(batch -> Optional.ofNullable(batch.getQuantity()).orElse(0))
+                .mapToInt(FreshnessCalendar::getAvailableQuantity)
                 .sum();
 
         int sequence = 1;
@@ -260,7 +276,7 @@ public class FloristicProductService {
                 break;
             }
 
-            int batchQuantity = Optional.ofNullable(batch.getQuantity()).orElse(0);
+            int batchQuantity = batch.getAvailableQuantity();
             if (batchQuantity <= 0) {
                 continue;
             }
@@ -276,7 +292,7 @@ public class FloristicProductService {
                     .batchNumber(batch.getBatchNumber())
                     .availableQuantity(batchQuantity)
                     .allocatedQuantity(allocated)
-                    .remainingQuantityAfterAllocation(remaining)
+                    .remainingQuantityAfterAllocation(Math.max(0, batchQuantity - allocated))
                     .deliveryDate(batch.getDeliveryDate())
                     .expiryDate(batch.getExpiryDate())
                     .freshnessStatus(batch.getFreshnessStatus())
@@ -294,9 +310,343 @@ public class FloristicProductService {
                 .fulfilledQuantity(fulfilledQuantity)
                 .shortageQuantity(remaining)
                 .fullyAllocated(remaining == 0)
+                .operationType("PLAN")
+                .appliedAt(LocalDateTime.now())
                 .selectionPolicy("expiryDate ASC, discountPercentage DESC, deliveryDate ASC, id ASC; expired batches excluded")
                 .batchAllocations(allocations)
                 .build();
+    }
+
+    @Transactional
+    public FefoAllocationPlanDto reserveByFefo(Long productId, FefoConsumeRequestDto request) {
+        return applyFefoOperation(productId, request, FefoOperation.RESERVE);
+    }
+
+    @Transactional
+    public FefoAllocationPlanDto consumeByFefo(Long productId, FefoConsumeRequestDto request) {
+        return applyFefoOperation(productId, request, FefoOperation.CONSUME);
+    }
+
+    @Transactional
+    public FefoAllocationPlanDto writeOffByFefo(Long productId, FefoConsumeRequestDto request) {
+        return applyFefoOperation(productId, request, FefoOperation.WRITE_OFF);
+    }
+
+    @Transactional
+    public FefoAllocationPlanDto releaseFefoReservation(Long productId, FefoConsumeRequestDto request) {
+        return applyFefoOperation(productId, request, FefoOperation.RELEASE);
+    }
+
+    private FefoAllocationPlanDto applyFefoOperation(Long productId, FefoConsumeRequestDto request, FefoOperation operation) {
+        if (request == null || request.getQuantity() == null || request.getQuantity() <= 0) {
+            throw new IllegalArgumentException("Requested quantity must be greater than zero");
+        }
+
+        FloristicProduct product = floristicProductRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Floristic product not found: " + productId));
+
+        List<FreshnessCalendar> batches = getFefoCandidates(productId);
+        int availableQuantity = batches.stream()
+                .mapToInt(FreshnessCalendar::getAvailableQuantity)
+                .sum();
+
+        return switch (operation) {
+            case RESERVE -> reserveFefo(product, request, batches, availableQuantity);
+            case CONSUME -> hasReference(request)
+                    ? consumeReservedFefo(product, request)
+                    : applyAvailableFefoOperation(product, request, batches, availableQuantity, false, "CONSUME");
+            case WRITE_OFF -> hasReference(request)
+                    ? consumeReservedFefo(product, request, true)
+                    : applyAvailableFefoOperation(product, request, batches, availableQuantity, true, "WRITE_OFF");
+            case RELEASE -> releaseReservationFefo(product, request);
+            case PLAN -> getFefoAllocationPlan(productId, request.getQuantity());
+        };
+    }
+
+    private FefoAllocationPlanDto reserveFefo(
+            FloristicProduct product,
+            FefoConsumeRequestDto request,
+            List<FreshnessCalendar> batches,
+            int availableQuantity
+    ) {
+        validateReference(request);
+
+        String reason = resolveReason(request.getReason(), "Резерв для задания " + request.getReferenceType() + "#" + request.getReferenceId());
+        List<FefoBatchAllocationDto> allocations = new ArrayList<>();
+
+        int remaining = request.getQuantity();
+        for (FreshnessCalendar batch : batches) {
+            if (remaining <= 0) {
+                break;
+            }
+
+            int batchAvailableQuantity = batch.getAvailableQuantity();
+            if (batchAvailableQuantity <= 0) {
+                continue;
+            }
+
+            int allocated = Math.min(batchAvailableQuantity, remaining);
+            if (allocated <= 0) {
+                continue;
+            }
+
+            batch.reserveQuantity(allocated, reason);
+            freshnessCalendarRepository.save(batch);
+            freshnessReservationRepository.save(createReservation(batch, request, allocated, reason));
+
+            remaining -= allocated;
+            allocations.add(buildAllocationDto(batch, product, batchAvailableQuantity, allocated, remaining));
+        }
+
+        if (remaining > 0) {
+            throw new IllegalStateException("Недостаточно свободного остатка для резерва");
+        }
+
+        freshnessCalendarService.refreshProductState(product.getId());
+
+        return buildFefoResponse(product, request, availableQuantity, request.getQuantity(), request.getQuantity(), true, "RESERVE", allocations);
+    }
+
+    private FefoAllocationPlanDto releaseReservationFefo(FloristicProduct product, FefoConsumeRequestDto request) {
+        validateReference(request);
+
+        List<FreshnessReservation> reservations = loadActiveReservations(product.getId(), request);
+        int reservedQuantity = reservations.stream().mapToInt(reservation -> Optional.ofNullable(reservation.getReservedQuantity()).orElse(0)).sum();
+        if (reservedQuantity <= 0) {
+            throw new IllegalStateException("Нет активного резерва для указанного задания");
+        }
+
+        int releaseQuantity = request.getQuantity();
+        if (releaseQuantity > reservedQuantity) {
+            throw new IllegalArgumentException("Cannot release more than reserved quantity");
+        }
+
+        String reason = resolveReason(request.getReason(), "Снятие резерва для задания " + request.getReferenceType() + "#" + request.getReferenceId());
+        List<FefoBatchAllocationDto> allocations = new ArrayList<>();
+        int remaining = releaseQuantity;
+
+        for (FreshnessReservation reservation : reservations) {
+            if (remaining <= 0) {
+                break;
+            }
+
+            int reservationQuantity = Optional.ofNullable(reservation.getReservedQuantity()).orElse(0);
+            if (reservationQuantity <= 0) {
+                continue;
+            }
+
+            int released = Math.min(reservationQuantity, remaining);
+            FreshnessCalendar batch = reservation.getFreshness();
+            int batchAvailableBefore = batch.getAvailableQuantity();
+
+            batch.releaseReservedQuantity(released, reason);
+            reservation.releaseReservedQuantity(released, reason);
+
+            freshnessCalendarRepository.save(batch);
+            freshnessReservationRepository.save(reservation);
+
+            remaining -= released;
+            allocations.add(buildAllocationDto(batch, product, batchAvailableBefore, released, remaining));
+        }
+
+        freshnessCalendarService.refreshProductState(product.getId());
+
+        return buildFefoResponse(product, request, reservedQuantity, releaseQuantity, releaseQuantity, true, "RELEASE", allocations);
+    }
+
+    private FefoAllocationPlanDto consumeReservedFefo(FloristicProduct product, FefoConsumeRequestDto request) {
+        return consumeReservedFefo(product, request, false);
+    }
+
+    private FefoAllocationPlanDto consumeReservedFefo(FloristicProduct product, FefoConsumeRequestDto request, boolean writeOff) {
+        validateReference(request);
+
+        List<FreshnessReservation> reservations = loadActiveReservations(product.getId(), request);
+        int reservedQuantity = reservations.stream().mapToInt(reservation -> Optional.ofNullable(reservation.getReservedQuantity()).orElse(0)).sum();
+        if (reservedQuantity <= 0) {
+            throw new IllegalStateException("Нет активного резерва для указанного задания");
+        }
+
+        if (request.getQuantity() > reservedQuantity) {
+            throw new IllegalArgumentException("Cannot consume more than reserved quantity");
+        }
+
+        String defaultReason = writeOff
+                ? "Списание по заданию " + request.getReferenceType() + "#" + request.getReferenceId()
+                : "Потребление по заданию " + request.getReferenceType() + "#" + request.getReferenceId();
+        String reason = resolveReason(request.getReason(), defaultReason);
+
+        List<FefoBatchAllocationDto> allocations = new ArrayList<>();
+        int remaining = request.getQuantity();
+
+        for (FreshnessReservation reservation : reservations) {
+            if (remaining <= 0) {
+                break;
+            }
+
+            int reservationQuantity = Optional.ofNullable(reservation.getReservedQuantity()).orElse(0);
+            if (reservationQuantity <= 0) {
+                continue;
+            }
+
+            int allocated = Math.min(reservationQuantity, remaining);
+            FreshnessCalendar batch = reservation.getFreshness();
+            int batchAvailableBefore = batch.getAvailableQuantity();
+
+            if (writeOff) {
+                batch.writeOffReservedQuantity(allocated, reason);
+                reservation.writeOffReservedQuantity(allocated, reason);
+            } else {
+                batch.consumeReservedQuantity(allocated, reason);
+                reservation.consumeReservedQuantity(allocated, reason);
+            }
+
+            freshnessCalendarRepository.save(batch);
+            freshnessReservationRepository.save(reservation);
+
+            remaining -= allocated;
+            allocations.add(buildAllocationDto(batch, product, batchAvailableBefore, allocated, remaining));
+        }
+
+        freshnessCalendarService.refreshProductState(product.getId());
+
+        String operationType = writeOff ? "WRITE_OFF" : "CONSUME";
+        return buildFefoResponse(product, request, reservedQuantity, request.getQuantity(), request.getQuantity(), true, operationType, allocations);
+    }
+
+    private FefoAllocationPlanDto applyAvailableFefoOperation(
+            FloristicProduct product,
+            FefoConsumeRequestDto request,
+            List<FreshnessCalendar> batches,
+            int availableQuantity,
+            boolean writeOff,
+            String operationType
+    ) {
+        List<FefoBatchAllocationDto> allocations = new ArrayList<>();
+
+        int remaining = request.getQuantity();
+        for (FreshnessCalendar batch : batches) {
+            if (remaining <= 0) {
+                break;
+            }
+
+            int batchAvailableQuantity = batch.getAvailableQuantity();
+            if (batchAvailableQuantity <= 0) {
+                continue;
+            }
+
+            int allocated = Math.min(batchAvailableQuantity, remaining);
+            if (allocated <= 0) {
+                continue;
+            }
+
+            if (writeOff) {
+                batch.writeOffQuantity(allocated, request.getReason());
+            } else {
+                batch.consumeQuantity(allocated, request.getReason());
+            }
+            freshnessCalendarRepository.save(batch);
+
+            remaining -= allocated;
+            allocations.add(buildAllocationDto(batch, product, batchAvailableQuantity, allocated, remaining));
+        }
+
+        freshnessCalendarService.refreshProductState(product.getId());
+
+        return buildFefoResponse(product, request, availableQuantity, request.getQuantity(), request.getQuantity() - remaining, remaining == 0, operationType, allocations);
+    }
+
+    private FefoAllocationPlanDto buildFefoResponse(
+            FloristicProduct product,
+            FefoConsumeRequestDto request,
+            int availableQuantity,
+            int requestedQuantity,
+            int fulfilledQuantity,
+            boolean fullyAllocated,
+            String operationType,
+            List<FefoBatchAllocationDto> allocations
+    ) {
+        return FefoAllocationPlanDto.builder()
+                .productId(product.getId())
+                .productName(product.getName())
+                .requestedQuantity(requestedQuantity)
+                .availableQuantity(availableQuantity)
+                .fulfilledQuantity(fulfilledQuantity)
+                .shortageQuantity(Math.max(0, requestedQuantity - fulfilledQuantity))
+                .fullyAllocated(fullyAllocated)
+                .operationType(operationType)
+                .referenceType(request != null ? request.getReferenceType() : null)
+                .referenceId(request != null ? request.getReferenceId() : null)
+                .appliedAt(LocalDateTime.now())
+                .selectionPolicy("expiryDate ASC, discountPercentage DESC, deliveryDate ASC, id ASC; expired batches excluded")
+                .batchAllocations(allocations)
+                .build();
+    }
+
+    private FefoBatchAllocationDto buildAllocationDto(
+            FreshnessCalendar batch,
+            FloristicProduct product,
+            int batchAvailableQuantity,
+            int allocated,
+            int remaining
+    ) {
+        return FefoBatchAllocationDto.builder()
+                .freshnessId(batch.getId())
+                .flowerId(batch.getFlowerId())
+                .flowerName(product.getName())
+                .batchNumber(batch.getBatchNumber())
+                .availableQuantity(batchAvailableQuantity)
+                .allocatedQuantity(allocated)
+                .remainingQuantityAfterAllocation(Math.max(0, batchAvailableQuantity - allocated))
+                .deliveryDate(batch.getDeliveryDate())
+                .expiryDate(batch.getExpiryDate())
+                .freshnessStatus(batch.getFreshnessStatus())
+                .discountPercentage(Optional.ofNullable(batch.getDiscountPercentage()).orElse(0))
+                .build();
+    }
+
+    private FreshnessReservation createReservation(
+            FreshnessCalendar batch,
+            FefoConsumeRequestDto request,
+            int reservedQuantity,
+            String reason
+    ) {
+        FreshnessReservation reservation = new FreshnessReservation();
+        reservation.setFreshness(batch);
+        reservation.setReferenceType(request.getReferenceType());
+        reservation.setReferenceId(request.getReferenceId());
+        reservation.setReservedQuantity(reservedQuantity);
+        reservation.setReason(reason);
+        return reservation;
+    }
+
+    private List<FreshnessReservation> loadActiveReservations(Long productId, FefoConsumeRequestDto request) {
+        return freshnessReservationRepository.findActiveReservationsByFlowerId(productId).stream()
+                .filter(reservation -> matchesReference(reservation, request))
+                .toList();
+    }
+
+    private boolean hasReference(FefoConsumeRequestDto request) {
+        return request != null
+                && request.getReferenceType() != null
+                && !request.getReferenceType().isBlank()
+                && request.getReferenceId() != null;
+    }
+
+    private void validateReference(FefoConsumeRequestDto request) {
+        if (!hasReference(request)) {
+            throw new IllegalArgumentException("Reference type and reference id are required for reservation operations");
+        }
+    }
+
+    private boolean matchesReference(FreshnessReservation reservation, FefoConsumeRequestDto request) {
+        return reservation.getStatus() == FreshnessReservationStatus.ACTIVE
+                && Objects.equals(reservation.getReferenceType(), request.getReferenceType())
+                && Objects.equals(reservation.getReferenceId(), request.getReferenceId());
+    }
+
+    private String resolveReason(String reason, String defaultReason) {
+        return (reason == null || reason.isBlank()) ? defaultReason : reason;
     }
 
     private List<FreshnessCalendar> getFefoCandidates(Long productId) {
@@ -310,7 +660,7 @@ public class FloristicProductService {
 
         return freshnessCalendarRepository.findByFlowerIdAndIsSoldFalseOrderByExpiryDateAsc(productId).stream()
                 .filter(batch -> batch.getExpiryDate() != null && !batch.getExpiryDate().isBefore(today))
-                .filter(batch -> batch.getQuantity() != null && batch.getQuantity() > 0)
+            .filter(batch -> batch.getAvailableQuantity() > 0)
                 .sorted(fefoComparator)
                 .toList();
     }
@@ -318,10 +668,10 @@ public class FloristicProductService {
     private ProductStatus determineProductStatus(Integer quantity) {
         if (quantity == null || quantity == 0) {
             return ProductStatus.OUT_OF_STOCK;
-        } else if (quantity < 5) {
-            return ProductStatus.LOW_STOCK;
         } else if (quantity < 3) {
             return ProductStatus.CRITICAL;
+        } else if (quantity < 5) {
+            return ProductStatus.LOW_STOCK;
         } else {
             return ProductStatus.AVAILABLE;
         }

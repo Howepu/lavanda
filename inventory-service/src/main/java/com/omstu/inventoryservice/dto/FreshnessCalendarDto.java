@@ -1,6 +1,7 @@
 package com.omstu.inventoryservice.dto;
 
 import com.omstu.inventoryservice.model.FreshnessStatus;
+import com.omstu.inventoryservice.model.BatchLifecycleStatus;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -30,6 +31,14 @@ public class FreshnessCalendarDto {
     @Min(value = 1, message = "Quantity must be at least 1")
     private Integer quantity;
 
+    private Integer receivedQuantity;
+
+    private Integer consumedQuantity;
+
+    private Integer writtenOffQuantity;
+
+    private Integer reservedQuantity;
+
     @NotNull(message = "Delivery date is required")
     private LocalDate deliveryDate;
 
@@ -37,6 +46,8 @@ public class FreshnessCalendarDto {
     private LocalDate expiryDate;
 
     private FreshnessStatus freshnessStatus;
+
+    private BatchLifecycleStatus lifecycleStatus;
 
     private String storageConditions;
 
@@ -50,6 +61,10 @@ public class FreshnessCalendarDto {
 
     private LocalDate soldDate;
 
+    private LocalDateTime closedAt;
+
+    private String closureReason;
+
     private String notes;
 
     private LocalDateTime createdAt;
@@ -58,6 +73,8 @@ public class FreshnessCalendarDto {
 
     // Вычисляемые поля
     private Integer freshnessPercentage;
+
+    private Integer availableQuantity;
 
     private Long daysRemaining;
 

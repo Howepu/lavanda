@@ -8,6 +8,7 @@ import com.omstu.inventoryservice.model.BouquetTemplate;
 import com.omstu.inventoryservice.repository.BouquetRepository;
 import com.omstu.inventoryservice.repository.BouquetTemplateRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import java.util.List;
  */
 @Deprecated(since = "1.1.0", forRemoval = true)
 @Service
+@Profile("legacy-bouquet")
 @RequiredArgsConstructor
 public class BouquetService {
 

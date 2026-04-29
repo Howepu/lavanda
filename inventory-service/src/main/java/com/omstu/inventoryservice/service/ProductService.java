@@ -153,10 +153,10 @@ public class ProductService {
     private ProductStatus determineProductStatus(Integer quantity) {
         if (quantity == null || quantity == 0) {
             return ProductStatus.OUT_OF_STOCK;
-        } else if (quantity < 5) {
-            return ProductStatus.LOW_STOCK;
         } else if (quantity < 3) {
             return ProductStatus.CRITICAL;
+        } else if (quantity < 5) {
+            return ProductStatus.LOW_STOCK;
         } else {
             return ProductStatus.AVAILABLE;
         }

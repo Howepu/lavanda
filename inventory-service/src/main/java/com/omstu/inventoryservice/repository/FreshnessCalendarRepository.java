@@ -1,6 +1,7 @@
 package com.omstu.inventoryservice.repository;
 
 import com.omstu.inventoryservice.model.FreshnessCalendar;
+import com.omstu.inventoryservice.model.BatchLifecycleStatus;
 import com.omstu.inventoryservice.model.FreshnessStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -9,11 +10,16 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface FreshnessCalendarRepository extends JpaRepository<FreshnessCalendar, Long> {
 
+    Optional<FreshnessCalendar> findByBatchNumber(String batchNumber);
+
     List<FreshnessCalendar> findByFreshnessStatus(FreshnessStatus status);
+
+    List<FreshnessCalendar> findByLifecycleStatus(BatchLifecycleStatus status);
 
     List<FreshnessCalendar> findByIsSoldFalse();
 
@@ -30,7 +36,7 @@ public interface FreshnessCalendarRepository extends JpaRepository<FreshnessCale
 
     List<FreshnessCalendar> findByFlowerIdAndIsSoldFalseOrderByExpiryDateAsc(Long flowerId);
 
-    @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.flowerId = :flowerId AND fc.isSold = false AND fc.freshnessStatus != 'EXPIRED' ORDER BY fc.expiryDate ASC")
+    @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.flowerId = :flowerId AND fc.isSold = false AND fc.freshnessStatus != 'EXPIRED' AND (fc.quantity - COALESCE(fc.reservedQuantity, 0)) > 0 ORDER BY fc.expiryDate ASC")
     List<FreshnessCalendar> findOldestActiveBatchByFlowerId(@Param("flowerId") Long flowerId);
 
     @Query("SELECT fc FROM FreshnessCalendar fc WHERE fc.flowerId = :flowerId AND fc.isSold = false AND fc.discountPercentage > 0 ORDER BY fc.discountPercentage DESC")
@@ -42,7 +48,7 @@ public interface FreshnessCalendarRepository extends JpaRepository<FreshnessCale
     /**
      * Сумма quantity по всем непроданным партиям данного цветка.
      */
-    @Query("SELECT COALESCE(SUM(fc.quantity), 0) FROM FreshnessCalendar fc WHERE fc.flowerId = :flowerId AND fc.isSold = false")
+    @Query("SELECT COALESCE(SUM(CASE WHEN fc.quantity > COALESCE(fc.reservedQuantity, 0) THEN fc.quantity - COALESCE(fc.reservedQuantity, 0) ELSE 0 END), 0) FROM FreshnessCalendar fc WHERE fc.flowerId = :flowerId AND fc.isSold = false")
     int sumQuantityByFlowerIdAndIsSoldFalse(@Param("flowerId") Long flowerId);
 
     /**
