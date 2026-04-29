@@ -1,4 +1,4 @@
-server:
+﻿server:
   port: 8086
   servlet:
     context-path: /auth-service
@@ -70,19 +70,12 @@ springdoc:
 
 # ─── Actuator + Prometheus ───
 management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: when-authorized
   metrics:
     tags:
       application: ${spring.application.name}
-
-
-management:
   tracing:
     sampling:
       probability: 1.0
@@ -93,3 +86,4 @@ management:
     web:
       exposure:
         include: "*"
+

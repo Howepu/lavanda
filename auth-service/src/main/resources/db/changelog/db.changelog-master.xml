@@ -7,5 +7,6 @@
 
     <include file="db/changelog/001-create-auth-tables.xml"/>
     <include file="db/changelog/002-insert-default-users.xml"/>
-
+    <include file="db/changelog/003-insert-florist-user.xml"/>
+    <include file="db/changelog/004-insert-all-florists.xml"/>
 </databaseChangeLog>

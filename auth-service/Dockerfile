@@ -1,11 +1,31 @@
-# ── auth-service ───────────────────────────────────────────────
-# Сборка: mvn clean package -pl auth-service -am -DskipTests
+# ── auth-service (multi-stage) ─────────────────────────────────
+# Build: docker build -f auth-service/Dockerfile -t lavanda/auth-service .
+# Контекст: корень репозитория.
 # ───────────────────────────────────────────────────────────────
+FROM maven:3.9-eclipse-temurin-21 AS builder
+WORKDIR /build
+
+COPY pom.xml ./
+COPY auth-service/pom.xml auth-service/
+COPY bouquet-service/pom.xml bouquet-service/
+COPY discount-service/pom.xml discount-service/
+COPY employee-service/pom.xml employee-service/
+COPY gateway-service/pom.xml gateway-service/
+COPY inventory-service/pom.xml inventory-service/
+COPY notification-service/pom.xml notification-service/
+COPY order-service/pom.xml order-service/
+
+RUN mvn -pl auth-service -am -B -q -DskipTests dependency:go-offline || true
+
+COPY auth-service/src auth-service/src
+RUN mvn -pl auth-service -am -B -DskipTests clean package
+
+# ─── Runtime ───────────────────────────────────────────────────
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
 RUN addgroup -S lavanda && adduser -S lavanda -G lavanda
-COPY target/auth-service-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=builder /build/auth-service/target/auth-service-0.0.1-SNAPSHOT.jar app.jar
 RUN chown lavanda:lavanda app.jar
 
 USER lavanda
