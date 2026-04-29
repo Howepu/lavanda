@@ -25,7 +25,6 @@ public class CreateOrderRequest {
     @Size(min = 2, max = 100, message = "Имя клиента должно быть от 2 до 100 символов")
     private String customerName;
 
-    @Pattern(regexp = "^\\+?[78][-\\s]?\\(?\\d{3}\\)?[-\\s]?\\d{3}[-\\s]?\\d{2}[-\\s]?\\d{2}$", message = "Некорректный формат телефона")
     private String customerPhone;
 
     @Email(message = "Некорректный формат email")
@@ -37,7 +36,7 @@ public class CreateOrderRequest {
     private LocalDateTime deliveryDate;
 
     @DecimalMin(value = "0.0", message = "Скидка не может быть отрицательной")
-    @Digits(integer = 8, fraction = 2, message = "Некорректный формат скидки")
+    @Digits(integer = 8, fraction = 4, message = "Некорректный формат скидки")
     private BigDecimal discountAmount;
 
     @Size(max = 1000, message = "Комментарий не должен превышать 1000 символов")

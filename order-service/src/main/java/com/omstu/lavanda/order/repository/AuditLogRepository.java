@@ -32,11 +32,11 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
             Pageable pageable);
 
     @Query("SELECT a FROM AuditLog a WHERE " +
-            "(:entityType IS NULL OR a.entityType = :entityType) AND " +
-            "(:action IS NULL OR a.action = :action) AND " +
-            "(:username IS NULL OR a.username = :username) AND " +
-            "(:from IS NULL OR a.timestamp >= :from) AND " +
-            "(:to IS NULL OR a.timestamp <= :to) " +
+            "a.entityType = COALESCE(:entityType, a.entityType) AND " +
+            "a.action = COALESCE(:action, a.action) AND " +
+            "a.username = COALESCE(:username, a.username) AND " +
+            "a.timestamp >= COALESCE(:from, a.timestamp) AND " +
+            "a.timestamp <= COALESCE(:to, a.timestamp) " +
             "ORDER BY a.timestamp DESC")
     Page<AuditLog> findByFilters(
             @Param("entityType") String entityType,

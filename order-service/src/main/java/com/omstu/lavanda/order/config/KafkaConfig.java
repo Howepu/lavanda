@@ -17,6 +17,8 @@ import org.springframework.kafka.config.TopicBuilder;
  * Подписки (order-service слушает):
  * - lavanda.bouquet.assembled         → Букет собран
  * - lavanda.freshness.discount-applied → Автоскидка применена
+ * - lavanda.freshness.expired          → Партия просрочена
+ * - lavanda.inventory.low-stock        → Низкий остаток
  */
 @Configuration
 public class KafkaConfig {
@@ -30,6 +32,8 @@ public class KafkaConfig {
     // ═══ Топики (order-service слушает) ═══
     public static final String TOPIC_BOUQUET_ASSEMBLED = "lavanda.bouquet.assembled";
     public static final String TOPIC_FRESHNESS_DISCOUNT = "lavanda.freshness.discount-applied";
+    public static final String TOPIC_FRESHNESS_EXPIRED = "lavanda.freshness.expired";
+    public static final String TOPIC_LOW_STOCK = "lavanda.inventory.low-stock";
 
     // ═══ Consumer Group ═══
     public static final String GROUP_ORDER = "order-service-group";

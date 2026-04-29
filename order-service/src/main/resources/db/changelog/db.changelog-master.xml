@@ -21,4 +21,7 @@
 
     <include file="db/changelog/009-create-shifts-table.xml"/>
     <include file="db/changelog/010-create-outbox-table.xml"/>
+    <include file="db/changelog/011-create-production-tasks-table.xml"/>
+    <include file="db/changelog/012-add-production-task-description.xml"/>
+    <include file="db/changelog/013-backfill-production-tasks.xml"/>
 </databaseChangeLog>

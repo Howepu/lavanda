@@ -18,6 +18,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class OrderEventListener {
 
+    private final WebSocketNotificationService wsNotificationService;
+
     @KafkaListener(topics = KafkaConfig.TOPIC_BOUQUET_ASSEMBLED, groupId = KafkaConfig.GROUP_ORDER)
     public void onBouquetAssembled(Map<String, Object> event) {
         log.info("📥 Получено событие: букет собран — orderId={}, bouquetId={}",
@@ -29,5 +31,71 @@ public class OrderEventListener {
     public void onFreshnessDiscountApplied(Map<String, Object> event) {
         log.info("📥 Получено событие: автоскидка применена — productId={}, discount={}%",
                 event.get("productId"), event.get("discountPercentage"));
+    }
+
+    @KafkaListener(topics = KafkaConfig.TOPIC_FRESHNESS_EXPIRED, groupId = KafkaConfig.GROUP_ORDER)
+    public void onFreshnessExpired(Map<String, Object> event) {
+        Long productId = toLong(event.get("productId"));
+        String productName = stringValue(event.get("productName"), "Партия просрочена");
+        Integer quantity = toInteger(event.get("quantity"));
+
+        log.info("📥 Получено событие: партия просрочена — productId={}, quantity={}", productId, quantity);
+        wsNotificationService.sendNotification(
+                "FRESHNESS_EXPIRED",
+                "Партия просрочена",
+                String.format("%s: %s шт. требуют списания", productName, quantity != null ? quantity : 0),
+                "error",
+                "product",
+                productId
+        );
+    }
+
+    @KafkaListener(topics = KafkaConfig.TOPIC_LOW_STOCK, groupId = KafkaConfig.GROUP_ORDER)
+    public void onLowStock(Map<String, Object> event) {
+        Long productId = toLong(event.get("productId"));
+        String productName = stringValue(event.get("productName"), "Низкий остаток");
+        Integer currentQuantity = toInteger(event.get("currentQuantity"));
+
+        log.info("📥 Получено событие: низкий остаток — productId={}, currentQuantity={}", productId, currentQuantity);
+        wsNotificationService.sendNotification(
+                "LOW_STOCK",
+                "Низкий остаток на складе",
+                String.format("%s: осталось %s шт.", productName, currentQuantity != null ? currentQuantity : 0),
+                "warning",
+                "product",
+                productId
+        );
+    }
+
+    private Long toLong(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        try {
+            return Long.valueOf(String.valueOf(value));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private Integer toInteger(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        try {
+            return Integer.valueOf(String.valueOf(value));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private String stringValue(Object value, String fallback) {
+        return value != null ? String.valueOf(value) : fallback;
     }
 }

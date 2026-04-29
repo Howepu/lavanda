@@ -40,11 +40,11 @@ public class CreateOrderItemRequest {
 
     @NotNull(message = "Цена за единицу обязательна")
     @DecimalMin(value = "0.01", message = "Цена должна быть больше 0")
-    @Digits(integer = 8, fraction = 2, message = "Некорректный формат цены")
+    @Digits(integer = 8, fraction = 4, message = "Некорректный формат цены")
     private BigDecimal unitPrice;
 
     @DecimalMin(value = "0.0", message = "Скидка не может быть отрицательной")
-    @Digits(integer = 8, fraction = 2, message = "Некорректный формат скидки")
+    @Digits(integer = 8, fraction = 4, message = "Некорректный формат скидки")
     private BigDecimal discountAmount;
 
     @Size(max = 500, message = "Комментарий не должен превышать 500 символов")

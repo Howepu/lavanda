@@ -39,6 +39,7 @@ public class SecurityConfig {
                         .requestMatchers("/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()
+                    .requestMatchers("/order-service/ws/**").permitAll()
                         .requestMatchers("/api/forecast/**").permitAll()
                         .anyRequest().authenticated()
                 )

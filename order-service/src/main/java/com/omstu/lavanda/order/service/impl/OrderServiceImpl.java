@@ -35,6 +35,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final OrderEventPublisher eventPublisher;
     private final WebSocketNotificationService wsNotificationService;
+    private final com.omstu.lavanda.order.service.ProductionTaskService productionTaskService;
     private final com.omstu.lavanda.order.service.shift.ShiftService shiftService;
 
     @Override
@@ -57,6 +58,7 @@ public class OrderServiceImpl implements OrderService {
         order.calculateTotalAmount();
         
         Order savedOrder = orderRepository.save(order);
+        productionTaskService.upsertFromOrder(savedOrder);
         try {
             com.omstu.lavanda.order.dto.shift.ShiftDto shift = shiftService.getCurrentShift();
             if (shift.isOpen()) {
@@ -127,6 +129,7 @@ public class OrderServiceImpl implements OrderService {
         order.calculateTotalAmount();
         
         Order updatedOrder = orderRepository.save(order);
+        productionTaskService.upsertFromOrder(updatedOrder);
         log.info("Заказ обновлен: {}", updatedOrder.getOrderNumber());
         
         return updatedOrder;
@@ -151,6 +154,7 @@ public class OrderServiceImpl implements OrderService {
         
         order.setStatus(newStatus);
         Order updatedOrder = orderRepository.save(order);
+        productionTaskService.upsertFromOrder(updatedOrder);
         
         log.info("Статус заказа {} изменен с {} на {}", 
                 order.getOrderNumber(), currentStatus, newStatus);
@@ -185,6 +189,7 @@ public class OrderServiceImpl implements OrderService {
         }
         
         Order updatedOrder = orderRepository.save(order);
+        productionTaskService.upsertFromOrder(updatedOrder);
         log.info("Флорист {} назначен на заказ {}", floristId, order.getOrderNumber());
         
         // Публикуем событие назначения флориста
@@ -220,6 +225,7 @@ public class OrderServiceImpl implements OrderService {
         }
         
         Order cancelledOrder = orderRepository.save(order);
+        productionTaskService.upsertFromOrder(cancelledOrder);
         log.info("Заказ {} отменен", order.getOrderNumber());
         
         // Публикуем событие отмены в Kafka
@@ -413,6 +419,7 @@ public class OrderServiceImpl implements OrderService {
         
         order.calculateTotalAmount();
         Order updatedOrder = orderRepository.save(order);
+        productionTaskService.upsertFromOrder(updatedOrder);
         
         log.info("Стоимость заказа {} пересчитана: {}", 
                 order.getOrderNumber(), updatedOrder.getFinalAmount());
