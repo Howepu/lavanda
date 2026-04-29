@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="004-add-trigger-type" author="lavanda-dev">
+        <comment>Добавить поле trigger_type для автоматических скидок по событиям</comment>
+
+        <addColumn tableName="discounts">
+            <column name="trigger_type" type="VARCHAR(30)" defaultValue="MANUAL">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <createIndex indexName="idx_discounts_trigger_type" tableName="discounts">
+            <column name="trigger_type"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
