@@ -24,6 +24,7 @@
         <module>discount-service</module>
         <module>bouquet-service</module>
         <module>auth-service</module>
+        <module>notification-service</module>
         <module>gateway-service</module>
     </modules>
 
