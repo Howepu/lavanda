@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="027-seed-procurement-suppliers" author="inventory-service">
+        <comment>Демо-поставщики для модуля закупок и приемки</comment>
+
+        <sql>
+            INSERT INTO suppliers (name, contact_person, phone, email, city, rating, notes, is_active, created_at, updated_at)
+            VALUES
+                ('Цветочная база Москва', 'Ирина Смирнова', '+7-495-123-45-67', 'sales@flower-msk.ru', 'Москва', 5, 'Основной поставщик роз и сезонной флористики', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+                ('Голландские цветы', 'Павел Воронцов', '+7-812-987-65-43', 'order@holland-flowers.ru', 'Санкт-Петербург', 4, 'Импортная флористика и стабильно высокое качество', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+                ('Прованс Флора', 'Елена Крылова', '+7-495-999-00-11', 'hello@provenceflora.ru', 'Москва', 4, 'Партнёр по сезонным поставкам и редким позициям', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+                ('Упаковка Мастер', 'Сергей Лапин', '+7-495-666-77-88', 'sales@upakmaster.ru', 'Москва', 5, 'Упаковка, ленты и сопутствующие материалы', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+        </sql>
+    </changeSet>
+</databaseChangeLog>

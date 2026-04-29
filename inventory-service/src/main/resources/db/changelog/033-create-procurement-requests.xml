@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="033-create-procurement-requests" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM procurement_requests WHERE material_article IN ('FL-002', 'FL-003', 'FL-004', 'GR-001', 'PK-001', 'RB-001')
+            </sqlCheck>
+        </preConditions>
+        <comment>Создаем закупочные заявки для недостающего сырья</comment>
+
+        <!-- Закупочная заявка на Эустому белую -->
+        <insert tableName="procurement_requests">
+            <column name="request_number" value="PR-2024-042"/>
+            <column name="material_article" value="FL-002"/>
+            <column name="material_name" value="Эустома белая"/>
+            <column name="supplier_id" value="1"/>
+            <column name="quantity_requested" value="100.00"/>
+            <column name="unit_price" value="180.00"/>
+            <column name="total_amount" value="18000.00"/>
+            <column name="status" value="PENDING"/>
+            <column name="priority" value="HIGH"/>
+            <column name="request_date" valueDate="2024-04-23"/>
+            <column name="expected_delivery_date" valueDate="2024-04-26"/>
+            <column name="notes" value="Срочно требуется для букетов 'Весенний микс'"/>
+        </insert>
+
+        <!-- Закупочная заявка на Гипсофилу -->
+        <insert tableName="procurement_requests">
+            <column name="request_number" value="PR-2024-043"/>
+            <column name="material_article" value="FL-003"/>
+            <column name="material_name" value="Гипсофила"/>
+            <column name="supplier_id" value="2"/>
+            <column name="quantity_requested" value="80.00"/>
+            <column name="unit_price" value="150.00"/>
+            <column name="total_amount" value="12000.00"/>
+            <column name="status" value="PENDING"/>
+            <column name="priority" value="MEDIUM"/>
+            <column name="request_date" valueDate="2024-04-23"/>
+            <column name="expected_delivery_date" valueDate="2024-04-27"/>
+            <column name="notes" value="Требуется для акцентных элементов в букетах"/>
+        </insert>
+
+        <!-- Закупочная заявка на Тюльпаны красные -->
+        <insert tableName="procurement_requests">
+            <column name="request_number" value="PR-2024-044"/>
+            <column name="material_article" value="FL-004"/>
+            <column name="material_name" value="Тюльпан красный"/>
+            <column name="supplier_id" value="3"/>
+            <column name="quantity_requested" value="200.00"/>
+            <column name="unit_price" value="90.00"/>
+            <column name="total_amount" value="18000.00"/>
+            <column name="status" value="PENDING"/>
+            <column name="priority" value="HIGH"/>
+            <column name="request_date" valueDate="2024-04-23"/>
+            <column name="expected_delivery_date" valueDate="2024-04-25"/>
+            <column name="notes" value="Весенний сезон, повышенный спрос"/>
+        </insert>
+
+        <!-- Закупочная заявка на Эвкалипт -->
+        <insert tableName="procurement_requests">
+            <column name="request_number" value="PR-2024-045"/>
+            <column name="material_article" value="GR-001"/>
+            <column name="material_name" value="Эвкалипт цинерия"/>
+            <column name="supplier_id" value="4"/>
+            <column name="quantity_requested" value="120.00"/>
+            <column name="unit_price" value="95.00"/>
+            <column name="total_amount" value="11400.00"/>
+            <column name="status" value="PENDING"/>
+            <column name="priority" value="MEDIUM"/>
+            <column name="request_date" valueDate="2024-04-23"/>
+            <column name="expected_delivery_date" valueDate="2024-04-26"/>
+            <column name="notes" value="Зелень для весенних букетов"/>
+        </insert>
+
+        <!-- Закупочная заявка на Упаковку крафт -->
+        <insert tableName="procurement_requests">
+            <column name="request_number" value="PR-2024-046"/>
+            <column name="material_article" value="PK-001"/>
+            <column name="material_name" value="Упаковка крафт"/>
+            <column name="supplier_id" value="5"/>
+            <column name="quantity_requested" value="150.00"/>
+            <column name="unit_price" value="85.00"/>
+            <column name="total_amount" value="12750.00"/>
+            <column name="status" value="PENDING"/>
+            <column name="priority" value="LOW"/>
+            <column name="request_date" valueDate="2024-04-23"/>
+            <column name="expected_delivery_date" valueDate="2024-04-28"/>
+            <column name="notes" value="Расходный материал для упаковки"/>
+        </insert>
+
+        <!-- Закупочная заявка на Ленту атласную белую -->
+        <insert tableName="procurement_requests">
+            <column name="request_number" value="PR-2024-047"/>
+            <column name="material_article" value="RB-001"/>
+            <column name="material_name" value="Лента атласная белая"/>
+            <column name="supplier_id" value="5"/>
+            <column name="quantity_requested" value="300.00"/>
+            <column name="unit_price" value="25.00"/>
+            <column name="total_amount" value="7500.00"/>
+            <column name="status" value="PENDING"/>
+            <column name="priority" value="LOW"/>
+            <column name="request_date" valueDate="2024-04-23"/>
+            <column name="expected_delivery_date" valueDate="2024-04-28"/>
+            <column name="notes" value="Декоративный элемент для оформления"/>
+        </insert>
+
+    </changeSet>
+
+</databaseChangeLog>

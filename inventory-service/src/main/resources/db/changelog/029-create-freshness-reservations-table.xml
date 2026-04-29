@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="029-create-freshness-reservations-table" author="inventory-service">
+        <comment>Журнал резервов FEFO и агрегированный остаток резерва по партиям</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            ALTER TABLE freshness_calendar
+                ADD COLUMN IF NOT EXISTS reserved_quantity INTEGER NOT NULL DEFAULT 0;
+
+            CREATE TABLE IF NOT EXISTS freshness_reservations (
+                id BIGSERIAL PRIMARY KEY,
+                freshness_id BIGINT NOT NULL,
+                reference_type VARCHAR(100) NOT NULL,
+                reference_id BIGINT NOT NULL,
+                reserved_quantity INTEGER NOT NULL,
+                status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE',
+                reason TEXT NULL,
+                notes TEXT NULL,
+                reserved_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                released_at TIMESTAMP NULL,
+                consumed_at TIMESTAMP NULL,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            ALTER TABLE freshness_reservations
+                ADD CONSTRAINT fk_freshness_reservations_freshness
+                FOREIGN KEY (freshness_id) REFERENCES freshness_calendar(id) ON DELETE CASCADE;
+
+            CREATE INDEX IF NOT EXISTS idx_freshness_reservations_freshness_status
+                ON freshness_reservations (freshness_id, status, reserved_at);
+
+            CREATE INDEX IF NOT EXISTS idx_freshness_reservations_reference
+                ON freshness_reservations (reference_type, reference_id, status);
+
+            ALTER TABLE freshness_calendar
+                DROP CONSTRAINT IF EXISTS chk_freshness_quantity_non_negative;
+            ALTER TABLE freshness_calendar
+                ADD CONSTRAINT chk_freshness_quantity_non_negative CHECK (quantity >= 0);
+            ALTER TABLE freshness_calendar
+                ADD CONSTRAINT chk_freshness_reserved_quantity_non_negative CHECK (reserved_quantity >= 0);
+            ]]>
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

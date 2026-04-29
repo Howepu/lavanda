@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="036-seed-demo-flowers" author="inventory-service">
+        <comment>Расширенный набор цветов для более наглядного демо каталога и остатков</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            INSERT INTO flowers (
+                name,
+                type,
+                color,
+                description,
+                price_per_piece,
+                stock_quantity,
+                reserved_quantity,
+                supplier,
+                supplier_contact,
+                expiry_date,
+                seasonal_availability,
+                storage_conditions,
+                notes,
+                is_active
+            )
+            VALUES
+                ('Пион розовый', 'PEONY', 'PINK', 'Пышный розовый пион для премиальных букетов', 260.00, 18, 4, 'Цветочная база Москва', '+7-495-123-45-67', '2026-12-10', 'SPRING', 'Холодильник +2°C, влажность 85%', 'Премиум позиция, быстро уходит в сезон', true),
+                ('Гортензия голубая', 'HYDRANGEA', 'BLUE', 'Крупная голубая гортензия для объёмных композиций', 310.00, 14, 2, 'Элитные цветы', '+7-495-555-77-88', '2026-12-05', 'SUMMER', 'Холодильник +3°C, хорошая вентиляция', 'Хорошо работает в объёмных свадебных букетах', true),
+                ('Альстромерия розовая', 'ALSTROEMERIA', 'PINK', 'Стойкая альстромерия для ежедневных букетов', 115.00, 42, 6, 'Голландские цветы', '+7-812-987-65-43', '2026-11-28', 'ALL_YEAR', 'Прохладное место +5°C', 'Универсальный цветок для сборных букетов', true),
+                ('Тюльпан белый', 'TULIP', 'WHITE', 'Белые тюльпаны для весенних и свадебных букетов', 88.00, 95, 10, 'Голландские цветы', '+7-812-987-65-43', '2026-05-20', 'SPRING', 'Прохладное место +5°C', 'Подходит для весенних витрин', true),
+                ('Лилия розовая', 'LILY', 'PINK', 'Нежная розовая лилия для ярких композиций', 215.00, 26, 3, 'Элитные цветы', '+7-495-555-77-88', '2026-12-18', 'SUMMER', 'Холодильник +3°C, хорошая вентиляция', 'Часто берут для праздничных букетов', true),
+                ('Хризантема белая', 'CHRYSANTHEMUM', 'WHITE', 'Классическая белая хризантема для стойких букетов', 92.00, 58, 5, 'Осенние цветы', '+7-495-333-22-11', '2026-11-12', 'AUTUMN', 'Прохладное место +4°C', 'Хорошо держит форму после сборки', true),
+                ('Эустома белая', 'EUSTOMA', 'WHITE', 'Нежная эустома для воздушных букетов', 175.00, 34, 7, 'Цветочная база Москва', '+7-495-123-45-67', '2026-12-22', 'ALL_YEAR', 'Холодильник +2°C, влажность 85%', 'Часто используют в свадебных композициях', true),
+                ('Гвоздика красная', 'CARNATION', 'RED', 'Стойкая красная гвоздика для недорогих букетов', 65.00, 75, 9, 'Осенние цветы', '+7-495-333-22-11', '2026-11-25', 'ALL_YEAR', 'Прохладное место +4°C', 'Очень стойкая позиция для витрины', true),
+                ('Гипсофила белая', 'GYPSOPHILA', 'WHITE', 'Воздушная гипсофила для заполнения и декора', 58.00, 66, 11, 'Зеленый мир', '+7-495-444-55-66', '2026-12-02', 'ALL_YEAR', 'Прохладное место +6°C, высокая влажность', 'Хорошо разгружает визуально плотные букеты', true),
+                ('Роза пионовидная белая', 'PEONY_ROSE', 'WHITE', 'Пионовидная роза для премиального ассортимента', 245.00, 21, 5, 'Элитные цветы', '+7-495-555-77-88', '2026-12-14', 'ALL_YEAR', 'Холодильник +2°C, влажность 85%', 'Дорогая позиция для витрин и свадеб', true)
+            ON CONFLICT (name, supplier, type, color)
+            DO UPDATE SET
+                description = EXCLUDED.description,
+                price_per_piece = EXCLUDED.price_per_piece,
+                stock_quantity = EXCLUDED.stock_quantity,
+                reserved_quantity = EXCLUDED.reserved_quantity,
+                supplier_contact = EXCLUDED.supplier_contact,
+                expiry_date = EXCLUDED.expiry_date,
+                seasonal_availability = EXCLUDED.seasonal_availability,
+                storage_conditions = EXCLUDED.storage_conditions,
+                notes = EXCLUDED.notes,
+                is_active = EXCLUDED.is_active;
+            ]]>
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="035-add-packaging-and-moss-materials" author="inventory-service">
+        <comment>
+            Добавление недостающих упаковочных материалов и флористического мха
+            для корректного формирования состава букетов (шляпные коробки и т.п.)
+        </comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            INSERT INTO products (
+                dtype,
+                name,
+                article_number,
+                category_id,
+                price,
+                quantity,
+                status,
+                description,
+                measurement_unit,
+                season,
+                freshness_days,
+                min_stock,
+                is_seasonal
+            )
+            VALUES
+                ('Material', 'Шляпная коробка бархатная', 'PK-003', 5, 450.00, 12, 'IN_STOCK', 'Премиальная бархатная коробка для цветочных композиций', 'PIECE', 'ALL_YEAR', NULL, 8.00, false),
+                ('Material', 'Флористический мох стабилизированный', 'GR-M-001', 4, 250.00, 20, 'IN_STOCK', 'Стабилизированный мох для декора коробок и композиций', 'PIECE', 'ALL_YEAR', NULL, 10.00, false),
+                ('Material', 'Корзина плетеная весенняя', 'PK-004', 5, 350.00, 8, 'LOW_STOCK', 'Плетеная корзина для весенних букетов', 'PIECE', 'SPRING', NULL, 5.00, true)
+            ON CONFLICT (article_number)
+            DO UPDATE SET
+                dtype = EXCLUDED.dtype,
+                name = EXCLUDED.name,
+                category_id = EXCLUDED.category_id,
+                price = EXCLUDED.price,
+                status = EXCLUDED.status,
+                description = EXCLUDED.description,
+                measurement_unit = COALESCE(products.measurement_unit, EXCLUDED.measurement_unit),
+                min_stock = COALESCE(products.min_stock, EXCLUDED.min_stock);
+            ]]>
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

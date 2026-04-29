@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="026-create-suppliers-table" author="inventory-service">
+        <createTable tableName="suppliers">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" primaryKeyName="pk_suppliers" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_suppliers_name"/>
+            </column>
+            <column name="contact_person" type="varchar(120)"/>
+            <column name="phone" type="varchar(50)"/>
+            <column name="email" type="varchar(255)"/>
+            <column name="city" type="varchar(120)"/>
+            <column name="rating" type="int" defaultValueNumeric="0"/>
+            <column name="notes" type="text"/>
+            <column name="is_active" type="boolean" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createSequence sequenceName="suppliers_seq" incrementBy="1" startValue="1"/>
+
+        <addAutoIncrement
+                tableName="suppliers"
+                columnName="id"
+                columnDataType="bigint"
+                incrementBy="1"
+                startWith="1"/>
+
+        <createIndex indexName="idx_suppliers_active" tableName="suppliers">
+            <column name="is_active"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="026-create-procurement-orders-table" author="inventory-service">
+        <createTable tableName="procurement_orders">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" primaryKeyName="pk_procurement_orders" nullable="false"/>
+            </column>
+            <column name="order_number" type="varchar(80)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_procurement_orders_number"/>
+            </column>
+            <column name="supplier_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_procurement_orders_supplier" references="suppliers(id)"/>
+            </column>
+            <column name="status" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="order_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expected_delivery_date" type="date"/>
+            <column name="received_at" type="date"/>
+            <column name="total_amount" type="decimal(19,2)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="notes" type="text"/>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createSequence sequenceName="procurement_orders_seq" incrementBy="1" startValue="1"/>
+
+        <addAutoIncrement
+                tableName="procurement_orders"
+                columnName="id"
+                columnDataType="bigint"
+                incrementBy="1"
+                startWith="1"/>
+
+        <createIndex indexName="idx_procurement_orders_supplier" tableName="procurement_orders">
+            <column name="supplier_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_procurement_orders_status" tableName="procurement_orders">
+            <column name="status"/>
+        </createIndex>
+
+        <createIndex indexName="idx_procurement_orders_date" tableName="procurement_orders">
+            <column name="order_date"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="026-create-procurement-order-items-table" author="inventory-service">
+        <createTable tableName="procurement_order_items">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" primaryKeyName="pk_procurement_order_items" nullable="false"/>
+            </column>
+            <column name="order_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_procurement_order_items_order" references="procurement_orders(id)"/>
+            </column>
+            <column name="product_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_procurement_order_items_product" references="products(id)"/>
+            </column>
+            <column name="product_name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="article_number" type="varchar(50)"/>
+            <column name="quantity_ordered" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity_received" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_price" type="decimal(19,2)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="batch_number" type="varchar(100)"/>
+            <column name="delivery_date" type="date"/>
+            <column name="expiry_date" type="date"/>
+            <column name="notes" type="text"/>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createSequence sequenceName="procurement_order_items_seq" incrementBy="1" startValue="1"/>
+
+        <addAutoIncrement
+                tableName="procurement_order_items"
+                columnName="id"
+                columnDataType="bigint"
+                incrementBy="1"
+                startWith="1"/>
+
+        <createIndex indexName="idx_procurement_order_items_order" tableName="procurement_order_items">
+            <column name="order_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_procurement_order_items_product" tableName="procurement_order_items">
+            <column name="product_id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

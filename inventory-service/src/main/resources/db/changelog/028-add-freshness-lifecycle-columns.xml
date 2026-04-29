@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="028-add-freshness-lifecycle-columns" author="inventory-service">
+        <comment>Добавление количественного жизненного цикла партий и backfill старых записей</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            ALTER TABLE freshness_calendar
+                ADD COLUMN IF NOT EXISTS received_quantity INTEGER DEFAULT 0,
+                ADD COLUMN IF NOT EXISTS consumed_quantity INTEGER NOT NULL DEFAULT 0,
+                ADD COLUMN IF NOT EXISTS written_off_quantity INTEGER NOT NULL DEFAULT 0,
+                ADD COLUMN IF NOT EXISTS lifecycle_status VARCHAR(50) NOT NULL DEFAULT 'RECEIVED',
+                ADD COLUMN IF NOT EXISTS closed_at TIMESTAMP NULL,
+                ADD COLUMN IF NOT EXISTS closure_reason TEXT NULL;
+
+            ALTER TABLE freshness_calendar DROP CONSTRAINT IF EXISTS chk_freshness_quantity_positive;
+
+            UPDATE freshness_calendar
+            SET received_quantity = quantity,
+                consumed_quantity = CASE
+                    WHEN is_sold = true AND COALESCE(notes, '') NOT ILIKE '%Списано%' THEN quantity
+                    ELSE 0
+                END,
+                written_off_quantity = CASE
+                    WHEN is_sold = true AND COALESCE(notes, '') ILIKE '%Списано%' THEN quantity
+                    ELSE 0
+                END,
+                quantity = CASE
+                    WHEN is_sold = true THEN 0
+                    ELSE quantity
+                END,
+                lifecycle_status = CASE
+                    WHEN is_sold = true AND COALESCE(notes, '') ILIKE '%Списано%' THEN 'WRITTEN_OFF'
+                    WHEN is_sold = true THEN 'CONSUMED'
+                    WHEN freshness_status = 'EXPIRED' THEN 'EXPIRED'
+                    ELSE 'RECEIVED'
+                END,
+                closed_at = CASE
+                    WHEN is_sold = true THEN COALESCE(sold_date::timestamp, updated_at)
+                    ELSE NULL
+                END,
+                closure_reason = CASE
+                    WHEN is_sold = true AND COALESCE(notes, '') ILIKE '%Списано%' THEN 'Списание из истории миграции'
+                    WHEN is_sold = true THEN 'Продано из истории миграции'
+                    ELSE NULL
+                END;
+            ALTER TABLE freshness_calendar ADD CONSTRAINT chk_freshness_quantity_non_negative CHECK (quantity >= 0);
+            ]]>
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="032-add-missing-flowers" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM materials WHERE article_number = 'FL-002'
+            </sqlCheck>
+        </preConditions>
+        <comment>Добавляем недостающие цветы из шаблонов букетов в сырье</comment>
+
+        <!-- Эустома белая -->
+        <insert tableName="materials">
+            <column name="name" value="Эустома белая"/>
+            <column name="article_number" value="FL-002"/>
+            <column name="type" value="FLOWER"/>
+            <column name="description" value="Элегантная белая эустома для букетов"/>
+            <column name="price_per_unit" value="180.00"/>
+            <column name="stock_units" value="45.00"/>
+            <column name="reserved_units" value="5.00"/>
+            <column name="min_stock_units" value="20.00"/>
+            <column name="supplier" value="Голландия Флорист"/>
+            <column name="supplier_contact" value="+7-495-123-45-67"/>
+            <column name="color" value="Белый"/>
+            <column name="stem_length" value="60 см"/>
+            <column name="origin" value="Кения"/>
+            <column name="storage_conditions" value="Хранить при 4-6°C"/>
+            <column name="shelf_life_days" value="7"/>
+        </insert>
+
+        <!-- Гипсофила -->
+        <insert tableName="materials">
+            <column name="name" value="Гипсофила"/>
+            <column name="article_number" value="FL-003"/>
+            <column name="type" value="FLOWER"/>
+            <column name="description" value="Нежная гипсофила для акцентов в букетах"/>
+            <column name="price_per_unit" value="150.00"/>
+            <column name="stock_units" value="30.00"/>
+            <column name="reserved_units" value="3.00"/>
+            <column name="min_stock_units" value="15.00"/>
+            <column name="supplier" value="Флора Экспресс"/>
+            <column name="supplier_contact" value="+7-495-987-65-43"/>
+            <column name="color" value="Белый"/>
+            <column name="stem_length" value="50 см"/>
+            <column name="origin" value="Россия"/>
+            <column name="storage_conditions" value="Хранить при 4-6°C"/>
+            <column name="shelf_life_days" value="5"/>
+        </insert>
+
+        <!-- Тюльпан красный -->
+        <insert tableName="materials">
+            <column name="name" value="Тюльпан красный"/>
+            <column name="article_number" value="FL-004"/>
+            <column name="type" value="FLOWER"/>
+            <column name="description" value="Классический красный тюльпан для весенних букетов"/>
+            <column name="price_per_unit" value="90.00"/>
+            <column name="stock_units" value="100.00"/>
+            <column name="reserved_units" value="10.00"/>
+            <column name="min_stock_units" value="40.00"/>
+            <column name="supplier" value="Тюльпан Холдинг"/>
+            <column name="supplier_contact" value="+7-495-555-44-33"/>
+            <column name="color" value="Красный"/>
+            <column name="stem_length" value="45 см"/>
+            <column name="origin" value="Нидерланды"/>
+            <column name="storage_conditions" value="Хранить при 2-4°C"/>
+            <column name="shelf_life_days" value="4"/>
+        </insert>
+
+        <!-- Роза красная (если нет) -->
+        <insert tableName="materials">
+            <column name="name" value="Роза красная Эквадор"/>
+            <column name="article_number" value="FL-001"/>
+            <column name="type" value="FLOWER"/>
+            <column name="description" value="Премиум красная роза из Эквадора"/>
+            <column name="price_per_unit" value="120.00"/>
+            <column name="stock_units" value="150.00"/>
+            <column name="reserved_units" value="15.00"/>
+            <column name="min_stock_units" value="50.00"/>
+            <column name="supplier" value="Роза Эквадор Импорт"/>
+            <column name="supplier_contact" value="+7-495-111-22-33"/>
+            <column name="color" value="Красный"/>
+            <column name="stem_length" value="70 см"/>
+            <column name="origin" value="Эквадор"/>
+            <column name="storage_conditions" value="Хранить при 4-6°C"/>
+            <column name="shelf_life_days" value="10"/>
+        </insert>
+
+        <!-- Эвкалипт -->
+        <insert tableName="materials">
+            <column name="name" value="Эвкалипт цинерия"/>
+            <column name="article_number" value="GR-001"/>
+            <column name="type" value="GREENERY"/>
+            <column name="description" value="Эвкалипт цинерия для зелени в букетах"/>
+            <column name="price_per_unit" value="95.00"/>
+            <column name="stock_units" value="80.00"/>
+            <column name="reserved_units" value="8.00"/>
+            <column name="min_stock_units" value="30.00"/>
+            <column name="supplier" value="Зелень Плюс"/>
+            <column name="supplier_contact" value="+7-495-777-88-99"/>
+            <column name="color" value="Зеленый"/>
+            <column name="stem_length" value="60 см"/>
+            <column name="origin" value="Италия"/>
+            <column name="storage_conditions" value="Хранить при 4-8°C"/>
+            <column name="shelf_life_days" value="8"/>
+        </insert>
+
+        <!-- Упаковка крафт -->
+        <insert tableName="materials">
+            <column name="name" value="Упаковка крафт"/>
+            <column name="article_number" value="PK-001"/>
+            <column name="type" value="PACKAGING"/>
+            <column name="description" value="Крафтовая упаковка для букетов"/>
+            <column name="price_per_unit" value="85.00"/>
+            <column name="stock_units" value="50.00"/>
+            <column name="reserved_units" value="5.00"/>
+            <column name="min_stock_units" value="20.00"/>
+            <column name="supplier" value="Упаковка Мастер"/>
+            <column name="supplier_contact" value="+7-495-666-77-88"/>
+            <column name="color" value="Коричневый"/>
+            <column name="size" value="50x70 см"/>
+            <column name="origin" value="Россия"/>
+            <column name="storage_conditions" value="Хранить в сухом месте"/>
+            <column name="shelf_life_days" value="365"/>
+        </insert>
+
+        <!-- Лента атласная белая -->
+        <insert tableName="materials">
+            <column name="name" value="Лента атласная белая"/>
+            <column name="article_number" value="RB-001"/>
+            <column name="type" value="RIBBON"/>
+            <column name="description" value="Белая атласная лента для оформления букетов"/>
+            <column name="price_per_unit" value="25.00"/>
+            <column name="stock_units" value="200.00"/>
+            <column name="reserved_units" value="20.00"/>
+            <column name="min_stock_units" value="50.00"/>
+            <column name="supplier" value="Декор Плюс"/>
+            <column name="supplier_contact" value="+7-495-777-88-99"/>
+            <column name="color" value="Белый"/>
+            <column name="width" value="2.5 см"/>
+            <column name="origin" value="Китай"/>
+            <column name="storage_conditions" value="Хранить в сухом месте"/>
+            <column name="shelf_life_days" value="365"/>
+        </insert>
+
+    </changeSet>
+
+</databaseChangeLog>
