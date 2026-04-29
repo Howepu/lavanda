@@ -7,6 +7,8 @@ import {
   BouquetDto,
   FloristicProductDto,
   FreshnessCalendarDto,
+  FefoAllocationPlanDto,
+  FefoConsumeRequestDto,
   InventorySummary,
   InventoryValue,
   Page,
@@ -168,6 +170,43 @@ export async function getFloristicProductById(id: number): Promise<FloristicProd
   return apiFetch<FloristicProductDto>(url)
 }
 
+export async function getFefoPlan(productId: number, quantity: number): Promise<FefoAllocationPlanDto> {
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.FLORISTIC_PRODUCTS}/${productId}/fefo-plan`, { quantity })
+  return apiFetch<FefoAllocationPlanDto>(url)
+}
+
+export async function consumeFloristicByFefo(productId: number, data: FefoConsumeRequestDto): Promise<FefoAllocationPlanDto> {
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.FLORISTIC_PRODUCTS}/${productId}/fefo-consume`)
+  return apiFetch<FefoAllocationPlanDto>(url, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export async function reserveFloristicByFefo(productId: number, data: FefoConsumeRequestDto): Promise<FefoAllocationPlanDto> {
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.FLORISTIC_PRODUCTS}/${productId}/fefo-reserve`)
+  return apiFetch<FefoAllocationPlanDto>(url, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export async function releaseFloristicReservation(productId: number, data: FefoConsumeRequestDto): Promise<FefoAllocationPlanDto> {
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.FLORISTIC_PRODUCTS}/${productId}/fefo-release`)
+  return apiFetch<FefoAllocationPlanDto>(url, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export async function writeOffFloristicByFefo(productId: number, data: FefoConsumeRequestDto): Promise<FefoAllocationPlanDto> {
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.FLORISTIC_PRODUCTS}/${productId}/fefo-write-off`)
+  return apiFetch<FefoAllocationPlanDto>(url, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
 export async function getFloristicProductsBySeason(season: Season): Promise<FloristicProductDto[]> {
   const url = buildApiUrl(BASE_URL, `${ENDPOINTS.FLORISTIC_PRODUCTS}/season/${season}`)
   return apiFetch<FloristicProductDto[]>(url)
@@ -280,6 +319,19 @@ export async function getBouquetProfitAnalytics(): Promise<Record<string, unknow
 export async function getBatchesByFlower(flowerId: number): Promise<FreshnessCalendarDto[]> {
   const url = buildApiUrl(BASE_URL, `/api/freshness/by-flower/${flowerId}`)
   return apiFetch<FreshnessCalendarDto[]>(url)
+}
+
+export async function getBatchByNumber(batchNumber: string): Promise<FreshnessCalendarDto> {
+  const url = buildApiUrl(BASE_URL, `/api/freshness/by-batch/${encodeURIComponent(batchNumber)}`)
+  return apiFetch<FreshnessCalendarDto>(url)
+}
+
+/**
+ * URL PNG-картинки QR-кода для партии. Используется в `<img src>` без JS-обработки.
+ * Размер `size` — сторона квадрата в пикселях (default 512).
+ */
+export function getBatchQrUrl(batchNumber: string, size: number = 512): string {
+  return `/api/freshness/by-batch/${encodeURIComponent(batchNumber)}/qr?size=${size}`
 }
 
 export async function createBatch(data: {

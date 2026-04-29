@@ -242,6 +242,19 @@ export function useOrderMutations() {
     }
   }
 
+  const assignFlorist = async (orderId: number, floristId: number): Promise<OrderDto | null> => {
+    try {
+      setLoading(true)
+      setError(null)
+      return await ordersApi.assignFloristToOrder(orderId, floristId)
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error('Failed to assign florist'))
+      return null
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return {
     loading,
     error,
@@ -249,6 +262,7 @@ export function useOrderMutations() {
     updateOrderStatus,
     cancelOrder,
     deleteOrder,
+    assignFlorist,
   }
 }
 

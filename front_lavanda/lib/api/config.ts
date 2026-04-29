@@ -19,6 +19,7 @@ export const ENDPOINTS = {
   // Order Service
   ORDERS: '/api/orders',
   ORDER_STATISTICS: '/api/orders/statistics',
+  PRODUCTION_TASKS: '/api/production-tasks',
   
   // Inventory Service (Сырьё/Материалы)
   MATERIALS: '/api/floristic-products',
@@ -26,6 +27,7 @@ export const ENDPOINTS = {
   PRODUCTS: '/api/products',
   CATEGORIES: '/api/categories',
   FLORISTIC_PRODUCTS: '/api/floristic-products',
+  PROCUREMENT: '/api/procurement',
   ANALYTICS: '/api/analytics',
   
   // Bouquet Service (Готовая продукция)

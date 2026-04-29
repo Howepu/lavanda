@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
-import { useProducts } from "@/hooks/use-inventory"
+import { useProducts, useProductsPaged } from "@/hooks/use-inventory"
 import { Loader2 } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -17,7 +17,7 @@ const MOCK_INVENTORY = [
 ]
 
 export function InventoryOverview() {
-  const { data: productsData, loading, error } = useProducts({ page: 0, size: 10 })
+  const { data: productsData, loading, error } = useProductsPaged({ page: 0, size: 10 })
 
   // Transform products to inventory format or use mock data
   const inventory = error || !productsData?.content ? MOCK_INVENTORY : productsData.content.slice(0, 5).map(product => {

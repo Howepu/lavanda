@@ -10,7 +10,7 @@ export interface AuthUser {
   username: string
   email: string
   fullName: string
-  role: 'ADMIN' | 'MANAGER' | 'CASHIER'
+  role: 'ADMIN' | 'MANAGER' | 'CASHIER' | 'FLORIST'
 }
 
 export interface AuthResponse {

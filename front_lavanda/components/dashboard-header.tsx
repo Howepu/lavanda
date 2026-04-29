@@ -1,11 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { Bell, Search, Settings, User, Wifi, WifiOff, CheckCheck, Trash2 } from "lucide-react"
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import { Bell, CheckCheck, Menu, Search, Settings, Trash2, User, Wifi, WifiOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,8 +19,10 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useWebSocket, WsNotification } from "@/hooks/use-websocket"
+import { useAuth } from "@/hooks/use-auth"
+import { cn } from "@/lib/utils"
+import { navigation, roleColors, roleLabels } from "@/components/dashboard-sidebar"
 
-// ═══ Цвета по severity уведомлений ═══
 const severityColors: Record<string, string> = {
   INFO: "bg-blue-500/10 text-blue-600 border-blue-200",
   SUCCESS: "bg-green-500/10 text-green-600 border-green-200",
@@ -45,8 +50,11 @@ function formatTimeAgo(timestamp: string): string {
 export function DashboardHeader() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const pathname = usePathname()
+  const router = useRouter()
+  const { user, logout } = useAuth()
 
-  // ═══ WebSocket real-time уведомления ═══
   const {
     connected,
     notifications,
@@ -56,6 +64,8 @@ export function DashboardHeader() {
     clearNotifications,
   } = useWebSocket()
 
+  const filteredNavigation = navigation.filter((item) => !user?.role || item.roles.includes(user.role))
+
   const handleNotifications = () => {
     setIsNotificationsOpen(true)
   }
@@ -64,24 +74,39 @@ export function DashboardHeader() {
     setIsSettingsOpen(true)
   }
 
-  const handleLogout = () => {
-    alert("Выход из системы")
+  const handleLogout = async () => {
+    await logout()
+    router.push("/login")
   }
 
   return (
     <>
-      <header className="border-b bg-card/50 backdrop-blur supports-[backdrop-filter]:bg-card/50">
-        <div className="flex h-16 items-center px-6 gap-4">
-          <div className="flex-1 flex items-center gap-4">
-            <div className="relative max-w-md flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input placeholder="Поиск по системе..." className="pl-10 bg-background" />
+      <header className="sticky top-0 z-30 border-b bg-card/80 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+        <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="shrink-0 lg:hidden"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Открыть меню"
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
+
+            <div className="flex flex-col leading-tight lg:hidden">
+              <span className="text-sm font-bold tracking-wide text-primary">LAVANDA</span>
+              <span className="text-[11px] text-muted-foreground">ERP</span>
+            </div>
+
+            <div className="relative hidden min-w-0 max-w-md flex-1 md:block">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
+              <Input placeholder="Поиск по системе..." className="bg-background pl-10" />
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* ═══ Индикатор WebSocket-подключения ═══ */}
-            <div className="flex items-center gap-1 text-xs text-muted-foreground mr-2">
+          <div className="flex items-center gap-1 sm:gap-2">
+            <div className="mr-2 hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
               {connected ? (
                 <Wifi className="h-3.5 w-3.5 text-green-500" />
               ) : (
@@ -89,13 +114,12 @@ export function DashboardHeader() {
               )}
             </div>
 
-            {/* ═══ Кнопка уведомлений с бейджем ═══ */}
             <Button variant="ghost" size="icon" className="relative" onClick={handleNotifications}>
               <Bell className="h-5 w-5" />
               {unreadCount > 0 && (
                 <Badge
                   variant="destructive"
-                  className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-[10px] font-bold"
+                  className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center p-0 text-[10px] font-bold"
                 >
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </Badge>
@@ -125,11 +149,68 @@ export function DashboardHeader() {
         </div>
       </header>
 
-      {/* ═══ Диалог уведомлений — WebSocket-driven ═══ */}
+      <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+        <SheetContent side="left" className="w-[min(88vw,340px)] p-0">
+          <div className="flex h-full flex-col">
+            <SheetHeader className="border-b px-4 py-4 text-left">
+              <SheetTitle className="text-lg">LAVANDA</SheetTitle>
+              <SheetDescription>Меню и навигация</SheetDescription>
+            </SheetHeader>
+
+            <div className="flex-1 overflow-y-auto px-3 py-3">
+              <div className="space-y-1">
+                {filteredNavigation.map((item) => {
+                  const isActive = pathname === item.href
+
+                  return (
+                    <Button
+                      key={item.name}
+                      asChild
+                      variant={isActive ? "secondary" : "ghost"}
+                      className="h-10 w-full justify-start gap-3 px-3"
+                    >
+                      <Link href={item.href} onClick={() => setIsMobileMenuOpen(false)}>
+                        <item.icon className="h-4 w-4 shrink-0" />
+                        <span>{item.name}</span>
+                      </Link>
+                    </Button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {user && (
+              <div className="border-t px-4 py-4">
+                <div className="mb-3 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <User className="h-4 w-4 text-muted-foreground" />
+                    <span className="truncate text-sm font-medium">{user.fullName}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 pl-6">
+                    <span className={cn("text-xs font-medium", roleColors[user.role] || "text-muted-foreground")}>
+                      {roleLabels[user.role] || user.role}
+                    </span>
+                  </div>
+                </div>
+
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start gap-3 text-red-500 hover:text-red-600"
+                  onClick={handleLogout}
+                >
+                  <User className="h-4 w-4 opacity-0" />
+                  <span>Выйти</span>
+                </Button>
+              </div>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+
       <Dialog open={isNotificationsOpen} onOpenChange={setIsNotificationsOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="w-[min(92vw,36rem)] max-w-lg">
           <DialogHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <DialogTitle>Уведомления</DialogTitle>
                 <DialogDescription>
@@ -142,13 +223,7 @@ export function DashboardHeader() {
                 </DialogDescription>
               </div>
               <div className="flex gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={markAllRead}
-                  disabled={unreadCount === 0}
-                  title="Прочитать все"
-                >
+                <Button variant="ghost" size="sm" onClick={markAllRead} disabled={unreadCount === 0} title="Прочитать все">
                   <CheckCheck className="h-4 w-4" />
                 </Button>
                 <Button
@@ -168,33 +243,25 @@ export function DashboardHeader() {
             <div className="space-y-2">
               {notifications.length === 0 ? (
                 <div className="p-8 text-center text-muted-foreground">
-                  <Bell className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                  <Bell className="mx-auto mb-2 h-8 w-8 opacity-30" />
                   <p>Нет уведомлений</p>
-                  <p className="text-xs mt-1">
-                    Новые уведомления появятся здесь в реальном времени
-                  </p>
+                  <p className="mt-1 text-xs">Новые уведомления появятся здесь в реальном времени</p>
                 </div>
               ) : (
                 notifications.map((n: WsNotification) => (
                   <div
                     key={n.id}
                     onClick={() => markAsRead(n.id)}
-                    className={`p-3 border rounded-lg cursor-pointer transition-colors ${
-                      severityColors[n.severity] || severityColors.INFO
-                    } ${!n.read ? "ring-1 ring-primary/30" : "opacity-70"}`}
+                    className={`cursor-pointer rounded-lg border p-3 transition-colors ${severityColors[n.severity] || severityColors.INFO} ${!n.read ? "ring-1 ring-primary/30" : "opacity-70"}`}
                   >
                     <div className="flex items-start gap-2">
                       <span
-                        className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${
-                          !n.read ? (severityDot[n.severity] || severityDot.INFO) : "bg-transparent"
-                        }`}
+                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${!n.read ? (severityDot[n.severity] || severityDot.INFO) : "bg-transparent"}`}
                       />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-sm truncate">{n.title}</p>
-                        <p className="text-xs mt-0.5 line-clamp-2">{n.message}</p>
-                        <p className="text-[10px] mt-1 opacity-60">
-                          {formatTimeAgo(n.timestamp)}
-                        </p>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{n.title}</p>
+                        <p className="mt-0.5 line-clamp-2 text-xs">{n.message}</p>
+                        <p className="mt-1 text-[10px] opacity-60">{formatTimeAgo(n.timestamp)}</p>
                       </div>
                     </div>
                   </div>
@@ -206,25 +273,25 @@ export function DashboardHeader() {
       </Dialog>
 
       <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-        <DialogContent>
+        <DialogContent className="w-[min(92vw,32rem)]">
           <DialogHeader>
             <DialogTitle>Быстрые настройки</DialogTitle>
             <DialogDescription>Основные настройки системы</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <span>Темная тема</span>
               <Button variant="outline" size="sm">
                 Переключить
               </Button>
             </div>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <span>Уведомления</span>
               <Button variant="outline" size="sm">
                 Настроить
               </Button>
             </div>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <span>Язык интерфейса</span>
               <Button variant="outline" size="sm">
                 Русский

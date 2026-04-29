@@ -4,6 +4,7 @@ import { API_CONFIG, ENDPOINTS, buildApiUrl, apiFetch } from './config'
 import {
   FreshnessCalendarDto,
   FreshnessStatsDto,
+  FreshnessTraceDto,
   FreshnessStatus,
 } from './types'
 
@@ -19,6 +20,11 @@ export async function getFreshnessCalendar(): Promise<FreshnessCalendarDto[]> {
 export async function getFreshnessById(id: number): Promise<FreshnessCalendarDto> {
   const url = buildApiUrl(BASE_URL, `/api/freshness/${id}`)
   return apiFetch<FreshnessCalendarDto>(url)
+}
+
+export async function getFreshnessTrace(id: number): Promise<FreshnessTraceDto> {
+  const url = buildApiUrl(BASE_URL, `/api/freshness/${id}/trace`)
+  return apiFetch<FreshnessTraceDto>(url)
 }
 
 export async function getFreshnessByStatus(status: FreshnessStatus): Promise<FreshnessCalendarDto[]> {
@@ -77,7 +83,7 @@ export interface MlDiscountResult {
   confidence_high: number
   rule_based_discount: number
   model_name: string
-  features_used: Record<string, number | null>
+  features_used: Record<string, number | string | boolean | null>
   source?: string
   message?: string
 }

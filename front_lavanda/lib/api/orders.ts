@@ -12,6 +12,14 @@ import {
 
 const BASE_URL = API_CONFIG.ORDER_SERVICE
 
+function normalizeDateTimeParam(value: string, endOfDay = false): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return `${value}T${endOfDay ? '23:59:59' : '00:00:00'}`
+  }
+
+  return value
+}
+
 // ==================== GET Operations ====================
 
 export async function getOrders(params?: {
@@ -50,7 +58,10 @@ export async function searchOrders(query: string, page = 0, size = 20): Promise<
 }
 
 export async function getOrdersByDateRange(startDate: string, endDate: string): Promise<OrderDto[]> {
-  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.ORDERS}/date-range`, { startDate, endDate })
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.ORDERS}/date-range`, {
+    startDate: normalizeDateTimeParam(startDate),
+    endDate: normalizeDateTimeParam(endDate, true),
+  })
   return apiFetch<OrderDto[]>(url)
 }
 
@@ -60,7 +71,10 @@ export async function getOrderStatistics(): Promise<OrderStatisticsDto> {
 }
 
 export async function getOrderStatisticsByDateRange(startDate: string, endDate: string): Promise<OrderStatisticsDto> {
-  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.ORDER_STATISTICS}/date-range`, { startDate, endDate })
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.ORDER_STATISTICS}/date-range`, {
+    startDate: normalizeDateTimeParam(startDate),
+    endDate: normalizeDateTimeParam(endDate, true),
+  })
   return apiFetch<OrderStatisticsDto>(url)
 }
 
@@ -71,6 +85,11 @@ export async function getTodayOrders(): Promise<OrderDto[]> {
 
 export async function getOverdueOrders(): Promise<OrderDto[]> {
   const url = buildApiUrl(BASE_URL, `${ENDPOINTS.ORDERS}/overdue`)
+  return apiFetch<OrderDto[]>(url)
+}
+
+export async function getActiveOrdersByFlorist(floristId: number): Promise<OrderDto[]> {
+  const url = buildApiUrl(BASE_URL, `${ENDPOINTS.ORDERS}/florist/${floristId}/active`)
   return apiFetch<OrderDto[]>(url)
 }
 

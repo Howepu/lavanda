@@ -112,6 +112,36 @@ export interface OrderStatisticsDto {
   ordersByStatus: Record<OrderStatus, number>
 }
 
+export type ProductionTaskStatus =
+  | 'PENDING'
+  | 'ASSIGNED'
+  | 'IN_PROGRESS'
+  | 'READY'
+  | 'COMPLETED'
+  | 'CANCELLED'
+
+export interface ProductionTaskDto {
+  id: number
+  orderId: number
+  orderNumber: string
+  orderStatus: OrderStatus
+  taskStatus: ProductionTaskStatus
+  customerName: string
+  customerPhone?: string
+  deliveryDate?: string
+  totalAmount: number
+  finalAmount: number
+  notes?: string
+  taskDescription?: string
+  assignedFloristId?: number
+  items: OrderItemDto[]
+  reservedAt?: string
+  startedAt?: string
+  completedAt?: string
+  createdAt: string
+  updatedAt: string
+}
+
 // ==================== Inventory Service Types ====================
 
 export type ProductStatus = 'AVAILABLE' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'CRITICAL'
@@ -159,6 +189,7 @@ export interface FloristicProductDto {
   costPrice?: number
   quantity: number
   minQuantity?: number
+  minStock?: number
   unit: string
   status: ProductStatus
   discountPercent?: number
@@ -170,6 +201,45 @@ export interface FloristicProductDto {
   imageUrl?: string
   createdAt: string
   updatedAt: string
+}
+
+export type BatchLifecycleStatus =
+  | 'RECEIVED'
+  | 'PARTIALLY_CONSUMED'
+  | 'PARTIALLY_WRITTEN_OFF'
+  | 'CONSUMED'
+  | 'WRITTEN_OFF'
+  | 'EXPIRED'
+
+export interface FefoBatchAllocationDto {
+  sequence: number
+  freshnessId: number
+  flowerId: number
+  flowerName: string
+  batchNumber: string
+  availableQuantity: number
+  allocatedQuantity: number
+  remainingQuantityAfterAllocation: number
+  deliveryDate: string
+  expiryDate: string
+  freshnessStatus: FreshnessStatus
+  discountPercentage: number
+}
+
+export interface FefoAllocationPlanDto {
+  productId: number
+  productName: string
+  requestedQuantity: number
+  availableQuantity: number
+  fulfilledQuantity: number
+  shortageQuantity: number
+  fullyAllocated: boolean
+  operationType?: 'PLAN' | 'RESERVE' | 'CONSUME' | 'WRITE_OFF' | 'RELEASE'
+  referenceType?: string
+  referenceId?: number
+  appliedAt?: string
+  selectionPolicy: string
+  batchAllocations: FefoBatchAllocationDto[]
 }
 
 export interface BouquetDto {
@@ -206,6 +276,96 @@ export interface InventoryValue {
   totalValue: number
   floristicValue: number
   accessoriesValue: number
+}
+
+export interface FefoConsumeRequestDto {
+  quantity: number
+  reason?: string
+  referenceType?: string
+  referenceId?: number
+}
+
+export type ProcurementOrderStatus = 'PLACED' | 'RECEIVED' | 'CANCELLED'
+
+export type RestockPriority = 'CRITICAL' | 'HIGH' | 'MEDIUM'
+
+export type ProcurementItemType = 'FLORISTIC' | 'REGULAR'
+
+export interface SupplierDto {
+  id: number
+  name: string
+  contactPerson?: string
+  phone?: string
+  email?: string
+  city?: string
+  rating?: number
+  notes?: string
+  active: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ProcurementOrderItemDto {
+  id: number
+  productId: number
+  productName: string
+  articleNumber?: string
+  quantityOrdered: number
+  quantityReceived?: number
+  unitPrice: number
+  lineTotal: number
+  batchNumber?: string
+  deliveryDate?: string
+  expiryDate?: string
+  notes?: string
+  productType?: ProcurementItemType
+}
+
+export interface ProcurementOrderDto {
+  id: number
+  orderNumber: string
+  supplierId: number
+  supplierName: string
+  status: ProcurementOrderStatus
+  orderDate: string
+  expectedDeliveryDate?: string
+  receivedAt?: string
+  totalAmount: number
+  notes?: string
+  items: ProcurementOrderItemDto[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ProcurementRestockPlanItemDto {
+  productId: number
+  productName: string
+  articleNumber: string
+  categoryName?: string
+  currentQuantity: number
+  minStock: number
+  suggestedQuantity: number
+  safetyBuffer: number
+  estimatedCost: number
+  priority: RestockPriority
+  freshnessDays?: number
+  productType?: ProcurementItemType
+}
+
+export interface ProcurementRestockPlanDto {
+  items: ProcurementRestockPlanItemDto[]
+  totalSuggestedQuantity: number
+  estimatedBudget: number
+  criticalCount: number
+  totalItems: number
+  generatedAt: string
+}
+
+export interface CreateProcurementOrderRequest {
+  supplierId: number
+  expectedDeliveryDate?: string
+  notes?: string
+  selectedProductIds?: number[]
 }
 
 // ==================== Employee Service Types ====================
@@ -342,6 +502,7 @@ export interface FreshnessCalendarDto {
   flowerName?: string
   batchNumber: string
   quantity: number
+  reservedQuantity?: number
   deliveryDate: string
   expiryDate: string
   freshnessStatus: FreshnessStatus
@@ -363,27 +524,58 @@ export interface FreshnessCalendarDto {
   location?: string
 }
 
+export interface FreshnessTraceDto {
+  id: number
+  flowerId: number
+  flowerName?: string
+  batchNumber: string
+  sourceReference?: string
+  quantity: number
+  receivedQuantity: number
+  consumedQuantity: number
+  writtenOffQuantity: number
+  reservedQuantity: number
+  availableQuantity: number
+  freshnessStatus: FreshnessStatus
+  lifecycleStatus: BatchLifecycleStatus
+  deliveryDate?: string
+  expiryDate?: string
+  soldDate?: string
+  closedAt?: string
+  closureReason?: string
+  qrCodeValue?: string
+  barcodeValue?: string
+  events: string[]
+}
+
 export interface FreshnessStatsDto {
   totalItems: number
   freshItems: number
   goodItems: number
   warningItems: number
   criticalItems: number
+  receivedQuantity?: number
+  consumedQuantity?: number
+  writtenOffQuantity?: number
   expiredItems: number
   potentialLoss: number
   totalInventoryValue: number
+  lifecycleStatus?: BatchLifecycleStatus
   itemsExpiringSoon: number
   itemsRequiringDiscount: number
 }
 
 // ==================== POS Shift Types ====================
 export interface ShiftDto {
+  closedAt?: string
+  closureReason?: string
   id: number
   status: 'OPEN' | 'CLOSED'
   openedAt: string
   closedAt: string | null
   cashierId: number
   cashierName: string
+  availableQuantity?: number
   totalSales: number
   totalOrders: number
   cashAmount: number
