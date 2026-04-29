@@ -1,0 +1,42 @@
+{
+  "mae": 2.73,
+  "rmse": 3.64,
+  "train_samples": 4000,
+  "test_samples": 1000,
+  "real_samples": 0,
+  "data_source": "synthetic",
+  "feature_importance": {
+    "freshness_pct": 1059,
+    "temperature": 797,
+    "humidity": 613,
+    "day_of_week": 391,
+    "month": 481,
+    "stock_quantity": 898,
+    "days_remaining": 695,
+    "is_holiday_period": 168,
+    "flower_category_encoded": 601
+  },
+  "known_categories": [
+    "Гвоздика",
+    "Гербера",
+    "Лилия",
+    "Орхидея",
+    "Пион",
+    "Роза",
+    "Тюльпан",
+    "Хризантема"
+  ],
+  "feature_columns": [
+    "freshness_pct",
+    "temperature",
+    "humidity",
+    "day_of_week",
+    "month",
+    "stock_quantity",
+    "days_remaining",
+    "is_holiday_period",
+    "flower_category_encoded"
+  ],
+  "schema_version": 5,
+  "trained_at": "2026-04-25T19:03:30.467046"
+}
