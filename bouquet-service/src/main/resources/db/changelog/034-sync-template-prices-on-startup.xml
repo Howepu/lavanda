@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="034-sync-template-prices-on-startup" author="lavanda" runAlways="true">
+        <comment>Синхронизирует total_price, cost_price и base_price для шаблонов букетов при каждом запуске</comment>
+
+        <sql>
+            UPDATE bouquet_ingredients
+            SET total_price = ROUND(COALESCE(quantity, 0) * COALESCE(unit_price, 0), 2)
+            WHERE total_price IS NULL OR total_price &lt;= 0;
+        </sql>
+
+        <sql>
+            UPDATE bouquet_templates bt
+            SET cost_price = src.ingredients_cost,
+                updated_at = CURRENT_TIMESTAMP
+            FROM (
+                SELECT bouquet_template_id,
+                       ROUND(COALESCE(SUM(COALESCE(total_price, 0)), 0), 2) AS ingredients_cost
+                FROM bouquet_ingredients
+                GROUP BY bouquet_template_id
+            ) src
+            WHERE bt.id = src.bouquet_template_id;
+        </sql>
+
+        <sql>
+            UPDATE bouquet_templates
+            SET base_price = ROUND(
+                    COALESCE(cost_price, 0) *
+                    (1 + (CASE WHEN COALESCE(markup_percent, 0) &gt; 0 THEN markup_percent ELSE 50 END) / 100.0),
+                    2
+                ),
+                updated_at = CURRENT_TIMESTAMP
+            WHERE (base_price IS NULL OR base_price &lt;= 0)
+              AND COALESCE(cost_price, 0) &gt; 0;
+        </sql>
+
+        <rollback>
+            <sql>SELECT 1;</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

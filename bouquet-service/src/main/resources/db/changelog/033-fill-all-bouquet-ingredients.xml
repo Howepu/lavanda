@@ -1,0 +1,528 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ============================================================================ -->
+    <!-- Миграция заполняет состав (ингредиенты) для всех шаблонов букетов без них    -->
+    <!-- и пересчитывает себестоимость (cost_price) на основе суммы ингредиентов      -->
+    <!-- ============================================================================ -->
+
+    <changeSet id="033-fill-ingredients-bq00010-iskra" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00010')
+            </sqlCheck>
+        </preConditions>
+        <comment>Ингредиенты для 'Букет Искра' (альстромерии, ромашки, упаковка)</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00010')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 5, 'PIECE', p.price, 5 * p.price, true
+            FROM bt, products p WHERE p.article_number = 'FL-A-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00010')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 3, 'PIECE', p.price, 3 * p.price, true
+            FROM bt, products p WHERE p.article_number = 'FL-D-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00010')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'PACKAGING', 1, 'PIECE', COALESCE(p.price, 85), COALESCE(p.price, 85), true
+            FROM bt, products p WHERE p.article_number = 'PK-001';
+            ]]>
+        </sql>
+        <sql>
+            UPDATE bouquet_templates SET cost_price = 550 WHERE article_number = 'BQ-00010';
+        </sql>
+    </changeSet>
+
+    <changeSet id="033-fill-ingredients-bq00011-niva" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00011')
+            </sqlCheck>
+        </preConditions>
+        <comment>Ингредиенты для 'Букет Нива' (ромашки, васильки, лаванда)</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00011')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 7, 'PIECE', p.price, 7 * p.price, true
+            FROM bt, products p WHERE p.article_number = 'FL-D-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00011')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 4, 'PIECE', p.price, 4 * p.price, true
+            FROM bt, products p WHERE p.article_number = 'FL-V-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00011')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'GREENERY', 3, 'PIECE', p.price, 3 * p.price, false
+            FROM bt, products p WHERE p.article_number = 'FL-LV-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00011')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'PACKAGING', 1, 'PIECE', COALESCE(p.price, 85), COALESCE(p.price, 85), true
+            FROM bt, products p WHERE p.article_number = 'PK-001';
+            ]]>
+        </sql>
+        <sql>
+            UPDATE bouquet_templates SET cost_price = 650 WHERE article_number = 'BQ-00011';
+        </sql>
+    </changeSet>
+
+    <changeSet id="033-fill-ingredients-bq00012-sirenevyy-tuman" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00012')
+            </sqlCheck>
+        </preConditions>
+        <comment>Ингредиенты для 'Букет Сиреневый туман' (ирисы, фрезия, эвкалипт)</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00012')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 7, 'PIECE', p.price, 7 * p.price, false
+            FROM bt, products p WHERE p.article_number = 'FL-I-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00012')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 5, 'PIECE', p.price, 5 * p.price, true
+            FROM bt, products p WHERE p.article_number = 'FL-FR-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00012')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'GREENERY', 4, 'PIECE', COALESCE(p.price, 75), 4 * COALESCE(p.price, 75), true
+            FROM bt, products p WHERE p.article_number IN ('GR-E-001', 'GR-001') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00012')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'RIBBON', 1.5, 'METER', COALESCE(p.price, 25), 1.5 * COALESCE(p.price, 25), true
+            FROM bt, products p WHERE p.article_number = 'RB-001';
+            ]]>
+        </sql>
+        <sql>
+            UPDATE bouquet_templates SET cost_price = 1500 WHERE article_number = 'BQ-00012';
+        </sql>
+    </changeSet>
+
+    <changeSet id="033-fill-ingredients-bq00013-monokhrom" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00013')
+            </sqlCheck>
+        </preConditions>
+        <comment>Ингредиенты для 'Букет Монохром' (белые розы, хризантемы, гипсофила)</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00013')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 9, 'PIECE', COALESCE(p.price, 120), 9 * COALESCE(p.price, 120), false
+            FROM bt, products p WHERE p.article_number IN ('FL-R-003', 'FL-001') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00013')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 5, 'PIECE', COALESCE(p.price, 85), 5 * COALESCE(p.price, 85), true
+            FROM bt, products p WHERE p.article_number IN ('FL-C-001', 'FL-007') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00013')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 7, 'PIECE', p.price, 7 * p.price, true
+            FROM bt, products p WHERE p.article_number = 'FL-GP-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00013')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'PACKAGING', 1, 'PIECE', COALESCE(p.price, 85), COALESCE(p.price, 85), true
+            FROM bt, products p WHERE p.article_number = 'PK-001';
+            ]]>
+        </sql>
+        <sql>
+            UPDATE bouquet_templates SET cost_price = 1800 WHERE article_number = 'BQ-00013';
+        </sql>
+    </changeSet>
+
+    <changeSet id="033-fill-ingredients-bq00014-korall" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00014')
+            </sqlCheck>
+        </preConditions>
+        <comment>Ингредиенты для 'Букет Коралл' (розы, гербера, лента)</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00014')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 11, 'PIECE', COALESCE(p.price, 150), 11 * COALESCE(p.price, 150), false
+            FROM bt, products p WHERE p.article_number IN ('FL-R-001', 'FL-R-002', 'FL-004') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00014')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 5, 'PIECE', COALESCE(p.price, 75), 5 * COALESCE(p.price, 75), true
+            FROM bt, products p WHERE p.article_number IN ('FL-G-001', 'FL-005') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00014')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'RIBBON', 2, 'METER', COALESCE(p.price, 40), 2 * COALESCE(p.price, 40), true
+            FROM bt, products p WHERE p.article_number = 'RB-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00014')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'PACKAGING', 1, 'PIECE', COALESCE(p.price, 150), COALESCE(p.price, 150), false
+            FROM bt, products p WHERE p.article_number = 'PK-002';
+            ]]>
+        </sql>
+        <sql>
+            UPDATE bouquet_templates SET cost_price = 2000 WHERE article_number = 'BQ-00014';
+        </sql>
+    </changeSet>
+
+    <changeSet id="033-fill-ingredients-bq00016-8march" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00016')
+            </sqlCheck>
+        </preConditions>
+        <comment>Ингредиенты для 'Букет 8 марта' (тюльпаны, мимоза, фрезия)</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00016')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 9, 'PIECE', COALESCE(p.price, 90), 9 * COALESCE(p.price, 90), false
+            FROM bt, products p WHERE p.article_number IN ('FL-T-001', 'FL-T-002', 'FL-005', 'FL-006') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00016')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 3, 'PIECE', p.price, 3 * p.price, true
+            FROM bt, products p WHERE p.article_number = 'FL-M-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00016')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 4, 'PIECE', p.price, 4 * p.price, true
+            FROM bt, products p WHERE p.article_number = 'FL-FR-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00016')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'PACKAGING', 1, 'PIECE', COALESCE(p.price, 85), COALESCE(p.price, 85), true
+            FROM bt, products p WHERE p.article_number = 'PK-001';
+            ]]>
+        </sql>
+        <sql>
+            UPDATE bouquet_templates SET cost_price = 1600 WHERE article_number = 'BQ-00016';
+        </sql>
+    </changeSet>
+
+    <changeSet id="033-fill-ingredients-bq00017-vesenniy-sad" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00017')
+            </sqlCheck>
+        </preConditions>
+        <comment>Ингредиенты для 'Корзина Весенний сад' (тюльпаны, нарциссы, зелень)</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00017')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 15, 'PIECE', COALESCE(p.price, 90), 15 * COALESCE(p.price, 90), true
+            FROM bt, products p WHERE p.article_number IN ('FL-T-001', 'FL-T-002') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00017')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 9, 'PIECE', p.price, 9 * p.price, true
+            FROM bt, products p WHERE p.article_number = 'FL-N-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00017')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'GREENERY', 5, 'PIECE', COALESCE(p.price, 75), 5 * COALESCE(p.price, 75), true
+            FROM bt, products p WHERE p.article_number IN ('GR-E-001', 'GR-001') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00017')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'PACKAGING', 1, 'PIECE', 350, 350, false
+            FROM bt, products p WHERE p.article_number = 'PK-002';
+            ]]>
+        </sql>
+        <sql>
+            UPDATE bouquet_templates SET cost_price = 3200 WHERE article_number = 'BQ-00017';
+        </sql>
+    </changeSet>
+
+    <changeSet id="033-fill-ingredients-bq00018-grand-blansh" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00018')
+            </sqlCheck>
+        </preConditions>
+        <comment>Ингредиенты для 'Букет Гранд Бланш' (пионовидные розы, пионы, орхидеи)</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00018')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 15, 'PIECE', p.price, 15 * p.price, false
+            FROM bt, products p WHERE p.article_number = 'FL-PR-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00018')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 9, 'PIECE', COALESCE(p.price, 200), 9 * COALESCE(p.price, 200), true
+            FROM bt, products p WHERE p.article_number IN ('FL-P-001', 'FL-008') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00018')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 5, 'PIECE', COALESCE(p.price, 180), 5 * COALESCE(p.price, 180), true
+            FROM bt, products p WHERE p.article_number IN ('FL-O-001', 'FL-009') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00018')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'PACKAGING', 1, 'PIECE', COALESCE(p.price, 150), COALESCE(p.price, 150), false
+            FROM bt, products p WHERE p.article_number = 'PK-002';
+            ]]>
+        </sql>
+        <sql>
+            UPDATE bouquet_templates SET cost_price = 6000 WHERE article_number = 'BQ-00018';
+        </sql>
+    </changeSet>
+
+    <changeSet id="033-fill-ingredients-bq00019-barkhat" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00019')
+            </sqlCheck>
+        </preConditions>
+        <comment>Ингредиенты для 'Шляпная коробка Бархат' (разноцветные розы, мох)</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00019')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 19, 'PIECE', COALESCE(p.price, 150), 19 * COALESCE(p.price, 150), true
+            FROM bt, products p WHERE p.article_number IN ('FL-R-001', 'FL-R-002', 'FL-R-003', 'FL-001', 'FL-004') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00019')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'GREENERY', 1, 'PIECE', 250, 250, false
+            FROM bt, products p WHERE p.article_number = 'GR-M-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00019')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'PACKAGING', 1, 'PIECE', 450, 450, false
+            FROM bt, products p WHERE p.article_number = 'PK-003';
+            ]]>
+        </sql>
+        <sql>
+            UPDATE bouquet_templates SET cost_price = 4800 WHERE article_number = 'BQ-00019';
+        </sql>
+    </changeSet>
+
+    <changeSet id="033-fill-ingredients-bq00020-romantika" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00020')
+            </sqlCheck>
+        </preConditions>
+        <comment>Ингредиенты для 'Свадебный букет Романтика' (белые розы, ландыши)</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00020')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 25, 'PIECE', COALESCE(p.price, 120), 25 * COALESCE(p.price, 120), false
+            FROM bt, products p WHERE p.article_number IN ('FL-R-003', 'FL-001') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00020')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 7, 'PIECE', p.price, 7 * p.price, true
+            FROM bt, products p WHERE p.article_number = 'FL-LD-001';
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00020')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'GREENERY', 3, 'PIECE', COALESCE(p.price, 95), 3 * COALESCE(p.price, 95), true
+            FROM bt, products p WHERE p.article_number IN ('GR-001', 'GR-E-001') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00020')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'RIBBON', 2, 'METER', COALESCE(p.price, 25), 2 * COALESCE(p.price, 25), true
+            FROM bt, products p WHERE p.article_number = 'RB-001';
+            ]]>
+        </sql>
+        <sql>
+            UPDATE bouquet_templates SET cost_price = 3500 WHERE article_number = 'BQ-00020';
+        </sql>
+    </changeSet>
+
+    <changeSet id="033-fill-ingredients-bq00021-osenniy-listopad" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00021')
+            </sqlCheck>
+        </preConditions>
+        <comment>Ингредиенты для 'Букет Осенний листопад' (хризантемы, рябина)</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00021')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'FLOWER', 11, 'PIECE', COALESCE(p.price, 85), 11 * COALESCE(p.price, 85), false
+            FROM bt, products p WHERE p.article_number IN ('FL-C-001', 'FL-007') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00021')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'GREENERY', 5, 'PIECE', COALESCE(p.price, 45), 5 * COALESCE(p.price, 45), true
+            FROM bt, products p WHERE p.article_number IN ('GR-F-001', 'FL-003') LIMIT 1;
+            ]]>
+        </sql>
+        <sql splitStatements="false">
+            <![CDATA[
+            WITH bt AS (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00021')
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, total_price, is_substitutable)
+            SELECT bt.id, p.id, p.name, p.article_number, 'PACKAGING', 1, 'PIECE', COALESCE(p.price, 85), COALESCE(p.price, 85), true
+            FROM bt, products p WHERE p.article_number = 'PK-001';
+            ]]>
+        </sql>
+        <sql>
+            UPDATE bouquet_templates SET cost_price = 1100 WHERE article_number = 'BQ-00021';
+        </sql>
+    </changeSet>
+
+    <!-- Обновляем total_price для всех ингредиентов где оно NULL -->
+    <changeSet id="033-recalc-total-prices" author="lavanda">
+        <comment>Пересчитываем total_price = quantity * unit_price для всех ингредиентов</comment>
+        <sql>
+            UPDATE bouquet_ingredients
+            SET total_price = quantity * unit_price
+            WHERE total_price IS NULL AND quantity IS NOT NULL AND unit_price IS NOT NULL;
+        </sql>
+    </changeSet>
+
+    <!-- Синхронизируем cost_price шаблонов с суммой их ингредиентов -->
+    <changeSet id="033-sync-cost-prices" author="lavanda">
+        <comment>Синхронизация cost_price букетов с суммой ингредиентов</comment>
+        <sql>
+            UPDATE bouquet_templates bt
+            SET cost_price = COALESCE((
+                SELECT SUM(bi.total_price)
+                FROM bouquet_ingredients bi
+                WHERE bi.bouquet_template_id = bt.id
+            ), bt.cost_price)
+            WHERE EXISTS (SELECT 1 FROM bouquet_ingredients bi2 WHERE bi2.bouquet_template_id = bt.id);
+        </sql>
+    </changeSet>
+
+    <!-- Инвалидация Redis-кэша шаблонов букетов (через pub/sub) -->
+    <changeSet id="033-invalidate-redis-cache" author="lavanda" runAlways="true">
+        <comment>Очистка кэша букетов после обновления цен (игнорируется если Redis недоступен)</comment>
+        <sql splitStatements="false">
+            <![CDATA[
+            -- Публикуем сообщение об инвалидации кэша (если Redis доступен)
+            DO $$
+            BEGIN
+                PERFORM pg_notify('cache_invalidation', 'bouquet-templates');
+            EXCEPTION WHEN OTHERS THEN
+                -- Игнорируем ошибки (Redis может быть недоступен)
+                NULL;
+            END $$;
+            ]]>
+        </sql>
+        <rollback>
+            <sql>SELECT 1;</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

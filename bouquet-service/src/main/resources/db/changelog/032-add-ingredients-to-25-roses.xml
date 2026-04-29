@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="032-add-ingredients-to-25-roses" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00015')
+            </sqlCheck>
+        </preConditions>
+        <comment>Добавляем ингредиенты для букета '25 роз' (BQ-00015)</comment>
+
+        <!-- Сначала получаем ID букета '25 роз' -->
+        <sql>
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, is_substitutable, notes)
+            SELECT 
+                bt.id,
+                m.id,
+                m.name,
+                m.article_number,
+                'FLOWER',
+                25,
+                m.unit,
+                m.cost_price,
+                false,
+                'Основной цветок букета'
+            FROM bouquet_templates bt
+            JOIN materials m ON m.article_number = 'FL-001'
+            WHERE bt.article_number = 'BQ-00015';
+        </sql>
+
+        <!-- Добавляем зелень (эвкалипт) -->
+        <sql>
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, is_substitutable, notes)
+            SELECT 
+                bt.id,
+                m.id,
+                m.name,
+                m.article_number,
+                'GREENERY',
+                5,
+                m.unit,
+                m.cost_price,
+                true,
+                'Акцентная зелень'
+            FROM bouquet_templates bt
+            JOIN materials m ON m.article_number = 'GR-001'
+            WHERE bt.article_number = 'BQ-00015';
+        </sql>
+
+        <!-- Добавляем упаковку -->
+        <sql>
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, is_substitutable, notes)
+            SELECT 
+                bt.id,
+                m.id,
+                m.name,
+                m.article_number,
+                'PACKAGING',
+                1,
+                m.unit,
+                m.cost_price,
+                false,
+                'Крафт упаковка'
+            FROM bouquet_templates bt
+            JOIN materials m ON m.article_number = 'PK-001'
+            WHERE bt.article_number = 'BQ-00015';
+        </sql>
+
+        <!-- Добавляем ленту -->
+        <sql>
+            INSERT INTO bouquet_ingredients (bouquet_template_id, material_id, material_name, material_article, ingredient_type, quantity, measurement_unit, unit_price, is_substitutable, notes)
+            SELECT 
+                bt.id,
+                m.id,
+                m.name,
+                m.article_number,
+                'RIBBON',
+                1.5,
+                m.unit,
+                m.cost_price,
+                false,
+                'Атласная лента для оформления'
+            FROM bouquet_templates bt
+            JOIN materials m ON m.article_number = 'RB-001'
+            WHERE bt.article_number = 'BQ-00015';
+        </sql>
+
+    </changeSet>
+
+</databaseChangeLog>
