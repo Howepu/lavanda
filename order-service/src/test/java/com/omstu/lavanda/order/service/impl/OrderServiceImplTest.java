@@ -5,6 +5,7 @@ import com.omstu.lavanda.order.model.OrderItem;
 import com.omstu.lavanda.order.model.OrderStatus;
 import com.omstu.lavanda.order.repository.OrderRepository;
 import com.omstu.lavanda.order.service.OrderStatistics;
+import com.omstu.lavanda.order.service.ProductionTaskService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -38,6 +39,9 @@ class OrderServiceImplTest {
 
     @Mock
     private OrderRepository orderRepository;
+
+    @Mock
+    private ProductionTaskService productionTaskService;
 
     @InjectMocks
     private OrderServiceImpl orderService;
