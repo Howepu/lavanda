@@ -1,0 +1,1 @@
+INSERT INTO users (username, email, password_hash, full_name, role, is_active) VALUES ('florist', 'florist@lavanda.ru', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Флорист', 'FLORIST', true) ON CONFLICT (username) DO NOTHING;
