@@ -1,7 +1,5 @@
 package com.omstu.lavanda.auth.config;
 
-import com.omstu.lavanda.auth.model.Role;
-import com.omstu.lavanda.auth.model.User;
 import com.omstu.lavanda.auth.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -10,6 +8,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
+
+/**
+ * 
+ */
 @Slf4j
 @Configuration
 @RequiredArgsConstructor
@@ -24,6 +27,8 @@ public class DataInitializer {
             updatePasswordIfNeeded(userRepository, "admin", "admin123");
             updatePasswordIfNeeded(userRepository, "manager", "manager123");
             updatePasswordIfNeeded(userRepository, "cashier", "cashier123");
+            updatePasswordIfNeeded(userRepository, "florist", "florist123");
+            updateFloristsPasswords(userRepository, "florist123");
 
             log.info("=== Дефолтные учётные записи ===");
             log.info("  admin    / admin123    (ADMIN)");
@@ -40,5 +45,19 @@ public class DataInitializer {
                 log.info("Обновлён пароль для пользователя: {}", username);
             }
         });
+    }
+
+    private void updateFloristsPasswords(UserRepository userRepository, String rawPassword) {
+        List<String> floristUsernames = List.of(
+                "anna.smirnova",
+                "maria.ivanova",
+                "natalia.fedorova",
+                "svetlana.orlova",
+                "irina.belova",
+                "tatyana.novikova",
+                "viktoria.zakharova"
+        );
+
+        floristUsernames.forEach(username -> updatePasswordIfNeeded(userRepository, username, rawPassword));
     }
 }

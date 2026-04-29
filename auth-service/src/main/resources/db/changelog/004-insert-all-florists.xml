@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="004-insert-all-florists" author="lavanda">
+        <comment>Добавление отдельных аккаунтов для всех флористов</comment>
+
+        <!-- Анна Смирнова (id=1 в employee-service) -->
+        <insert tableName="users">
+            <column name="username" value="anna.smirnova"/>
+            <column name="email" value="anna.smirnova@company.com"/>
+            <column name="password_hash" value="$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"/>
+            <column name="full_name" value="Анна Смирнова"/>
+            <column name="role" value="FLORIST"/>
+            <column name="is_active" valueBoolean="true"/>
+        </insert>
+
+        <!-- Мария Иванова (id=6 в employee-service) -->
+        <insert tableName="users">
+            <column name="username" value="maria.ivanova"/>
+            <column name="email" value="maria.ivanova@company.com"/>
+            <column name="password_hash" value="$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"/>
+            <column name="full_name" value="Мария Иванова"/>
+            <column name="role" value="FLORIST"/>
+            <column name="is_active" valueBoolean="true"/>
+        </insert>
+
+        <!-- Наталья Федорова (id=8 в employee-service) - в отпуске но аккаунт нужен -->
+        <insert tableName="users">
+            <column name="username" value="natalia.fedorova"/>
+            <column name="email" value="natalia.fedorova@company.com"/>
+            <column name="password_hash" value="$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"/>
+            <column name="full_name" value="Наталья Федорова"/>
+            <column name="role" value="FLORIST"/>
+            <column name="is_active" valueBoolean="true"/>
+        </insert>
+
+        <!-- Светлана Орлова (id=9 в employee-service) -->
+        <insert tableName="users">
+            <column name="username" value="svetlana.orlova"/>
+            <column name="email" value="svetlana.orlova@company.com"/>
+            <column name="password_hash" value="$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"/>
+            <column name="full_name" value="Светлана Орлова"/>
+            <column name="role" value="FLORIST"/>
+            <column name="is_active" valueBoolean="true"/>
+        </insert>
+
+        <!-- Ирина Белова (id=10 в employee-service) -->
+        <insert tableName="users">
+            <column name="username" value="irina.belova"/>
+            <column name="email" value="irina.belova@company.com"/>
+            <column name="password_hash" value="$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"/>
+            <column name="full_name" value="Ирина Белова"/>
+            <column name="role" value="FLORIST"/>
+            <column name="is_active" valueBoolean="true"/>
+        </insert>
+
+        <!-- Татьяна Новикова (id=11 в employee-service) - на больничном но аккаунт нужен -->
+        <insert tableName="users">
+            <column name="username" value="tatyana.novikova"/>
+            <column name="email" value="tatyana.novikova@company.com"/>
+            <column name="password_hash" value="$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"/>
+            <column name="full_name" value="Татьяна Новикова"/>
+            <column name="role" value="FLORIST"/>
+            <column name="is_active" valueBoolean="true"/>
+        </insert>
+
+        <!-- Виктория Захарова (id=12 в employee-service) -->
+        <insert tableName="users">
+            <column name="username" value="viktoria.zakharova"/>
+            <column name="email" value="viktoria.zakharova@company.com"/>
+            <column name="password_hash" value="$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"/>
+            <column name="full_name" value="Виктория Захарова"/>
+            <column name="role" value="FLORIST"/>
+            <column name="is_active" valueBoolean="true"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>
