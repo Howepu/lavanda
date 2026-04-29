@@ -1,0 +1,15 @@
+# E2E test results
+results/
+test-results/
+playwright-report/
+test-results.json
+blob-report/
+playwright/.cache/
+
+# Screenshots and videos on failure
+screenshots/
+videos/
+traces/
+
+# Playwright browser downloads
+.ms-playwright/
