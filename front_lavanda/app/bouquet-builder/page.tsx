@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import React, { useMemo, useState } from "react"
 import {
   Plus,
   Save,
@@ -448,6 +448,11 @@ const mapIngredientToRequest = (ingredient: BouquetIngredientDto): CreateBouquet
 
 export default function BouquetBuilderPage() {
   const { toast } = useToast()
+  
+  // Отладка - убедимся что на правильной странице
+  // React.useEffect(() => {
+  //   alert('BOUQUET BUILDER PAGE LOADED!')
+  // }, [])
   const { data: templatesPage, loading, error, refetch } = useBouquetTemplates({ size: 100 })
   const { createTemplate, updateTemplate, deleteTemplate, loading: mutationLoading } = useBouquetTemplateMutations()
   const { data: materialsPage, loading: materialsLoading, error: materialsError } = useProductsPaged({ size: 200, sort: "name,asc" })
@@ -564,6 +569,7 @@ export default function BouquetBuilderPage() {
   }
 
   const openCreate = () => {
+    console.log('openCreate called')
     setForm(emptyForm())
     setEditTarget(null)
     resetIngredientForm()
@@ -572,6 +578,7 @@ export default function BouquetBuilderPage() {
   }
 
   const openEdit = (t: BouquetTemplateDto) => {
+    console.log('openEdit called with:', t.name)
     setForm({
       name: t.name,
       articleNumber: t.articleNumber ?? "",
@@ -588,6 +595,7 @@ export default function BouquetBuilderPage() {
     resetIngredientForm()
     setActiveTab("basic")
     setIsFormOpen(true)
+    console.log('isFormOpen set to true for editing:', t.name)
   }
 
   const handleMarkupChange = (value: string) => {
@@ -816,7 +824,7 @@ export default function BouquetBuilderPage() {
       <DashboardSidebar />
       <div className="flex-1 flex flex-col">
         <DashboardHeader />
-        <main className="flex-1 p-6 space-y-6">
+        <main className="flex-1 overflow-x-hidden px-4 py-4 space-y-4 sm:px-6 sm:py-6 sm:space-y-6">
 
           <div className="flex items-center justify-between">
             <div>
@@ -932,8 +940,7 @@ export default function BouquetBuilderPage() {
             </div>
           )}
 
-          {isFormOpen && (
-          /* Create/Edit Dialog */
+          {/* Create/Edit Dialog */}
           <Dialog
             open={isFormOpen}
             onOpenChange={(open) => {
@@ -1575,7 +1582,6 @@ export default function BouquetBuilderPage() {
             </div>
           </DialogContent>
           </Dialog>
-          )}
 
         </main>
       </div>

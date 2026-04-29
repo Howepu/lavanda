@@ -1,7 +1,9 @@
   "use client"
 
 import { useState, useEffect } from "react"
-import { AlertTriangle, TrendingDown, Trash2, Package, Clock, DollarSign, RefreshCw, Tag, Loader2, Brain, Sparkles } from "lucide-react"
+import Link from "next/link"
+import { AlertTriangle, TrendingDown, Trash2, Package, Clock, DollarSign, RefreshCw, Tag, Loader2, Brain, Sparkles, History, QrCode } from "lucide-react"
+import { QrScannerDialog } from "@/components/qr-scanner-dialog"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { ProtectedRoute } from "@/components/protected-route"
@@ -12,9 +14,9 @@ import { Progress } from "@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useFreshnessCalendar, useFreshnessStats, useFreshnessMutations } from "@/hooks/use-freshness"
-import { FreshnessStatus } from "@/lib/api/types"
+import { FreshnessStatus, FreshnessTraceDto } from "@/lib/api/types"
 import { useToast } from "@/hooks/use-toast"
-import { getFreshnessById } from "@/lib/api/freshness"
+import { getFreshnessById, getFreshnessTrace, type MlDiscountResult } from "@/lib/api/freshness"
 
 const getStatusColor = (status: FreshnessStatus) => {
   switch (status) {
@@ -47,11 +49,39 @@ const getStatusText = (status: FreshnessStatus) => {
   return statusMap[status] || status
 }
 
+const getMlExplanation = (result: MlDiscountResult) => {
+  const rawPrediction = result.features_used?.raw_ml_prediction
+  const policyFloor = result.features_used?.policy_floor
+  const floorWeight = result.features_used?.floor_weight
+  const deltaVsRules = result.optimal_discount - result.rule_based_discount
+  const details: string[] = []
+
+  if (typeof rawPrediction === "number") {
+    details.push(`raw ${rawPrediction.toFixed(1)}%`)
+  }
+
+  if (typeof policyFloor === "number") {
+    details.push(`floor ${policyFloor.toFixed(1)}%`)
+  }
+
+  if (typeof floorWeight === "number") {
+    details.push(`w ${floorWeight.toFixed(2)}`)
+  }
+
+  details.push(`Δ vs rules ${deltaVsRules >= 0 ? "+" : ""}${deltaVsRules}%`)
+
+  return details.join(" · ")
+}
+
 export default function FreshnessCalendar() {
   const [selectedStatus, setSelectedStatus] = useState<string>("all")
   const { toast } = useToast()
 
-  const [mlResults, setMlResults] = useState<Record<number, any>>({})
+  const [mlResults, setMlResults] = useState<Record<number, MlDiscountResult>>({})
+  const [traceData, setTraceData] = useState<FreshnessTraceDto | null>(null)
+  const [traceLoading, setTraceLoading] = useState(false)
+  const [traceError, setTraceError] = useState<string | null>(null)
+  const [scannerOpen, setScannerOpen] = useState(false)
 
   const { data: items, loading, error, refetch, updateItem } = useFreshnessCalendar()
   const { data: stats, loading: statsLoading, refetch: refetchStats } = useFreshnessStats()
@@ -106,7 +136,7 @@ export default function FreshnessCalendar() {
         setMlResults(prev => ({ ...prev, [id]: result }))
         toast({
           title: `ML-скидка: ${result.optimal_discount}%`,
-          description: `Модель ${result.model_name} | Правила дали бы ${result.rule_based_discount}%`,
+          description: `Правила ${result.rule_based_discount}% | ${getMlExplanation(result)}`,
         })
       }
       try { const updated = await getFreshnessById(id); updateItem(updated) } catch { refetch() }
@@ -137,6 +167,28 @@ export default function FreshnessCalendar() {
         description: "Не удалось списать партию",
         variant: "destructive",
       })
+    }
+  }
+
+  const handleLoadTrace = async (id: number) => {
+    if (!id) return
+
+    setTraceLoading(true)
+    setTraceError(null)
+
+    try {
+      const result = await getFreshnessTrace(id)
+      setTraceData(result)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Не удалось загрузить трассировку партии"
+      setTraceError(message)
+      toast({
+        title: "Ошибка",
+        description: message,
+        variant: "destructive",
+      })
+    } finally {
+      setTraceLoading(false)
     }
   }
 
@@ -201,28 +253,42 @@ export default function FreshnessCalendar() {
       <DashboardSidebar />
       <div className="flex-1 flex flex-col">
         <DashboardHeader />
-        <main className="flex-1 p-6 space-y-6">
+        <main className="flex-1 overflow-x-hidden px-4 py-4 space-y-4 sm:px-6 sm:py-6 sm:space-y-6">
 
           <div className="flex items-center justify-between mb-4">
             <div>
               <h1 className="text-3xl font-bold text-gray-900 mb-2">Календарь свежести товаров</h1>
               <p className="text-gray-600">Отслеживание жизненного цикла и срока годности цветов</p>
             </div>
-            <Button 
-              type="button"
-              variant="outline"
-              size="sm" 
-              onClick={(e) => { 
-                e.preventDefault();
-                refetch(); 
-                refetchStats(); 
-              }}
-              className="gap-2"
-            >
-              <RefreshCw className="h-4 w-4" />
-              Обновить
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setScannerOpen(true)}
+                className="gap-2"
+              >
+                <QrCode className="h-4 w-4" />
+                Сканировать QR
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={(e) => {
+                  e.preventDefault();
+                  refetch();
+                  refetchStats();
+                }}
+                className="gap-2"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Обновить
+              </Button>
+            </div>
           </div>
+
+          <QrScannerDialog open={scannerOpen} onOpenChange={setScannerOpen} />
 
           {/* Статистические карточки */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -305,6 +371,114 @@ export default function FreshnessCalendar() {
                 </CardContent>
               </Card>
 
+              <Card className="bg-white/70 backdrop-blur-sm border-slate-200">
+                <CardHeader className="flex flex-row items-start justify-between gap-4">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <History className="h-5 w-5 text-purple-600" />
+                      Трассировка партии
+                    </CardTitle>
+                    <CardDescription>История резерва, потребления и списания по выбранной партии</CardDescription>
+                  </div>
+                  {traceData ? (
+                    <Badge className={`${getStatusColor(traceData.freshnessStatus)} border`}>
+                      {getStatusText(traceData.freshnessStatus)}
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="border-dashed">Партия не выбрана</Badge>
+                  )}
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {traceLoading ? (
+                    <div className="flex items-center justify-center gap-2 rounded-lg border border-dashed p-6 text-sm text-gray-500">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Загружаем трассировку партии...
+                    </div>
+                  ) : traceError ? (
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                      {traceError}
+                    </div>
+                  ) : traceData ? (
+                    <div className="space-y-4">
+                      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                        <div className="rounded-lg border bg-muted/20 p-3">
+                          <p className="text-xs text-gray-500">Поступило</p>
+                          <p className="mt-1 text-2xl font-bold">{traceData.receivedQuantity}</p>
+                        </div>
+                        <div className="rounded-lg border bg-muted/20 p-3">
+                          <p className="text-xs text-gray-500">Зарезервировано</p>
+                          <p className="mt-1 text-2xl font-bold">{traceData.reservedQuantity}</p>
+                        </div>
+                        <div className="rounded-lg border bg-muted/20 p-3">
+                          <p className="text-xs text-gray-500">Доступно</p>
+                          <p className="mt-1 text-2xl font-bold">{traceData.availableQuantity}</p>
+                        </div>
+                        <div className="rounded-lg border bg-muted/20 p-3">
+                          <p className="text-xs text-gray-500">Списано / потреблено</p>
+                          <p className="mt-1 text-2xl font-bold">
+                            {(traceData.writtenOffQuantity || 0) + (traceData.consumedQuantity || 0)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div className="rounded-lg border bg-muted/20 p-3 text-sm">
+                          <p className="text-xs text-gray-500">Партия</p>
+                          <p className="mt-1 font-semibold">{traceData.batchNumber}</p>
+                          <p className="text-xs text-gray-500">Цветок: {traceData.flowerName || `#${traceData.flowerId}`}</p>
+                          {traceData.sourceReference && (
+                            <p className="text-xs text-gray-500">Источник: {traceData.sourceReference}</p>
+                          )}
+                        </div>
+                        <div className="rounded-lg border bg-muted/20 p-3 text-sm">
+                          <p className="text-xs text-gray-500">Жизненный цикл</p>
+                          <p className="mt-1 font-semibold">{traceData.lifecycleStatus}</p>
+                          <p className="text-xs text-gray-500">
+                            Годен до: {traceData.expiryDate ? new Date(traceData.expiryDate).toLocaleDateString("ru-RU") : "—"}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            Закрыта: {traceData.closedAt ? new Date(traceData.closedAt).toLocaleString("ru-RU") : "—"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg border bg-muted/20 p-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="text-xs text-gray-500">События</p>
+                          <span className="text-xs text-gray-500">{traceData.events.length} записей</span>
+                        </div>
+                        <div className="mt-3 space-y-2">
+                          {traceData.events.length > 0 ? (
+                            traceData.events.map((event, index) => (
+                              <div key={`${traceData.id}-${index}`} className="rounded-md bg-white px-3 py-2 text-sm text-gray-700">
+                                {event}
+                              </div>
+                            ))
+                          ) : (
+                            <p className="text-sm text-gray-500">События не найдены</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div className="rounded-lg border bg-muted/20 p-3 text-sm font-mono">
+                          <p className="text-xs font-sans text-gray-500">QR</p>
+                          <p className="mt-1 break-all">{traceData.qrCodeValue || "—"}</p>
+                        </div>
+                        <div className="rounded-lg border bg-muted/20 p-3 text-sm font-mono">
+                          <p className="text-xs font-sans text-gray-500">Штрихкод</p>
+                          <p className="mt-1 break-all">{traceData.barcodeValue || "—"}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-lg border border-dashed p-6 text-sm text-gray-500">
+                      Нажмите «Трасса» в строке партии, чтобы увидеть историю резерва и списания.
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
               {/* Список товаров — сгруппировано по цветкам */}
               <div className="space-y-6">
                 {flowerGroups.length === 0 ? (
@@ -366,7 +540,14 @@ export default function FreshnessCalendar() {
                                   const freshnessColor = freshness > 70 ? 'text-green-700' : freshness > 40 ? 'text-yellow-700' : freshness > 10 ? 'text-orange-700' : 'text-red-700'
                                   return (
                                     <tr key={item.id || item.batchNumber} className="border-b last:border-0 hover:bg-muted/20">
-                                      <td className="p-2 font-mono text-xs">{item.batchNumber}</td>
+                                      <td className="p-2 font-mono text-xs">
+                                        <Link
+                                          href={`/inventory/batch/${encodeURIComponent(item.batchNumber)}`}
+                                          className="text-purple-700 hover:underline"
+                                        >
+                                          {item.batchNumber}
+                                        </Link>
+                                      </td>
                                       <td className="p-2">{item.quantity} шт</td>
                                       <td className="p-2">{new Date(item.deliveryDate).toLocaleDateString("ru-RU")}</td>
                                       <td className="p-2">{new Date(item.expiryDate).toLocaleDateString("ru-RU")}</td>
@@ -388,21 +569,38 @@ export default function FreshnessCalendar() {
                                       </td>
                                       <td className="p-2">
                                         {item.freshnessStatus === "EXPIRED" ? (
-                                          <Button
-                                            type="button"
-                                            onClick={(e) => {
-                                              e.preventDefault();
-                                              if (mutationLoading) return;
-                                              handleWriteOff(item.id!, item.flowerName || '');
-                                            }}
-                                            data-disabled={mutationLoading}
-                                            size="sm"
-                                            variant="outline"
-                                            className={`h-7 text-xs text-red-700 border-red-300 ${mutationLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-100'}`}
-                                          >
-                                            <Trash2 className="h-3 w-3 mr-1" />
-                                            Списать
-                                          </Button>
+                                          <div className="flex gap-1">
+                                            <Button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.preventDefault();
+                                                if (!item.id || traceLoading) return;
+                                                handleLoadTrace(item.id);
+                                              }}
+                                              data-disabled={traceLoading}
+                                              size="sm"
+                                              variant="outline"
+                                              className={`h-7 text-xs ${traceLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                            >
+                                              <History className="h-3 w-3 mr-1" />
+                                              Трасса
+                                            </Button>
+                                            <Button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.preventDefault();
+                                                if (mutationLoading) return;
+                                                handleWriteOff(item.id!, item.flowerName || '');
+                                              }}
+                                              data-disabled={mutationLoading}
+                                              size="sm"
+                                              variant="outline"
+                                              className={`h-7 text-xs text-red-700 border-red-300 ${mutationLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-100'}`}
+                                            >
+                                              <Trash2 className="h-3 w-3 mr-1" />
+                                              Списать
+                                            </Button>
+                                          </div>
                                         ) : (
                                           <div className="flex gap-1">
                                             <Button
@@ -434,6 +632,21 @@ export default function FreshnessCalendar() {
                                               <Sparkles className="h-3 w-3 mr-1" />
                                               ML
                                             </Button>
+                                            <Button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.preventDefault();
+                                                if (!item.id || traceLoading) return;
+                                                handleLoadTrace(item.id);
+                                              }}
+                                              data-disabled={traceLoading}
+                                              size="sm"
+                                              variant="outline"
+                                              className={`h-7 text-xs ${traceLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                            >
+                                              <History className="h-3 w-3 mr-1" />
+                                              Трасса
+                                            </Button>
                                           </div>
                                         )}
                                       </td>
@@ -451,14 +664,22 @@ export default function FreshnessCalendar() {
                                 <Brain className="h-4 w-4 text-purple-600" />
                                 <span className="text-sm font-medium text-purple-800">Результаты ML-модели</span>
                               </div>
+                              <div className="text-xs text-purple-700/80">
+                                Показываем raw прогноз модели, policy floor и разницу с правилами.
+                              </div>
                               {group.batches.filter(b => mlResults[b.id!]).map(b => (
-                                <div key={b.id} className="bg-white/70 rounded-md p-2 text-xs flex items-center gap-3">
-                                  <span className="text-gray-500">{b.batchNumber}:</span>
-                                  <span className="font-semibold text-purple-700">ML {mlResults[b.id!].optimal_discount}%</span>
-                                  <span className="text-gray-400">Правила {mlResults[b.id!].rule_based_discount}%</span>
-                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-purple-300 text-purple-600">
-                                    {mlResults[b.id!].model_name}
-                                  </Badge>
+                                <div key={b.id} className="bg-white/70 rounded-md p-2 text-xs space-y-1">
+                                  <div className="flex flex-wrap items-center gap-3">
+                                    <span className="text-gray-500">{b.batchNumber}:</span>
+                                    <span className="font-semibold text-purple-700">ML {mlResults[b.id!].optimal_discount}%</span>
+                                    <span className="text-gray-400">Правила {mlResults[b.id!].rule_based_discount}%</span>
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-purple-300 text-purple-600">
+                                      {mlResults[b.id!].model_name}
+                                    </Badge>
+                                  </div>
+                                  <div className="text-[11px] text-purple-700/80">
+                                    {getMlExplanation(mlResults[b.id!])}
+                                  </div>
                                 </div>
                               ))}
                             </div>
@@ -496,6 +717,21 @@ export default function FreshnessCalendar() {
                             <Badge className={getStatusColor(item.freshnessStatus)}>
                               {getStatusText(item.freshnessStatus)}
                             </Badge>
+                            <Button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                if (!item.id || traceLoading) return;
+                                handleLoadTrace(item.id);
+                              }}
+                              data-disabled={traceLoading}
+                              size="sm"
+                              variant="outline"
+                              className={`h-7 text-xs ${traceLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            >
+                              <History className="h-3 w-3 mr-1" />
+                              Трасса
+                            </Button>
                             <Button
                               type="button"
                               onClick={(e) => {

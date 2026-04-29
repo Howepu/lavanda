@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Search, Plus, Filter, Package, AlertTriangle, TrendingUp, Loader2, RefreshCw, Sparkles, Percent, ChevronDown, ChevronRight, Trash2 } from "lucide-react"
+import { Search, Plus, Filter, Package, AlertTriangle, TrendingUp, Loader2, RefreshCw, Sparkles, Percent, ChevronDown, ChevronRight, Trash2, Truck, Download } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -19,8 +19,8 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useProducts, useCategories, useInventorySummary, useInventoryValue, useProductMutations } from "@/hooks/use-inventory"
-import { ProductDto, ProductStatus, FreshnessCalendarDto } from "@/lib/api/types"
+import { useProducts, useCategories, useFloristicProducts, useInventorySummary, useInventoryValue, useProductMutations } from "@/hooks/use-inventory"
+import { ProductDto, ProductStatus, FreshnessCalendarDto, FloristicProductDto } from "@/lib/api/types"
 import { useToast } from "@/hooks/use-toast"
 import { recalculateByMaterial } from "@/lib/api/bouquets"
 import { getBatchesByFlower, applyBatchDiscount, applyBatchMlDiscount, createBatch, writeOffBatch } from "@/lib/api/inventory"
@@ -115,6 +115,54 @@ const MOCK_PRODUCTS: ProductDto[] = [
   },
 ]
 
+const MOCK_FLORISTIC_PRODUCTS: FloristicProductDto[] = [
+  {
+    ...MOCK_PRODUCTS[0],
+    season: "ALL_SEASON",
+    color: "Красный",
+    stemLength: 70,
+    shelfLifeDays: 7,
+    careInstructions: "Хранить в прохладе, менять воду каждые 12 часов.",
+    minStock: 180,
+    minQuantity: 180,
+  },
+  {
+    ...MOCK_PRODUCTS[1],
+    season: "SPRING",
+    color: "Белый",
+    stemLength: 60,
+    shelfLifeDays: 6,
+    careInstructions: "Обрезать стебли под углом и не хранить рядом с фруктами.",
+    minStock: 60,
+    minQuantity: 60,
+  },
+  {
+    ...MOCK_PRODUCTS[2],
+    season: "ALL_SEASON",
+    color: "Зелёный",
+    stemLength: 50,
+    shelfLifeDays: 10,
+    careInstructions: "Не пересушивать, хранить отдельно от этилена.",
+    minStock: 100,
+    minQuantity: 100,
+  },
+]
+
+type RestockPriority = "critical" | "high" | "medium"
+
+interface RestockPlanItem {
+  id: number
+  name: string
+  articleNumber: string
+  categoryName: string
+  quantity: number
+  minStock: number
+  suggestedQuantity: number
+  safetyBuffer: number
+  estimatedCost: number
+  priority: RestockPriority
+}
+
 export default function InventoryPage() {
   const [isAddProductOpen, setIsAddProductOpen] = useState(false)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
@@ -138,6 +186,7 @@ export default function InventoryPage() {
   const { toast } = useToast()
   const { data: products, loading: productsLoading, error: productsError, refetch: refetchProducts } = useProducts()
   const { data: categories } = useCategories()
+  const { data: floristicProducts, loading: floristicLoading, error: floristicError, refetch: refetchFloristicProducts } = useFloristicProducts()
   const { data: inventorySummary } = useInventorySummary()
   const { data: inventoryValue } = useInventoryValue()
   const { createProduct, updateProduct, deleteProduct, setDiscount, loading: mutationLoading } = useProductMutations()
@@ -153,9 +202,11 @@ export default function InventoryPage() {
   const [batchDiscountValue, setBatchDiscountValue] = useState<number>(0)
   const [batchDiscountProductPrice, setBatchDiscountProductPrice] = useState<number>(0)
 
-  // Use API data if available, otherwise fallback to mock data
-  const productList = productsError ? MOCK_PRODUCTS : (products.length > 0 ? products : (productsLoading ? [] : MOCK_PRODUCTS))
-  const useMockData = !!productsError || (!productsLoading && products.length === 0)
+  // Mock fallback only when explicitly enabled (for local demos/offline mode)
+  const allowMockFallback = process.env.NEXT_PUBLIC_ENABLE_DEMO_DATA === "true"
+  const useMockData = allowMockFallback && !!productsError
+  const productList = useMockData ? MOCK_PRODUCTS : products
+  const restockPlanLoading = floristicLoading && !floristicError && floristicProducts.length === 0
 
   const getStatusColor = (status: ProductStatus) => {
     switch (status) {
@@ -217,6 +268,11 @@ export default function InventoryPage() {
       title: "Экспорт начат",
       description: "Файл будет готов через несколько минут.",
     })
+  }
+
+  const handleRefreshInventory = () => {
+    refetchProducts()
+    refetchFloristicProducts()
   }
 
   const isFloral = (product: ProductDto) => product.categoryId === 1 || product.categoryId === 2
@@ -391,6 +447,91 @@ export default function InventoryPage() {
     totalValue: MOCK_PRODUCTS.reduce((sum, p) => sum + (p.price * p.quantity), 0),
   }
 
+  const buildRestockPlan = (source: FloristicProductDto[]): RestockPlanItem[] => source
+    .map((product) => {
+      const minStock = Number(product.minStock ?? product.minQuantity ?? 0)
+      if (minStock <= 0 || product.quantity >= minStock) {
+        return null
+      }
+
+      const shortage = Math.max(minStock - product.quantity, 0)
+      const safetyBuffer = Math.max(1, Math.ceil(minStock * 0.2))
+      const suggestedQuantity = shortage + safetyBuffer
+      const priority: RestockPriority = product.quantity <= 0 || product.status === "OUT_OF_STOCK"
+        ? "critical"
+        : shortage >= Math.max(1, Math.ceil(minStock * 0.5))
+          ? "high"
+          : "medium"
+
+      return {
+        id: product.id,
+        name: product.name,
+        articleNumber: product.articleNumber,
+        categoryName: product.categoryName,
+        quantity: product.quantity,
+        minStock,
+        suggestedQuantity,
+        safetyBuffer,
+        estimatedCost: suggestedQuantity * Number(product.price || 0),
+        priority,
+      }
+    })
+    .filter((item): item is RestockPlanItem => item !== null)
+    .sort((a, b) => {
+      const priorityRank: Record<RestockPriority, number> = { critical: 0, high: 1, medium: 2 }
+      return priorityRank[a.priority] - priorityRank[b.priority] || b.estimatedCost - a.estimatedCost
+    })
+
+  const actualRestockPlan = floristicError ? [] : buildRestockPlan(floristicProducts)
+  const demoRestockPlan = buildRestockPlan(MOCK_FLORISTIC_PRODUCTS)
+  const restockPlan = allowMockFallback && floristicError ? demoRestockPlan : actualRestockPlan
+  const usingDemoRestockPlan = allowMockFallback && floristicError && demoRestockPlan.length > 0 && !restockPlanLoading
+
+  const restockPlanQuantity = restockPlan.reduce((sum, item) => sum + item.suggestedQuantity, 0)
+  const restockPlanBudget = restockPlan.reduce((sum, item) => sum + item.estimatedCost, 0)
+  const criticalRestockCount = restockPlan.filter((item) => item.priority === "critical").length
+
+  const handleExportRestockPlan = () => {
+    if (restockPlan.length === 0) {
+      toast({
+        title: "План закупки пуст",
+        description: "Сейчас нет позиций, требующих пополнения",
+      })
+      return
+    }
+
+    const header = ["Товар", "Артикул", "Категория", "Остаток", "Минимум", "К заказу", "Запас", "Приоритет", "Оценка, руб."]
+    const csvRows = restockPlan.map((item) => [
+      item.name,
+      item.articleNumber,
+      item.categoryName,
+      String(item.quantity),
+      String(item.minStock),
+      String(item.suggestedQuantity),
+      String(item.safetyBuffer),
+      item.priority,
+      String(Math.round(item.estimatedCost)),
+    ])
+
+    const escapeCell = (value: string) => `"${value.replace(/"/g, '""')}"`
+    const csv = [header, ...csvRows]
+      .map((row) => row.map((cell) => escapeCell(cell)).join(";"))
+      .join("\r\n")
+
+    const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `plan-zakupki-${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+
+    toast({
+      title: "План закупки выгружен",
+      description: "CSV-файл сформирован по текущим остаткам",
+    })
+  }
+
   const filteredProducts = productList.filter(product => {
     if (searchQuery &&
       !product.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
@@ -412,7 +553,7 @@ export default function InventoryPage() {
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
           <DashboardHeader />
-          <main className="flex-1 p-6 space-y-6">
+          <main className="flex-1 overflow-x-hidden px-4 py-4 space-y-4 sm:px-6 sm:py-6 sm:space-y-6">
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold text-balance">Сырьё (Склад)</h1>
@@ -422,8 +563,8 @@ export default function InventoryPage() {
                 </p>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => refetchProducts()}>
-                  <RefreshCw className={`w-4 h-4 mr-2 ${productsLoading ? 'animate-spin' : ''}`} />
+                <Button variant="outline" onClick={handleRefreshInventory}>
+                  <RefreshCw className={`w-4 h-4 mr-2 ${productsLoading || floristicLoading ? 'animate-spin' : ''}`} />
                   Обновить
                 </Button>
                 <Button variant="outline" onClick={handleExport}>
@@ -445,7 +586,7 @@ export default function InventoryPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">
-                    {inventorySummary?.totalProducts || mockStats.totalProducts}
+                    {inventorySummary?.totalProducts ?? (useMockData ? mockStats.totalProducts : products.length)}
                   </div>
                   <p className="text-xs text-muted-foreground">Всего позиций</p>
                 </CardContent>
@@ -457,7 +598,7 @@ export default function InventoryPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold text-red-600">
-                    {(inventorySummary?.lowStock || 0) + (inventorySummary?.outOfStock || 0) || mockStats.lowStock}
+                    {((inventorySummary?.lowStock ?? 0) + (inventorySummary?.outOfStock ?? 0)) || (useMockData ? mockStats.lowStock : 0)}
                   </div>
                   <p className="text-xs text-muted-foreground">Требуют пополнения</p>
                 </CardContent>
@@ -469,7 +610,7 @@ export default function InventoryPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">
-                    {formatCurrency(inventoryValue?.totalValue || mockStats.totalValue)}
+                    {formatCurrency(inventoryValue?.totalValue ?? (useMockData ? mockStats.totalValue : 0))}
                   </div>
                   <p className="text-xs text-muted-foreground">Стоимость склада</p>
                 </CardContent>
@@ -485,6 +626,89 @@ export default function InventoryPage() {
                 </CardContent>
               </Card>
             </div>
+
+            <Card>
+              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="space-y-1">
+                  <CardTitle className="flex items-center gap-2">
+                    <Truck className="h-5 w-5 text-primary" />
+                    План пополнения запасов
+                  </CardTitle>
+                  <CardDescription>
+                    Расчёт основан на minStock, текущем остатке и запасе 20% для закупки без дефицита.
+                  </CardDescription>
+                </div>
+                <Button variant="outline" onClick={handleExportRestockPlan} className="w-full sm:w-auto" disabled={restockPlan.length === 0}>
+                  <Download className="mr-2 h-4 w-4" />
+                  Экспорт CSV
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-3 md:grid-cols-4">
+                  <div className="rounded-lg border bg-muted/30 p-3">
+                    <div className="text-xs text-muted-foreground">Позиции к заказу</div>
+                    <div className="mt-1 text-2xl font-bold">{restockPlan.length}</div>
+                  </div>
+                  <div className="rounded-lg border bg-muted/30 p-3">
+                    <div className="text-xs text-muted-foreground">Критичные позиции</div>
+                    <div className="mt-1 text-2xl font-bold text-red-600">{criticalRestockCount}</div>
+                  </div>
+                  <div className="rounded-lg border bg-muted/30 p-3">
+                    <div className="text-xs text-muted-foreground">Всего к закупке</div>
+                    <div className="mt-1 text-2xl font-bold">{restockPlanQuantity}</div>
+                  </div>
+                  <div className="rounded-lg border bg-muted/30 p-3">
+                    <div className="text-xs text-muted-foreground">Оценка бюджета</div>
+                    <div className="mt-1 text-2xl font-bold">{formatCurrency(restockPlanBudget)}</div>
+                  </div>
+                </div>
+
+                {usingDemoRestockPlan && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
+                    Реальные данные по сырью временно недоступны, поэтому показан демо-план на тестовых значениях.
+                  </div>
+                )}
+
+                {restockPlanLoading ? (
+                  <div className="flex items-center justify-center gap-2 rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Считаем план пополнения...
+                  </div>
+                ) : restockPlan.length > 0 ? (
+                  <div className="space-y-2">
+                    {restockPlan.slice(0, 5).map((item) => (
+                      <div key={item.id} className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">{item.name}</span>
+                            <Badge className={item.priority === "critical" ? "bg-red-100 text-red-800" : item.priority === "high" ? "bg-orange-100 text-orange-800" : "bg-yellow-100 text-yellow-800"}>
+                              {item.priority === "critical" ? "Критично" : item.priority === "high" ? "Срочно" : "Планово"}
+                            </Badge>
+                          </div>
+                          <div className="text-sm text-muted-foreground">
+                            {item.articleNumber} · {item.categoryName} · остаток {item.quantity} / минимум {item.minStock}
+                          </div>
+                        </div>
+                        <div className="text-sm sm:text-right">
+                          <div className="font-semibold">Заказать {item.suggestedQuantity} {item.priority === "critical" ? "немедленно" : "шт"}</div>
+                          <div className="text-muted-foreground">Буфер: {item.safetyBuffer} шт · {formatCurrency(item.estimatedCost)}</div>
+                        </div>
+                      </div>
+                    ))}
+
+                    {restockPlan.length > 5 && (
+                      <div className="text-sm text-muted-foreground">
+                        Ещё {restockPlan.length - 5} позиций учтены в CSV-экспорте.
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                    Все флористические позиции сейчас выше порога minStock, поэтому закупка не требуется.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
             {/* Фильтры и поиск */}
             <Card>
@@ -508,6 +732,19 @@ export default function InventoryPage() {
                     Фильтры
                   </Button>
                 </div>
+
+                {productsError && !useMockData && (
+                  <div className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    Не удалось загрузить реальные данные склада. Проверьте доступность `gateway-service` и `inventory-service`.
+                    <div className="mt-1 text-xs opacity-90">Детали: {productsError.message}</div>
+                  </div>
+                )}
+
+                {!productsLoading && !productsError && !useMockData && productList.length === 0 && (
+                  <div className="mb-4 rounded-md border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    API ответил успешно, но список сырья пуст. Проверьте сиды/миграции `inventory-service`.
+                  </div>
+                )}
 
                 {/* Loading State */}
                 {productsLoading && !useMockData && (

@@ -104,7 +104,7 @@ export default function AuditPage() {
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
           <DashboardHeader />
-          <main className="flex-1 p-6 space-y-6">
+          <main className="flex-1 overflow-x-hidden px-4 py-4 space-y-4 sm:px-6 sm:py-6 sm:space-y-6">
             {/* ═══ Заголовок ═══ */}
             <div className="flex items-center justify-between">
               <div>

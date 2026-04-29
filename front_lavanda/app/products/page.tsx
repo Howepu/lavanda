@@ -148,6 +148,7 @@ const SEASON_LABELS: Record<Season, string> = {
 export default function ProductsPage() {
   const [isNewProductOpen, setIsNewProductOpen] = useState(false)
   const [isViewOpen, setIsViewOpen] = useState(false)
+  const [isEditOpen, setIsEditOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<BouquetTemplateDto | null>(null)
   const [page, setPage] = useState(0)
   const [searchQuery, setSearchQuery] = useState("")
@@ -181,7 +182,7 @@ export default function ProductsPage() {
   const { toast } = useToast()
   const { data: templatesData, loading: templatesLoading, error: templatesError, refetch } = useBouquetTemplates({ page, size: 20 })
   const { data: categories } = useBouquetCategories()
-  const { createTemplate, deleteTemplate, toggleActive, recalculateCost, loading: mutationLoading } = useBouquetTemplateMutations()
+  const { createTemplate, updateTemplate, deleteTemplate, toggleActive, recalculateCost, loading: mutationLoading } = useBouquetTemplateMutations()
   const [recalcResults, setRecalcResults] = useState<Record<number, RecalculatedPriceDto>>({})
 
   // Загружаем список сырья из inventory
@@ -228,6 +229,45 @@ export default function ProductsPage() {
       currency: 'RUB',
       minimumFractionDigits: 0,
     }).format(amount)
+  }
+
+  const toSafeNumber = (value: unknown): number => {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : 0
+    if (typeof value === 'string') {
+      const parsed = Number(value)
+      return Number.isFinite(parsed) ? parsed : 0
+    }
+    return 0
+  }
+
+  const getDisplayCostPrice = (product: BouquetTemplateDto): number => {
+    const cost = toSafeNumber(product.costPrice)
+    if (cost > 0) return cost
+
+    const ingredientsCost = (product.ingredients || []).reduce((sum, ing) => {
+      const total = toSafeNumber(ing.totalPrice)
+      if (total > 0) return sum + total
+      return sum + toSafeNumber(ing.quantity) * toSafeNumber(ing.unitPrice)
+    }, 0)
+
+    return ingredientsCost
+  }
+
+  const getDisplayBasePrice = (product: BouquetTemplateDto): number => {
+    const basePrice = toSafeNumber(product.basePrice)
+    if (basePrice > 0) return basePrice
+
+    const recommended = toSafeNumber(product.recommendedPrice)
+    if (recommended > 0) return recommended
+
+    const cost = getDisplayCostPrice(product)
+    const markup = toSafeNumber(product.markupPercent)
+    if (cost > 0) {
+      const effectiveMarkup = markup > 0 ? markup : 50
+      return Math.round(cost * (1 + effectiveMarkup / 100))
+    }
+
+    return 0
   }
 
   // Пересчитать basePrice из себестоимости и наценки
@@ -307,6 +347,34 @@ export default function ProductsPage() {
     }
   }
 
+  const handleUpdateProduct = async () => {
+    if (!selectedProduct || !newProductData.name || !newProductData.ingredients?.length) {
+      toast({ title: "Ошибка", description: "Укажите название и добавьте ингредиенты", variant: "destructive" })
+      return
+    }
+
+    const result = await updateTemplate(selectedProduct.id, newProductData)
+    if (result) {
+      toast({ title: "Успешно", description: `Букет "${result.name}" обновлен` })
+      setIsEditOpen(false)
+      setSelectedProduct(null)
+      setNewProductData({
+        name: "",
+        description: "",
+        basePrice: 0,
+        markupPercent: 50,
+        complexityLevel: 3,
+        isSeasonal: false,
+        season: "ALL_YEAR",
+        assemblyTimeMinutes: 30,
+        ingredients: []
+      })
+      refetch()
+    } else {
+      toast({ title: "Ошибка", description: "Не удалось обновить букет", variant: "destructive" })
+    }
+  }
+
   const handleDeleteProduct = async (id: number) => {
     const success = await deleteTemplate(id)
     if (success) {
@@ -315,6 +383,33 @@ export default function ProductsPage() {
     } else {
       toast({ title: "Ошибка", description: "Не удалось удалить букет", variant: "destructive" })
     }
+  }
+
+  const handleEdit = (product: BouquetTemplateDto) => {
+    setSelectedProduct(product)
+    setNewProductData({
+      name: product.name,
+      description: product.description || "",
+      basePrice: Number(product.basePrice || 0),
+      markupPercent: Number(product.markupPercent || 50),
+      complexityLevel: product.complexityLevel || 3,
+      isSeasonal: product.isSeasonal || false,
+      season: product.season || "ALL_YEAR",
+      assemblyTimeMinutes: product.assemblyTimeMinutes || 30,
+      ingredients: product.ingredients?.map(ing => ({
+        materialId: ing.materialId,
+        materialName: ing.materialName,
+        materialArticle: ing.materialArticle,
+        ingredientType: ing.ingredientType,
+        quantity: ing.quantity,
+        measurementUnit: ing.measurementUnit,
+        unitPrice: ing.unitPrice,
+        isSubstitutable: ing.isSubstitutable,
+        notes: ing.notes,
+      })) || []
+    })
+    setDialogTab("ingredients")
+    setIsEditOpen(true)
   }
 
   const handleToggleActive = async (id: number) => {
@@ -367,7 +462,7 @@ export default function ProductsPage() {
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
           <DashboardHeader />
-          <main className="flex-1 p-6 space-y-6">
+          <main className="flex-1 overflow-x-hidden px-4 py-4 space-y-4 sm:px-6 sm:py-6 sm:space-y-6">
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold">Букеты (Товары)</h1>
@@ -471,7 +566,11 @@ export default function ProductsPage() {
               </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {filteredProducts.map((product) => (
+                {filteredProducts.map((product) => {
+                  const displayBasePrice = getDisplayBasePrice(product)
+                  const displayCostPrice = getDisplayCostPrice(product)
+
+                  return (
                   <Card key={product.id} className={`hover:shadow-lg transition-shadow ${!product.isActive ? 'opacity-60' : ''}`}>
                     <CardHeader className="pb-2">
                       <div className="flex justify-between items-start">
@@ -496,9 +595,9 @@ export default function ProductsPage() {
                       
                       <div className="flex justify-between items-center">
                         <div>
-                          <p className="text-xl font-bold text-primary">{formatCurrency(product.basePrice)}</p>
-                          {product.costPrice && (
-                            <p className="text-xs text-muted-foreground">Себ-сть: {formatCurrency(product.costPrice)}</p>
+                          <p className="text-xl font-bold text-primary">{formatCurrency(displayBasePrice)}</p>
+                          {displayCostPrice > 0 && (
+                            <p className="text-xs text-muted-foreground">Себ-сть: {formatCurrency(displayCostPrice)}</p>
                           )}
                         </div>
                         <div className="text-right">
@@ -523,7 +622,7 @@ export default function ProductsPage() {
                         <Button 
                           variant="ghost" 
                           size="sm"
-                          onClick={() => handleToggleActive(product.id)}
+                          onClick={() => handleEdit(product)}
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -538,7 +637,8 @@ export default function ProductsPage() {
 
                     </CardContent>
                   </Card>
-                ))}
+                  )
+                })}
               </div>
             )}
 
@@ -919,6 +1019,221 @@ export default function ProductsPage() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsViewOpen(false)}>Закрыть</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Product Dialog */}
+      <Dialog open={isEditOpen} onOpenChange={(open) => {
+        setIsEditOpen(open)
+        if (!open) {
+          setSelectedProduct(null)
+          setNewProductData({
+            name: "",
+            description: "",
+            basePrice: 0,
+            markupPercent: 50,
+            complexityLevel: 3,
+            isSeasonal: false,
+            season: "ALL_YEAR",
+            assemblyTimeMinutes: 30,
+            ingredients: []
+          })
+        }
+      }}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Редактировать букет</DialogTitle>
+            <DialogDescription>
+              Измените параметры и состав букета
+            </DialogDescription>
+          </DialogHeader>
+          
+          <Tabs value={dialogTab} onValueChange={(value) => setDialogTab(value as "basic" | "ingredients")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="basic">Основные параметры</TabsTrigger>
+              <TabsTrigger value="ingredients">Состав букета</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="basic" className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-name">Название букета *</Label>
+                  <Input
+                    id="edit-name"
+                    value={newProductData.name}
+                    onChange={(e) => setNewProductData(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="Например: 'Романтический букет'"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-article">Артикул</Label>
+                  <Input
+                    id="edit-article"
+                    value={newProductData.articleNumber || ""}
+                    onChange={(e) => setNewProductData(prev => ({ ...prev, articleNumber: e.target.value }))}
+                    placeholder="BQ-00001"
+                  />
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-description">Описание</Label>
+                <Textarea
+                  id="edit-description"
+                  value={newProductData.description}
+                  onChange={(e) => setNewProductData(prev => ({ ...prev, description: e.target.value }))}
+                  placeholder="Описание букета..."
+                  rows={3}
+                />
+              </div>
+              
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-price">Базовая цена (₽)</Label>
+                  <Input
+                    id="edit-price"
+                    type="number"
+                    value={newProductData.basePrice}
+                    onChange={(e) => setNewProductData(prev => ({ ...prev, basePrice: Number(e.target.value) }))}
+                    placeholder="1500"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-markup">Наценка (%)</Label>
+                  <Input
+                    id="edit-markup"
+                    type="number"
+                    value={newProductData.markupPercent}
+                    onChange={(e) => setNewProductData(prev => ({ ...prev, markupPercent: Number(e.target.value) }))}
+                    placeholder="50"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-time">Время сборки (мин)</Label>
+                  <Input
+                    id="edit-time"
+                    type="number"
+                    value={newProductData.assemblyTimeMinutes}
+                    onChange={(e) => setNewProductData(prev => ({ ...prev, assemblyTimeMinutes: Number(e.target.value) }))}
+                    placeholder="30"
+                  />
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-complexity">Сложность</Label>
+                  <Select value={newProductData.complexityLevel?.toString()} onValueChange={(value) => setNewProductData(prev => ({ ...prev, complexityLevel: Number(value) }))}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Выберите сложность" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">Простая</SelectItem>
+                      <SelectItem value="2">Средняя</SelectItem>
+                      <SelectItem value="3">Сложная</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-season">Сезонность</Label>
+                  <Select value={newProductData.season} onValueChange={(value) => setNewProductData(prev => ({ ...prev, season: value as Season }))}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Выберите сезон" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL_YEAR">Круглый год</SelectItem>
+                      <SelectItem value="SPRING">Весна</SelectItem>
+                      <SelectItem value="SUMMER">Лето</SelectItem>
+                      <SelectItem value="AUTUMN">Осень</SelectItem>
+                      <SelectItem value="WINTER">Зима</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="ingredients" className="space-y-4">
+              <div className="space-y-2">
+                <Label>Добавить ингредиент</Label>
+                <div className="grid grid-cols-4 gap-2">
+                  <Select value={selectedMaterialId} onValueChange={handleMaterialSelect}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Выберите материал" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {materials.map((material) => (
+                        <SelectItem key={material.id} value={material.id.toString()}>
+                          {material.name} ({material.unit})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    type="number"
+                    placeholder="Кол-во"
+                    value={newIngredient.quantity}
+                    onChange={(e) => setNewIngredient(prev => ({ ...prev, quantity: Number(e.target.value) }))}
+                  />
+                  <Select value={newIngredient.ingredientType} onValueChange={(value) => setNewIngredient(prev => ({ ...prev, ingredientType: value as IngredientType }))}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(INGREDIENT_TYPE_LABELS).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>{label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button onClick={handleAddIngredient}>Добавить</Button>
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label>Состав букета</Label>
+                <div className="border rounded-lg p-4 space-y-2 max-h-60 overflow-y-auto">
+                  {newProductData.ingredients?.length === 0 ? (
+                    <p className="text-muted-foreground text-center py-4">Ингредиенты не добавлены</p>
+                  ) : (
+                    newProductData.ingredients?.map((ingredient, index) => (
+                      <div key={index} className="flex items-center justify-between p-2 bg-muted rounded">
+                        <div className="flex-1">
+                          <span className="font-medium">{ingredient.materialName}</span>
+                          <span className="text-sm text-muted-foreground ml-2">
+                            {ingredient.quantity} {ingredient.measurementUnit} × {formatCurrency(ingredient.unitPrice || 0)}
+                          </span>
+                          <Badge variant="outline" className="ml-2">
+                            {INGREDIENT_TYPE_LABELS[ingredient.ingredientType]}
+                          </Badge>
+                        </div>
+                        <Button variant="ghost" size="sm" onClick={() => handleRemoveIngredient(index)}>
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="font-medium">Себестоимость: </span>
+                  {formatCurrency(calculateCostPrice())}
+                </div>
+                <div>
+                  <span className="font-medium">Цена продажи: </span>
+                  {formatCurrency(newProductData.basePrice)}
+                </div>
+              </div>
+            </TabsContent>
+          </Tabs>
+          
+          <DialogFooter className="mt-4">
+            <Button variant="outline" onClick={() => setIsEditOpen(false)}>Отмена</Button>
+            <Button onClick={handleUpdateProduct} disabled={mutationLoading}>
+              {mutationLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Edit className="h-4 w-4 mr-2" />}
+              Сохранить изменения
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

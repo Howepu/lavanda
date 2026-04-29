@@ -45,6 +45,7 @@ import {
 import {
   CreateProcurementOrderRequest,
   ProcurementOrderDto,
+  ProcurementOrderItemDto,
   ProcurementOrderStatus,
   ProcurementRestockPlanItemDto,
   RestockPriority,
@@ -53,6 +54,15 @@ import {
 
 type SupplierFormState = Omit<SupplierDto, 'id' | 'createdAt' | 'updatedAt'>
 type SupplierDialogMode = 'create' | 'edit'
+
+interface ReceiveItemState {
+  itemId: number
+  productName: string
+  quantityOrdered: number
+  quantityReceived: number
+  batchNumber: string
+  notes: string
+}
 
 const ORDER_STATUS_LABELS: Record<ProcurementOrderStatus, string> = {
   PLACED: 'Размещён',
@@ -146,6 +156,8 @@ export default function ProcurementPage() {
     deleteSupplier,
     createOrderFromRestockPlan,
     receiveOrder,
+    receiveOrderActual,
+    cancelOrder,
   } = useProcurementMutations()
 
   const [supplierDialogOpen, setSupplierDialogOpen] = useState(false)
@@ -153,17 +165,24 @@ export default function ProcurementPage() {
   const [editingSupplierId, setEditingSupplierId] = useState<number | null>(null)
   const [supplierForm, setSupplierForm] = useState<SupplierFormState>(createEmptySupplierForm())
 
+  const [selectedPlanItems, setSelectedPlanItems] = useState<Set<number>>(new Set())
+
   const [orderDialogOpen, setOrderDialogOpen] = useState(false)
   const [selectedSupplierId, setSelectedSupplierId] = useState('')
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState('')
   const [orderNotes, setOrderNotes] = useState('')
+
+  const [receiveDialogOpen, setReceiveDialogOpen] = useState(false)
+  const [receivingOrder, setReceivingOrder] = useState<ProcurementOrderDto | null>(null)
+  const [receiveItems, setReceiveItems] = useState<ReceiveItemState[]>([])
+  const [receiveNotes, setReceiveNotes] = useState('')
 
   const activeSuppliers = suppliers.filter((supplier) => supplier.active !== false)
   const planItems = restockPlan?.items ?? []
   const totalBudget = restockPlan?.estimatedBudget ?? 0
   const totalQuantity = restockPlan?.totalSuggestedQuantity ?? 0
   const criticalCount = restockPlan?.criticalCount ?? 0
-  const openOrdersCount = orders.filter((order) => order.status === 'PLACED').length
+  const activeOrdersCount = orders.filter((order) => order.status === 'PLACED').length
   const receivedOrdersCount = orders.filter((order) => order.status === 'RECEIVED').length
   const totalSuppliersCount = suppliers.length
   const activeSuppliersCount = activeSuppliers.length
@@ -310,6 +329,7 @@ export default function ProcurementPage() {
       supplierId: Number(selectedSupplierId),
       expectedDeliveryDate: expectedDeliveryDate || undefined,
       notes: orderNotes.trim() || undefined,
+      selectedProductIds: selectedPlanItems.size > 0 ? Array.from(selectedPlanItems) : undefined,
     }
 
     const result = await createOrderFromRestockPlan(payload)
@@ -330,23 +350,68 @@ export default function ProcurementPage() {
     }
   }
 
-  const handleReceiveOrder = async (order: ProcurementOrderDto) => {
-    if (!window.confirm(`Принять заказ ${order.orderNumber}?`)) {
-      return
-    }
+  const openReceiveDialog = (order: ProcurementOrderDto) => {
+    setReceivingOrder(order)
+    setReceiveItems(
+      (order.items ?? []).map((item: ProcurementOrderItemDto) => ({
+        itemId: item.id!,
+        productName: item.productName ?? '—',
+        quantityOrdered: item.quantityOrdered ?? 0,
+        quantityReceived: item.quantityOrdered ?? 0,
+        batchNumber: item.batchNumber ?? '',
+        notes: '',
+      }))
+    )
+    setReceiveNotes('')
+    setReceiveDialogOpen(true)
+  }
 
-    const result = await receiveOrder(order.id)
+  const handleReceiveOrder = (order: ProcurementOrderDto) => {
+    openReceiveDialog(order)
+  }
+
+  const handleConfirmReceive = async () => {
+    if (!receivingOrder) return
+    const result = await receiveOrderActual(receivingOrder.id, {
+      items: receiveItems.map((item) => ({
+        itemId: item.itemId,
+        quantityReceived: item.quantityReceived,
+        batchNumber: item.batchNumber.trim() || undefined,
+        notes: item.notes.trim() || undefined,
+      })),
+      notes: receiveNotes.trim() || undefined,
+    })
     if (result) {
       toast({
         title: 'Приёмка завершена',
-        description: `${result.orderNumber} проведён на склад`,
+        description: `${result.orderNumber} проведён на склад. Партии созданы автоматически.`,
+      })
+      setReceiveDialogOpen(false)
+      setReceivingOrder(null)
+      refetchOrders()
+      refetchRestockPlan()
+    } else {
+      toast({ title: 'Ошибка', description: 'Не удалось провести приёмку', variant: 'destructive' })
+    }
+  }
+
+  const handleCancelOrder = async (order: ProcurementOrderDto) => {
+    if (!window.confirm(`Отменить заказ ${order.orderNumber}?`)) {
+      return
+    }
+
+    const result = await cancelOrder(order.id)
+    if (result) {
+      toast({
+        title: 'Заявка отменена',
+        description: `${result.orderNumber} больше не блокирует создание новой заявки`,
       })
       refetchOrders()
       refetchRestockPlan()
     } else {
       toast({
         title: 'Ошибка',
-        description: 'Не удалось провести приёмку заказа',
+        description: 'Не удалось отменить заявку закупки',
         variant: 'destructive',
       })
     }
@@ -386,7 +451,7 @@ export default function ProcurementPage() {
                 </Button>
                 <Button onClick={openOrderDialog} className="w-full bg-primary hover:bg-primary/90 sm:w-auto" disabled={mutationLoading}>
                   <Plus className="mr-2 h-4 w-4" />
-                  Создать заказ
+                  Создать заявку
                 </Button>
               </div>
             </div>
@@ -434,7 +499,7 @@ export default function ProcurementPage() {
                 <CardContent className="flex items-center justify-between p-4">
                   <div>
                     <p className="text-sm text-muted-foreground">Заказы к приёмке</p>
-                    <p className="mt-1 text-2xl font-bold">{openOrdersCount}</p>
+                    <p className="mt-1 text-2xl font-bold">{activeOrdersCount}</p>
                     <p className="text-xs text-muted-foreground">Принято: {receivedOrdersCount}</p>
                   </div>
                   <div className="rounded-full bg-orange-100 p-3 text-orange-700">
@@ -482,10 +547,23 @@ export default function ProcurementPage() {
                         )}
                       </CardDescription>
                     </div>
-                    <Button onClick={openOrderDialog} className="w-full sm:w-auto" disabled={planItems.length === 0}>
-                      <Plus className="mr-2 h-4 w-4" />
-                      Создать заказ по плану
-                    </Button>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      {selectedPlanItems.size > 0 && (
+                        <Button variant="outline" onClick={() => setSelectedPlanItems(new Set())} className="w-full sm:w-auto">
+                          Снять выбор ({selectedPlanItems.size})
+                        </Button>
+                      )}
+                      <Button
+                        onClick={openOrderDialog}
+                        className="w-full sm:w-auto"
+                        disabled={planItems.length === 0}
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        {selectedPlanItems.size > 0
+                          ? `Создать заявку (${selectedPlanItems.size} поз.)`
+                          : 'Создать заявку по всему плану'}
+                      </Button>
+                    </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div className="grid gap-3 md:grid-cols-4">
@@ -517,6 +595,20 @@ export default function ProcurementPage() {
                         <table className="w-full min-w-[900px]">
                           <thead className="bg-muted/60 text-left text-sm">
                             <tr>
+                              <th className="px-4 py-3">
+                                <input
+                                  type="checkbox"
+                                  className="h-4 w-4 rounded border-border"
+                                  checked={selectedPlanItems.size === planItems.length && planItems.length > 0}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setSelectedPlanItems(new Set(planItems.map((i: ProcurementRestockPlanItemDto) => i.productId)))
+                                    } else {
+                                      setSelectedPlanItems(new Set())
+                                    }
+                                  }}
+                                />
+                              </th>
                               <th className="px-4 py-3 font-medium">Товар</th>
                               <th className="px-4 py-3 font-medium">Остаток</th>
                               <th className="px-4 py-3 font-medium">Заказать</th>
@@ -527,25 +619,56 @@ export default function ProcurementPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {planItems.map((item: ProcurementRestockPlanItemDto) => (
-                              <tr key={item.productId} className="border-t text-sm hover:bg-muted/30">
-                                <td className="px-4 py-3">
-                                  <div className="font-medium">{item.productName}</div>
-                                  <div className="text-xs text-muted-foreground">{item.articleNumber}</div>
-                                </td>
-                                <td className="px-4 py-3">
-                                  <div>{item.currentQuantity}</div>
-                                  <div className="text-xs text-muted-foreground">Минимум {item.minStock}</div>
-                                </td>
-                                <td className="px-4 py-3 font-medium">{item.suggestedQuantity}</td>
-                                <td className="px-4 py-3">{item.safetyBuffer}</td>
-                                <td className="px-4 py-3 font-medium">{formatCurrency(item.estimatedCost)}</td>
-                                <td className="px-4 py-3">
-                                  <Badge className={PRIORITY_CLASSES[item.priority]}>{getPriorityLabel(item.priority)}</Badge>
-                                </td>
-                                <td className="px-4 py-3 text-muted-foreground">{item.categoryName || '—'}</td>
-                              </tr>
-                            ))}
+                            {planItems.map((item: ProcurementRestockPlanItemDto) => {
+                              const isChecked = selectedPlanItems.has(item.productId)
+                              return (
+                                <tr
+                                  key={item.productId}
+                                  className={`border-t text-sm hover:bg-muted/30 cursor-pointer ${
+                                    isChecked ? 'bg-primary/5' : ''
+                                  }`}
+                                  onClick={() => {
+                                    setSelectedPlanItems((prev) => {
+                                      const next = new Set(prev)
+                                      if (next.has(item.productId)) next.delete(item.productId)
+                                      else next.add(item.productId)
+                                      return next
+                                    })
+                                  }}
+                                >
+                                  <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                                    <input
+                                      type="checkbox"
+                                      className="h-4 w-4 rounded border-border"
+                                      checked={isChecked}
+                                      onChange={() => {
+                                        setSelectedPlanItems((prev) => {
+                                          const next = new Set(prev)
+                                          if (next.has(item.productId)) next.delete(item.productId)
+                                          else next.add(item.productId)
+                                          return next
+                                        })
+                                      }}
+                                    />
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="font-medium">{item.productName}</div>
+                                    <div className="text-xs text-muted-foreground">{item.articleNumber}</div>
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div>{item.currentQuantity}</div>
+                                    <div className="text-xs text-muted-foreground">Минимум {item.minStock}</div>
+                                  </td>
+                                  <td className="px-4 py-3 font-medium">{item.suggestedQuantity}</td>
+                                  <td className="px-4 py-3">{item.safetyBuffer}</td>
+                                  <td className="px-4 py-3 font-medium">{formatCurrency(item.estimatedCost)}</td>
+                                  <td className="px-4 py-3">
+                                    <Badge className={PRIORITY_CLASSES[item.priority]}>{getPriorityLabel(item.priority)}</Badge>
+                                  </td>
+                                  <td className="px-4 py-3 text-muted-foreground">{item.categoryName || '—'}</td>
+                                </tr>
+                              )
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -649,10 +772,17 @@ export default function ProcurementPage() {
                       Заказы закупки и приёмка
                     </CardTitle>
                     <CardDescription>
-                      Приёмка создаёт партии свежести и синхронизирует остатки на складе
+                      Заявка остаётся в списке до приёмки или отмены. Приёмка создаёт партии свежести и синхронизирует остатки на складе.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
+                    {activeOrdersCount > 0 && (
+                      <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-900/40 dark:bg-blue-950/20 dark:text-blue-100">
+                        <div className="font-medium">Активных заявок: {activeOrdersCount}</div>
+                        <div className="mt-1">Можно создавать отдельные заказы для разных поставщиков.</div>
+                      </div>
+                    )}
+
                     {ordersLoading ? (
                       <div className="flex items-center justify-center gap-2 rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -681,14 +811,25 @@ export default function ProcurementPage() {
                                   <div className="text-sm text-muted-foreground">Сумма</div>
                                   <div className="text-lg font-semibold">{formatCurrency(order.totalAmount || 0)}</div>
                                 </div>
-                                <Button
-                                  variant="outline"
-                                  onClick={() => handleReceiveOrder(order)}
-                                  disabled={mutationLoading || order.status !== 'PLACED'}
-                                >
-                                  <CheckCircle2 className="mr-2 h-4 w-4" />
-                                  Принять
-                                </Button>
+                                {order.status === 'PLACED' && (
+                                  <>
+                                    <Button
+                                      variant="outline"
+                                      onClick={() => handleCancelOrder(order)}
+                                      disabled={mutationLoading}
+                                    >
+                                      <Ban className="mr-2 h-4 w-4" />
+                                      Отменить
+                                    </Button>
+                                    <Button
+                                      onClick={() => openReceiveDialog(order)}
+                                      disabled={mutationLoading}
+                                    >
+                                      <CheckCircle2 className="mr-2 h-4 w-4" />
+                                      Принять товар
+                                    </Button>
+                                  </>
+                                )}
                               </div>
                             </div>
 
@@ -819,11 +960,101 @@ export default function ProcurementPage() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={receiveDialogOpen} onOpenChange={setReceiveDialogOpen}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Приёмка товара — {receivingOrder?.orderNumber}</DialogTitle>
+            <DialogDescription>
+              Укажите фактически принятое количество по каждой позиции и номер партии.
+              Партии появятся на складе автоматически после подтверждения.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {receiveItems.map((item, index) => (
+              <div key={item.itemId} className="rounded-lg border p-3 space-y-3">
+                <div className="font-medium text-sm">{item.productName}</div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Заказано</Label>
+                    <div className="text-sm font-semibold">{item.quantityOrdered} шт.</div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor={`qty-${index}`} className="text-xs">Принято фактически *</Label>
+                    <Input
+                      id={`qty-${index}`}
+                      type="number"
+                      min={0}
+                      value={item.quantityReceived}
+                      onChange={(e) => {
+                        const val = Math.max(0, Number(e.target.value))
+                        setReceiveItems((prev) =>
+                          prev.map((it, i) => i === index ? { ...it, quantityReceived: val } : it)
+                        )
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor={`batch-${index}`} className="text-xs">Номер партии</Label>
+                    <Input
+                      id={`batch-${index}`}
+                      placeholder="Авто, если не указан"
+                      value={item.batchNumber}
+                      onChange={(e) =>
+                        setReceiveItems((prev) =>
+                          prev.map((it, i) => i === index ? { ...it, batchNumber: e.target.value } : it)
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor={`note-${index}`} className="text-xs">Примечание</Label>
+                    <Input
+                      id={`note-${index}`}
+                      placeholder="Брак, недостача..."
+                      value={item.notes}
+                      onChange={(e) =>
+                        setReceiveItems((prev) =>
+                          prev.map((it, i) => i === index ? { ...it, notes: e.target.value } : it)
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+                {item.quantityReceived < item.quantityOrdered && (
+                  <div className="rounded bg-amber-50 border border-amber-200 px-2 py-1 text-xs text-amber-800">
+                    Недопоставка: принято {item.quantityReceived} из {item.quantityOrdered}
+                  </div>
+                )}
+              </div>
+            ))}
+            <div className="space-y-1">
+              <Label htmlFor="receive-notes" className="text-xs">Общий комментарий</Label>
+              <Textarea
+                id="receive-notes"
+                rows={2}
+                placeholder="Например: задержка доставки, часть товара мятая"
+                value={receiveNotes}
+                onChange={(e) => setReceiveNotes(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReceiveDialogOpen(false)}>Отмена</Button>
+            <Button onClick={handleConfirmReceive} disabled={mutationLoading}>
+              <CheckCircle2 className="mr-2 h-4 w-4" />
+              Подтвердить приёмку
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={orderDialogOpen} onOpenChange={setOrderDialogOpen}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Создать заказ закупки</DialogTitle>
-            <DialogDescription>Заказ будет сформирован по текущему плану пополнения</DialogDescription>
+            <DialogDescription>Заявка попадёт в список закупок и будет ожидать приёмку или отмену</DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-4 py-4">
@@ -864,8 +1095,27 @@ export default function ProcurementPage() {
               />
             </div>
 
-            <div className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
-              В заказ войдут {planItems.length} позиций на сумму {formatCurrency(totalBudget)}.
+            <div className="rounded-lg border bg-muted/30 p-3 text-sm space-y-2">
+              {selectedPlanItems.size > 0 ? (
+                <>
+                  <div className="font-medium text-foreground">Выбранные позиции ({selectedPlanItems.size}):</div>
+                  <ul className="space-y-1 text-muted-foreground">
+                    {planItems
+                      .filter((i: ProcurementRestockPlanItemDto) => selectedPlanItems.has(i.productId))
+                      .map((i: ProcurementRestockPlanItemDto) => (
+                        <li key={i.productId} className="flex justify-between">
+                          <span>{i.productName}</span>
+                          <span className="font-medium">{i.suggestedQuantity} шт. · {formatCurrency(i.estimatedCost)}</span>
+                        </li>
+                      ))}
+                  </ul>
+                </>
+              ) : (
+                <div className="text-muted-foreground">
+                  В заявку войдут все {planItems.length} позиций плана на сумму {formatCurrency(totalBudget)}.
+                  <span className="block mt-1 text-xs">Чтобы выбрать только часть — закройте диалог и отметьте нужные строки.</span>
+                </div>
+              )}
             </div>
           </div>
 

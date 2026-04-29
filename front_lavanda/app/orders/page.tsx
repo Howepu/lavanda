@@ -25,7 +25,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useOrders, useOrderStatistics, useOrderMutations } from "@/hooks/use-orders"
 import { useBouquetTemplates } from "@/hooks/use-bouquets"
 import { useWebSocket } from "@/hooks/use-websocket"
-import { OrderDto, OrderStatus, CreateOrderRequest, CreateOrderItemRequest } from "@/lib/api/types"
+import { getEmployees } from "@/lib/api/employees"
+import { OrderDto, OrderStatus, CreateOrderRequest, CreateOrderItemRequest, EmployeeDto } from "@/lib/api/types"
 import { useToast } from "@/hooks/use-toast"
 import { ApiError, getAuthHeaders } from "@/lib/api/config"
 import * as auditApi from "@/lib/api/audit"
@@ -244,6 +245,7 @@ export default function OrdersPage() {
     createOrder,
     updateOrderStatus,
     cancelOrder,
+    assignFlorist,
     loading: mutationLoading,
     error: mutationError,
   } = useOrderMutations()
@@ -256,6 +258,9 @@ export default function OrdersPage() {
   const [isDetailOpen, setIsDetailOpen] = useState(false)
   const [statusChanging, setStatusChanging] = useState(false)
   const [desktopTableScrollTop, setDesktopTableScrollTop] = useState(0)
+  const [florists, setFlorists] = useState<EmployeeDto[]>([])
+  const [loadingFlorists, setLoadingFlorists] = useState(false)
+  const [selectedFloristId, setSelectedFloristId] = useState<string>("")
   const lastRealtimeNotificationIdRef = useRef<string | null>(null)
   const lastRealtimeSyncAtRef = useRef(0)
 
@@ -514,9 +519,28 @@ export default function OrdersPage() {
     setIsFilterOpen(true)
   }
 
+  const loadFlorists = async () => {
+    try {
+      setLoadingFlorists(true)
+      const response = await getEmployees({ status: 'ACTIVE' })
+      const floristList = response.content?.filter((e: EmployeeDto) =>
+        e.position?.toLowerCase().includes('флорист') ||
+        e.position?.toLowerCase().includes('florist') ||
+        e.department === 'PRODUCTION'
+      ) || []
+      setFlorists(floristList)
+    } catch {
+      setFlorists([])
+    } finally {
+      setLoadingFlorists(false)
+    }
+  }
+
   const handleViewOrder = (order: OrderDto) => {
     setSelectedOrder(order)
+    setSelectedFloristId(order.assignedFloristId ? String(order.assignedFloristId) : "")
     setIsDetailOpen(true)
+    loadFlorists()
   }
 
   const handleStatusChange = async (orderId: number, newStatus: OrderStatus) => {
@@ -564,6 +588,22 @@ export default function OrdersPage() {
       toast({ title: "Ошибка", description: "Не удалось отменить заказ", variant: "destructive" })
     } finally {
       setStatusChanging(false)
+    }
+  }
+
+  const handleAssignFlorist = async () => {
+    if (!selectedOrder || !selectedFloristId) return
+    try {
+      const result = await assignFlorist(selectedOrder.id, parseInt(selectedFloristId))
+      if (result) {
+        toast({ title: "Флорист назначен", description: `Заказ назначен на флориста` })
+        setSelectedOrder(prev => prev ? { ...prev, assignedFloristId: parseInt(selectedFloristId), assignedFloristName: result.assignedFloristName } : null)
+        refetchOrdersAndStats()
+      } else {
+        toast({ title: "Ошибка", description: "Не удалось назначить флориста", variant: "destructive" })
+      }
+    } catch {
+      toast({ title: "Ошибка", description: "Не удалось назначить флориста", variant: "destructive" })
     }
   }
 
@@ -1398,13 +1438,49 @@ export default function OrdersPage() {
                         <span className="ml-2">{selectedOrder.deliveryAddress}</span>
                       </div>
                     )}
-                    {selectedOrder.assignedFloristName && (
-                      <div>
-                        <span className="text-muted-foreground">Флорист:</span>
-                        <span className="ml-2">{selectedOrder.assignedFloristName}</span>
-                      </div>
-                    )}
                   </div>
+                </div>
+
+                <Separator />
+
+                {/* Назначение флориста */}
+                <div>
+                  <h4 className="text-sm font-semibold mb-2">Назначение флориста</h4>
+                  <div className="flex gap-2 items-end">
+                    <div className="flex-1">
+                      <Select
+                        value={selectedFloristId}
+                        onValueChange={setSelectedFloristId}
+                        disabled={loadingFlorists || selectedOrder.status === 'COMPLETED' || selectedOrder.status === 'CANCELLED'}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder={loadingFlorists ? "Загрузка..." : "Выберите флориста"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {florists.length === 0 && !loadingFlorists && (
+                            <SelectItem value="none" disabled>Нет доступных флористов</SelectItem>
+                          )}
+                          {florists.map((florist) => (
+                            <SelectItem key={florist.id} value={String(florist.id)}>
+                              {florist.fullName} ({florist.position})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={handleAssignFlorist}
+                      disabled={!selectedFloristId || loadingFlorists || selectedOrder.status === 'COMPLETED' || selectedOrder.status === 'CANCELLED'}
+                    >
+                      Назначить
+                    </Button>
+                  </div>
+                  {selectedOrder.assignedFloristName && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Текущий флорист: {selectedOrder.assignedFloristName}
+                    </p>
+                  )}
                 </div>
 
                 <Separator />

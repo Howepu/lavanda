@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/use-auth'
 import { Flower, Eye, EyeOff, Loader2 } from 'lucide-react'
@@ -14,9 +14,14 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.replace('/')
+    }
+  }, [isAuthenticated, router])
+
   // Если уже авторизован — редирект
   if (isAuthenticated) {
-    router.push('/')
     return null
   }
 
@@ -27,7 +32,6 @@ export default function LoginPage() {
 
     try {
       await login({ username, password })
-      router.push('/')
     } catch (err: any) {
       setError(err.message || 'Ошибка авторизации')
     } finally {
@@ -119,7 +123,7 @@ export default function LoginPage() {
           {/* Подсказка с учётками */}
           <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
             <p className="text-xs text-muted-foreground text-center mb-2">Тестовые учётные записи:</p>
-            <div className="grid grid-cols-3 gap-2 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => { setUsername('admin'); setPassword('admin123') }}
@@ -144,14 +148,85 @@ export default function LoginPage() {
                 <div className="font-semibold text-green-700 dark:text-green-400">Кассир</div>
                 <div className="text-gray-500 dark:text-gray-400">cashier</div>
               </button>
+            
+                <button
+                  type="button"
+                  onClick={() => { setUsername('florist'); setPassword('florist123') }}
+                  className="p-2 rounded-lg bg-pink-50 dark:bg-pink-900/20 hover:bg-pink-100 dark:hover:bg-pink-900/40 text-center transition-colors"
+                >
+                  <div className="font-semibold text-pink-700 dark:text-pink-400">Флорист</div>
+                  <div className="text-gray-500 dark:text-gray-400">florist</div>
+                </button>
+              </div>
+
+              {/* Индивидуальные аккаунты флористов */}
+              <p className="text-xs text-muted-foreground text-center mb-2 mt-3">Флористы (индивидуальные):</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => { setUsername('anna.smirnova'); setPassword('florist123') }}
+                  className="p-2 rounded-lg bg-rose-50 dark:bg-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-center transition-colors"
+                >
+                  <div className="font-semibold text-rose-700 dark:text-rose-400">Анна С.</div>
+                  <div className="text-gray-500 dark:text-gray-400 truncate">anna.smirnova</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setUsername('maria.ivanova'); setPassword('florist123') }}
+                  className="p-2 rounded-lg bg-rose-50 dark:bg-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-center transition-colors"
+                >
+                  <div className="font-semibold text-rose-700 dark:text-rose-400">Мария И.</div>
+                  <div className="text-gray-500 dark:text-gray-400 truncate">maria.ivanova</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setUsername('svetlana.orlova'); setPassword('florist123') }}
+                  className="p-2 rounded-lg bg-rose-50 dark:bg-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-center transition-colors"
+                >
+                  <div className="font-semibold text-rose-700 dark:text-rose-400">Светлана О.</div>
+                  <div className="text-gray-500 dark:text-gray-400 truncate">svetlana.orlova</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setUsername('irina.belova'); setPassword('florist123') }}
+                  className="p-2 rounded-lg bg-rose-50 dark:bg-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-center transition-colors"
+                >
+                  <div className="font-semibold text-rose-700 dark:text-rose-400">Ирина Б.</div>
+                  <div className="text-gray-500 dark:text-gray-400 truncate">irina.belova</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setUsername('viktoria.zakharova'); setPassword('florist123') }}
+                  className="p-2 rounded-lg bg-rose-50 dark:bg-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-center transition-colors"
+                >
+                  <div className="font-semibold text-rose-700 dark:text-rose-400">Виктория З.</div>
+                  <div className="text-gray-500 dark:text-gray-400 truncate">viktoria.zakharova</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setUsername('natalia.fedorova'); setPassword('florist123') }}
+                  className="p-2 rounded-lg bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/40 text-center transition-colors opacity-75"
+                >
+                  <div className="font-semibold text-orange-700 dark:text-orange-400">Наталья Ф. (отпуск)</div>
+                  <div className="text-gray-500 dark:text-gray-400 truncate">natalia.fedorova</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setUsername('tatyana.novikova'); setPassword('florist123') }}
+                  className="p-2 rounded-lg bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/40 text-center transition-colors opacity-75"
+                >
+                  <div className="font-semibold text-orange-700 dark:text-orange-400">Татьяна Н. (бол)</div>
+                  <div className="text-gray-500 dark:text-gray-400 truncate">tatyana.novikova</div>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        <p className="text-center text-xs text-muted-foreground mt-6">
+          <p className="text-center text-xs text-muted-foreground mt-6">
           &copy; 2026 LAVANDA ERP. Автоматизированная система для флористического бизнеса.
         </p>
       </div>
     </div>
   )
 }
+
