@@ -6,22 +6,51 @@ services:
     container_name: lavanda-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_MULTIPLE_DATABASES: ${POSTGRES_MULTIPLE_DATABASES}
+      POSTGRES_DB: ${POSTGRES_DB:-lavanda}
+      POSTGRES_USER: ${POSTGRES_USER:-lavanda_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lavanda_password}
+      POSTGRES_MULTIPLE_DATABASES: ${POSTGRES_MULTIPLE_DATABASES:-lavanda_orders,lavanda_inventory,lavanda_finance,lavanda_employees,lavanda_discounts,lavanda_bouquet,lavanda_auth,lavanda_notifications}
     ports:
       - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./init-multiple-databases.sh:/docker-entrypoint-initdb.d/init-multiple-databases.sh
     networks:
       - lavanda-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -h localhost -p 5432"]
       interval: 10s
       timeout: 5s
       retries: 5
+
+  postgres-init:
+    image: postgres:15-alpine
+    container_name: lavanda-postgres-init
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lavanda_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lavanda_password}
+      POSTGRES_MULTIPLE_DATABASES: ${POSTGRES_MULTIPLE_DATABASES:-lavanda_orders,lavanda_inventory,lavanda_finance,lavanda_employees,lavanda_discounts,lavanda_bouquet,lavanda_auth,lavanda_notifications}
+    networks:
+      - lavanda-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c '
+      set -eu;
+      export PGPASSWORD="$$POSTGRES_PASSWORD";
+      echo "Ensuring service databases exist...";
+      for db in $$(echo "$$POSTGRES_MULTIPLE_DATABASES" | tr "," " "); do
+        exists=$$(psql -h postgres -U "$$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='"'"'$$db'"'"'");
+        if [ "$$exists" != "1" ]; then
+          echo "Creating database $$db";
+          psql -h postgres -U "$$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$$db\" OWNER \"$$POSTGRES_USER\"";
+        else
+          echo "Database $$db already exists";
+        fi;
+      done;
+      echo "Database initialization complete";
+      '
 
   # Apache Kafka (KRaft) РґР»СЏ Event-Driven Architecture (РјРµР¶СЃРµСЂРІРёСЃРЅС‹Рµ СЃРѕР±С‹С‚РёСЏ)
   kafka:
@@ -65,8 +94,8 @@ services:
     container_name: lavanda-minio
     restart: unless-stopped
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-lavanda_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-lavanda_minio_secret}
     command: server /data --console-address ":9001"
     ports:
       - "9000:9000"
@@ -104,8 +133,8 @@ services:
     container_name: lavanda-pgadmin
     restart: unless-stopped
     environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@lavanda.ru}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin123}
     ports:
       - "5050:80"
     volumes:
@@ -113,7 +142,10 @@ services:
     networks:
       - lavanda-network
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
 
   # Forecast Service (РїСЂРѕРіРЅРѕР·РёСЂРѕРІР°РЅРёРµ СЃРїСЂРѕСЃР°)
   forecast-service:
@@ -143,8 +175,8 @@ services:
   # Auth Service вЂ” Р°СѓС‚РµРЅС‚РёС„РёРєР°С†РёСЏ Рё Р°РІС‚РѕСЂРёР·Р°С†РёСЏ (JWT + Redis)
   auth-service:
     build:
-      context: ./auth-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: auth-service/Dockerfile
     container_name: lavanda-auth
     restart: unless-stopped
     environment:
@@ -155,7 +187,7 @@ services:
       DB_PASSWORD: lavanda_password
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
     ports:
       - "8086:8086"
     networks:
@@ -163,6 +195,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     healthcheck:
@@ -175,8 +209,8 @@ services:
   # Order Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ Р·Р°РєР°Р·Р°РјРё
   order-service:
     build:
-      context: ./order-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: order-service/Dockerfile
     container_name: lavanda-order
     restart: unless-stopped
     environment:
@@ -186,7 +220,7 @@ services:
       DB_USERNAME: lavanda_user
       DB_PASSWORD: lavanda_password
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
       SPRING_LIQUIBASE_CONTEXTS: dev,default
     ports:
       - "8081:8081"
@@ -195,6 +229,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
     healthcheck:
@@ -207,8 +243,8 @@ services:
   # Inventory Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ РёРЅРІРµРЅС‚Р°СЂС‘Рј
   inventory-service:
     build:
-      context: ./inventory-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: inventory-service/Dockerfile
     container_name: lavanda-inventory
     restart: unless-stopped
     environment:
@@ -221,10 +257,10 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       MINIO_ENDPOINT: http://minio:9000
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-lavanda_minio}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-lavanda_minio_secret}
       PRICING_ML_SERVICE_URL: http://forecast-service:8090
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
       SPRING_PROFILES_ACTIVE: development
     ports:
       - "8082:8082"
@@ -233,6 +269,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
       redis:
@@ -249,8 +287,8 @@ services:
   # Employee Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ СЃРѕС‚СЂСѓРґРЅРёРєР°РјРё
   employee-service:
     build:
-      context: ./employee-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: employee-service/Dockerfile
     container_name: lavanda-employee
     restart: unless-stopped
     environment:
@@ -259,7 +297,7 @@ services:
       DB_NAME: lavanda_employees
       DB_USERNAME: lavanda_user
       DB_PASSWORD: lavanda_password
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
       SPRING_LIQUIBASE_CONTEXTS: dev,default
     ports:
       - "8083:8083"
@@ -268,6 +306,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8083/employee-service/actuator/health || exit 1"]
       interval: 30s
@@ -278,8 +318,8 @@ services:
   # Discount Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ СЃРєРёРґРєР°РјРё Рё РїСЂРѕРјРѕРєРѕРґР°РјРё
   discount-service:
     build:
-      context: ./discount-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: discount-service/Dockerfile
     container_name: lavanda-discount
     restart: unless-stopped
     environment:
@@ -289,7 +329,7 @@ services:
       DB_USERNAME: lavanda_user
       DB_PASSWORD: lavanda_password
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
     ports:
       - "8084:8084"
     networks:
@@ -297,6 +337,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
     healthcheck:
@@ -306,11 +348,44 @@ services:
       retries: 3
       start_period: 40s
 
+  # Notification Service вЂ” история и доставка уведомлений
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    container_name: lavanda-notification
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/lavanda_notifications
+      SPRING_DATASOURCE_USERNAME: lavanda_user
+      SPRING_DATASOURCE_PASSWORD: lavanda_password
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: http://zipkin:9411/api/v2/spans
+      MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
+      SPRING_LIQUIBASE_ENABLED: "true"
+    ports:
+      - "8087:8084"
+    networks:
+      - lavanda-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
   # Bouquet Service вЂ” РєРѕРЅСЃС‚СЂСѓРєС‚РѕСЂ Р±СѓРєРµС‚РѕРІ
   bouquet-service:
     build:
-      context: ./bouquet-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: bouquet-service/Dockerfile
     container_name: lavanda-bouquet
     restart: unless-stopped
     environment:
@@ -323,7 +398,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       INVENTORY_HOST: inventory-service
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
     ports:
       - "8085:8085"
     networks:
@@ -331,6 +406,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
       redis:
@@ -345,19 +422,20 @@ services:
   # API Gateway вЂ” РµРґРёРЅР°СЏ С‚РѕС‡РєР° РІС…РѕРґР° (JWT-РІР°Р»РёРґР°С†РёСЏ, Rate Limiting)
   gateway-service:
     build:
-      context: ./gateway-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: gateway-service/Dockerfile
     container_name: lavanda-gateway
     restart: unless-stopped
     environment:
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-lavanda-erp-secret-key-for-jwt-token-generation-2026-super-secure-512bit-key-value}
       AUTH_HOST: auth-service
       ORDER_HOST: order-service
       INVENTORY_HOST: inventory-service
       EMPLOYEE_HOST: employee-service
       DISCOUNT_HOST: discount-service
+      NOTIFICATION_HOST: notification-service
       BOUQUET_HOST: bouquet-service
       FORECAST_HOST: forecast-service
     ports:
@@ -376,6 +454,8 @@ services:
       employee-service:
         condition: service_healthy
       discount-service:
+        condition: service_healthy
+      notification-service:
         condition: service_healthy
       bouquet-service:
         condition: service_healthy
@@ -454,8 +534,8 @@ services:
     container_name: lavanda-grafana
     restart: unless-stopped
     environment:
-      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER}
-      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD}
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-lavanda123}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana_data:/var/lib/grafana
