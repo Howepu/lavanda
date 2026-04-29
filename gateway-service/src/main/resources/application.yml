@@ -71,6 +71,19 @@ spring:
                 redis-rate-limiter.requestedTokens: 1
                 key-resolver: "#{@ipKeyResolver}"
 
+        - id: production-tasks-service
+          uri: http://${ORDER_HOST:localhost}:8081
+          predicates:
+            - Path=/api/production-tasks/**,/api/production-tasks
+          filters:
+            - RewritePath=/api/production-tasks(?<segment>/?.*), /order-service/api/production-tasks${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 30
+                redis-rate-limiter.burstCapacity: 60
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
         - id: reports-service
           uri: http://${ORDER_HOST:localhost}:8081
           predicates:
@@ -101,7 +114,7 @@ spring:
         # WEBSOCKET (order-service, порт 8081)
         # ══════════════════════════════════════
         - id: websocket-service
-          uri: ws://${ORDER_HOST:localhost}:8081
+          uri: http://${ORDER_HOST:localhost}:8081
           predicates:
             - Path=/ws/**
           filters:
@@ -156,14 +169,14 @@ spring:
                 key-resolver: "#{@ipKeyResolver}"
 
         # ══════════════════════════════════════
-        # NOTIFICATIONS (order-service, порт 8081)
+        # NOTIFICATIONS (notification-service, порт 8084)
         # ══════════════════════════════════════
         - id: notifications-service
-          uri: http://${ORDER_HOST:localhost}:8081
+          uri: http://${NOTIFICATION_HOST:notification-service}:8084
           predicates:
             - Path=/api/notifications/**,/api/notifications
           filters:
-            - RewritePath=/api/notifications(?<segment>/?.*), /order-service/api/notifications${segment}
+            - RewritePath=/api/notifications(?<segment>/?.*), /api/v1/notifications${segment}
             - name: RequestRateLimiter
               args:
                 redis-rate-limiter.replenishRate: 30
@@ -206,6 +219,19 @@ spring:
             - Path=/api/analytics/**,/api/analytics
           filters:
             - RewritePath=/api/analytics(?<segment>/?.*), /inventory-service/api/analytics${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 30
+                redis-rate-limiter.burstCapacity: 60
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        - id: procurement-service
+          uri: http://${INVENTORY_HOST:localhost}:8082
+          predicates:
+            - Path=/api/procurement/**,/api/procurement
+          filters:
+            - RewritePath=/api/procurement(?<segment>/?.*), /inventory-service/api/procurement${segment}
             - name: RequestRateLimiter
               args:
                 redis-rate-limiter.replenishRate: 30
@@ -377,4 +403,4 @@ info:
 # ─── Публичные пути (не требуют JWT) ───
 gateway:
   security:
-    public-paths: /api/auth/login,/api/auth/register,/api/auth/refresh,/actuator/**
+    public-paths: /api/auth/login,/api/auth/register,/api/auth/refresh,/actuator/**,/ws/**
