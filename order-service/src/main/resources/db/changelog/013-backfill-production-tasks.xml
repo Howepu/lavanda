@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="013-backfill-production-tasks" author="order-service">
+        <comment>Backfill production tasks from active orders so the production board starts with live work</comment>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            INSERT INTO production_tasks (
+                order_id,
+                order_status,
+                task_status,
+                order_number,
+                customer_name,
+                customer_phone,
+                delivery_date,
+                total_amount,
+                final_amount,
+                notes,
+                task_description,
+                assigned_florist_id,
+                reserved_at,
+                started_at,
+                completed_at,
+                created_at,
+                updated_at
+            )
+            SELECT
+                o.id,
+                o.status,
+                CASE
+                    WHEN o.status IN ('NEW', 'CONFIRMED') AND o.assigned_florist_id IS NOT NULL THEN 'ASSIGNED'
+                    WHEN o.status IN ('NEW', 'CONFIRMED') THEN 'PENDING'
+                    WHEN o.status = 'IN_PROGRESS' THEN 'IN_PROGRESS'
+                    WHEN o.status = 'READY' THEN 'READY'
+                    ELSE 'PENDING'
+                END,
+                o.order_number,
+                o.customer_name,
+                o.customer_phone,
+                o.delivery_date,
+                o.total_amount,
+                o.final_amount,
+                o.notes,
+                COALESCE(
+                    (
+                        SELECT string_agg(
+                            COALESCE(oi.quantity::text, '1') || 'x ' || COALESCE(oi.product_name, 'без названия'),
+                            ', '
+                            ORDER BY oi.id
+                        )
+                        FROM order_items oi
+                        WHERE oi.order_id = o.id
+                    ),
+                    'Собрать заказ без позиций'
+                ),
+                o.assigned_florist_id,
+                CASE
+                    WHEN o.status IN ('NEW', 'CONFIRMED', 'IN_PROGRESS', 'READY') THEN COALESCE(o.updated_at, o.created_at)
+                    ELSE NULL
+                END,
+                CASE
+                    WHEN o.status IN ('IN_PROGRESS', 'READY') THEN COALESCE(o.updated_at, o.created_at)
+                    ELSE NULL
+                END,
+                CASE
+                    WHEN o.status = 'READY' THEN COALESCE(o.updated_at, o.created_at)
+                    ELSE NULL
+                END,
+                COALESCE(o.created_at, NOW()),
+                COALESCE(o.updated_at, NOW())
+            FROM orders o
+            WHERE o.status IN ('NEW', 'CONFIRMED', 'IN_PROGRESS', 'READY')
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM production_tasks pt
+                  WHERE pt.order_id = o.id
+              );
+            ]]>
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

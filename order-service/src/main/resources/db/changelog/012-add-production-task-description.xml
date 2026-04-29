@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="012-add-production-task-description" author="order-service">
+        <addColumn tableName="production_tasks">
+            <column name="task_description" type="TEXT"/>
+        </addColumn>
+
+        <sql splitStatements="false">
+            <![CDATA[
+            UPDATE production_tasks pt
+            SET task_description = COALESCE(
+                (
+                    SELECT string_agg(
+                        COALESCE(oi.quantity::text, '1') || 'x ' || COALESCE(oi.product_name, 'без названия'),
+                        ', '
+                        ORDER BY oi.id
+                    )
+                    FROM order_items oi
+                    WHERE oi.order_id = pt.order_id
+                ),
+                'Собрать заказ без позиций'
+            );
+            ]]>
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>
