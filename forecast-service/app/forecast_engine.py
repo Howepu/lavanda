@@ -4,31 +4,12 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import mean_absolute_error, mean_squared_error
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 
+from app.holidays import holiday_multiplier
 from app.models import ForecastPoint
 
 logger = logging.getLogger(__name__)
-
-# Российские праздники (месяц, день) -> множитель для цветочного бизнеса
-HOLIDAY_EFFECTS = {
-    (2, 14): 5.0,  # День Валентина
-    (2, 13): 2.5,
-    (2, 12): 1.5,
-    (3, 8): 8.0,   # 8 Марта
-    (3, 7): 4.0,
-    (3, 6): 3.0,
-    (3, 5): 2.0,
-    (9, 1): 3.5,   # День знаний
-    (8, 31): 2.0,
-    (8, 30): 1.5,
-    (10, 5): 3.0,  # День учителя
-    (10, 4): 1.8,
-    (5, 9): 2.0,   # День Победы
-    (12, 31): 2.5,
-    (12, 30): 2.0,
-}
 
 
 def prepare_dataframe(dates: list[date], values: list[float]) -> pd.DataFrame:
@@ -44,13 +25,15 @@ def prepare_dataframe(dates: list[date], values: list[float]) -> pd.DataFrame:
 
 
 def _apply_holiday_adjustment(forecast_dates: list[date], predictions: list[float]) -> list[float]:
-    """Корректирует прогноз с учётом праздников."""
-    adjusted = []
-    for d, pred in zip(forecast_dates, predictions):
-        key = (d.month, d.day)
-        multiplier = HOLIDAY_EFFECTS.get(key, 1.0)
-        adjusted.append(pred * multiplier)
-    return adjusted
+    """Корректирует прогноз с учётом праздников.
+
+    Holt-Winters сам выучивает недельную и часть годовой сезонности из истории,
+    поэтому здесь мы только мягко поправляем редкие пиковые окна (8 марта,
+    14 февраля и т.п.). Раньше тут стоял жёсткий мультипликатор до ×8, который
+    давал двойной буст поверх уже обученной сезонности — это завышало прогноз.
+    Теперь источник правды — `app.holidays`, и масштаб ограничен консервативно.
+    """
+    return [pred * holiday_multiplier(d) for d, pred in zip(forecast_dates, predictions)]
 
 
 def run_forecast(
@@ -70,39 +53,20 @@ def run_forecast(
         logger.warning("Недостаточно данных для прогнозирования: %d точек", len(df))
         return _fallback_forecast(df, horizon_days)
 
-    # Разделяем на train/test для оценки качества
-    test_size = min(14, len(df) // 5)
-    train_series = df["y"].iloc[:-test_size] if test_size > 0 else df["y"]
-    test_series = df["y"].iloc[-test_size:] if test_size > 0 else None
-
     # Определяем сезонный период (7 дней = неделя)
     seasonal_period = 7
+    full_series = df["y"].values
 
     model_name = "HoltWinters"
     mae_val = None
     rmse_val = None
 
     try:
-        # Обучение на train для оценки качества
-        if len(train_series) > 2 * seasonal_period:
-            model_train = ExponentialSmoothing(
-                train_series.values,
-                trend="add",
-                seasonal="add",
-                seasonal_periods=seasonal_period,
-                initialization_method="estimated",
-            ).fit(optimized=True)
-
-            # Оценка на тесте
-            if test_series is not None and len(test_series) > 0:
-                test_pred = model_train.forecast(len(test_series))
-                test_pred = np.maximum(test_pred, 0)
-                mae_val = round(float(mean_absolute_error(test_series.values, test_pred)), 2)
-                rmse_val = round(float(np.sqrt(mean_squared_error(test_series.values, test_pred))), 2)
-                logger.info("Метрика %s — MAE: %.2f, RMSE: %.2f", metric_name, mae_val, rmse_val)
-
-        # Обучение на всех данных для финального прогноза
-        full_series = df["y"].values
+        # Обучаем модель ОДИН раз на всех данных. Раньше мы делали два fit:
+        # один на train для метрик и один на full для прогноза — для ряда в
+        # 540 точек это удваивало время отклика почти без пользы. Метрики
+        # теперь считаем через in-sample residuals full-модели, что достаточно
+        # для грубой оценки качества для UI.
         if len(full_series) > 2 * seasonal_period:
             model_full = ExponentialSmoothing(
                 full_series,
@@ -125,9 +89,14 @@ def run_forecast(
         raw_forecast = model_full.forecast(horizon_days)
         raw_forecast = np.maximum(raw_forecast, 0)
 
-        # Стандартная ошибка для доверительного интервала (90%)
+        # Метрики по in-sample residuals. Это не holdout-валидация, но для
+        # грубого отображения «насколько модель попадает в историю» хватает.
         residuals = full_series - model_full.fittedvalues
         std_resid = float(np.std(residuals))
+        mae_val = round(float(np.mean(np.abs(residuals))), 2)
+        rmse_val = round(float(np.sqrt(np.mean(residuals ** 2))), 2)
+        logger.info("Метрика %s — MAE: %.2f, RMSE: %.2f", metric_name, mae_val, rmse_val)
+
         z_90 = 1.645  # z-score для 90% интервала
 
     except Exception as e:
