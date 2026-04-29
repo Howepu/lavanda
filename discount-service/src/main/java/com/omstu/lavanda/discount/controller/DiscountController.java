@@ -4,6 +4,7 @@ import com.omstu.lavanda.discount.dto.*;
 import com.omstu.lavanda.discount.mapper.DiscountMapper;
 import com.omstu.lavanda.discount.model.Discount;
 import com.omstu.lavanda.discount.model.DiscountStatus;
+import com.omstu.lavanda.discount.model.DiscountTriggerType;
 import com.omstu.lavanda.discount.service.DiscountService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -332,5 +333,20 @@ public class DiscountController {
         
         discountService.incrementUsageCount(promoCode);
         return ResponseEntity.ok().build();
+    }
+
+    @Operation(
+        summary = "Получить скидки по типу триггера",
+        description = "Возвращает активные скидки для заданного типа события: " +
+                      "MANUAL, FIRST_ORDER, BIRTHDAY, CUMULATIVE_AMOUNT, HOLIDAY_AUTO")
+    @GetMapping("/trigger/{triggerType}")
+    public ResponseEntity<List<DiscountDto>> getDiscountsByTriggerType(
+            @Parameter(description = "Тип триггера") @PathVariable DiscountTriggerType triggerType) {
+        log.debug("Получение скидок по триггеру: {}", triggerType);
+
+        List<Discount> discounts = discountService.getDiscountsByTriggerType(triggerType);
+        List<DiscountDto> discountDtos = discountMapper.toDtoList(discounts);
+
+        return ResponseEntity.ok(discountDtos);
     }
 }

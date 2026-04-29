@@ -2,6 +2,7 @@ package com.omstu.lavanda.discount.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.omstu.lavanda.discount.model.DiscountStatus;
+import com.omstu.lavanda.discount.model.DiscountTriggerType;
 import com.omstu.lavanda.discount.model.DiscountType;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
@@ -78,4 +79,6 @@ public class DiscountDto {
     private LocalDateTime updatedAt;
 
     private Long createdBy;
+
+    private DiscountTriggerType triggerType;
 }

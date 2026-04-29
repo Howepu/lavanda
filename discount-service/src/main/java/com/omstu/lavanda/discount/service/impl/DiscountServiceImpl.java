@@ -6,6 +6,7 @@ import com.omstu.lavanda.discount.dto.DiscountStatisticsDto;
 import com.omstu.lavanda.discount.exception.DiscountNotFoundException;
 import com.omstu.lavanda.discount.model.Discount;
 import com.omstu.lavanda.discount.model.DiscountStatus;
+import com.omstu.lavanda.discount.model.DiscountTriggerType;
 import com.omstu.lavanda.discount.repository.DiscountRepository;
 import com.omstu.lavanda.discount.service.DiscountService;
 import lombok.RequiredArgsConstructor;
@@ -238,8 +239,11 @@ public class DiscountServiceImpl implements DiscountService {
 
         BigDecimal finalAmount = request.getOrderAmount().subtract(discountAmount);
 
-        log.info("Промокод {} применён. Скидка: {}, итого: {}", 
-                request.getPromoCode(), discountAmount, finalAmount);
+        discount.incrementUsageCount();
+        discountRepository.save(discount);
+
+        log.info("Промокод {} применён. Скидка: {}, итого: {}, использований: {}",
+                request.getPromoCode(), discountAmount, finalAmount, discount.getUsageCount());
 
         return ApplyPromoCodeResponse.builder()
                 .applied(true)
@@ -375,6 +379,12 @@ public class DiscountServiceImpl implements DiscountService {
         LocalDate today = LocalDate.now();
         LocalDate endDate = today.plusDays(daysUntilExpiry);
         return discountRepository.findExpiringDiscounts(today, endDate);
+    }
+
+    @Override
+    public List<Discount> getDiscountsByTriggerType(DiscountTriggerType triggerType) {
+        log.debug("Получение активных скидок по триггеру: {}", triggerType);
+        return discountRepository.findActiveByTriggerType(triggerType, LocalDate.now());
     }
 
     @Override

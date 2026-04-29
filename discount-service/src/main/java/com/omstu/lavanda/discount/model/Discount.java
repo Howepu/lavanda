@@ -135,6 +135,14 @@ public class Discount {
     private Long createdBy;
 
     /**
+     * Тип триггера: MANUAL (промокод), FIRST_ORDER, BIRTHDAY, CUMULATIVE_AMOUNT, HOLIDAY_AUTO
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "trigger_type", nullable = false)
+    @Builder.Default
+    private DiscountTriggerType triggerType = DiscountTriggerType.MANUAL;
+
+    /**
      * Проверить, активна ли скидка на текущую дату
      */
     public boolean isActive() {

@@ -5,6 +5,7 @@ import com.omstu.lavanda.discount.dto.ApplyPromoCodeResponse;
 import com.omstu.lavanda.discount.dto.DiscountStatisticsDto;
 import com.omstu.lavanda.discount.model.Discount;
 import com.omstu.lavanda.discount.model.DiscountStatus;
+import com.omstu.lavanda.discount.model.DiscountTriggerType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -152,4 +153,9 @@ public interface DiscountService {
      * (для планировщика)
      */
     void updateDiscountStatuses();
+
+    /**
+     * Получить активные скидки по типу триггера
+     */
+    List<Discount> getDiscountsByTriggerType(DiscountTriggerType triggerType);
 }

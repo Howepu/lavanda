@@ -12,4 +12,7 @@
     <!-- Расширенный набор акций: +12 промокодов и скидок -->
     <include file="db/changelog/003-more-discounts.xml"/>
 
+    <!-- Триггерные скидки по событиям: FIRST_ORDER, BIRTHDAY, CUMULATIVE_AMOUNT, HOLIDAY_AUTO -->
+    <include file="db/changelog/004-add-trigger-type.xml"/>
+
 </databaseChangeLog>

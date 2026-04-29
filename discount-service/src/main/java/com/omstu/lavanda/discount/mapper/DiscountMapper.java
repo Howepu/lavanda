@@ -5,6 +5,7 @@ import com.omstu.lavanda.discount.dto.DiscountDto;
 import com.omstu.lavanda.discount.dto.UpdateDiscountRequest;
 import com.omstu.lavanda.discount.model.Discount;
 import com.omstu.lavanda.discount.model.DiscountStatus;
+import com.omstu.lavanda.discount.model.DiscountTriggerType;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -44,6 +45,7 @@ public class DiscountMapper {
                 .createdAt(discount.getCreatedAt())
                 .updatedAt(discount.getUpdatedAt())
                 .createdBy(discount.getCreatedBy())
+                .triggerType(discount.getTriggerType())
                 .build();
     }
 
@@ -96,6 +98,7 @@ public class DiscountMapper {
                 .minOrderAmount(request.getMinOrderAmount())
                 .maxDiscountAmount(request.getMaxDiscountAmount())
                 .createdBy(request.getCreatedBy())
+                .triggerType(request.getTriggerType() != null ? request.getTriggerType() : DiscountTriggerType.MANUAL)
                 .build();
     }
 
@@ -124,6 +127,7 @@ public class DiscountMapper {
                 .minOrderAmount(dto.getMinOrderAmount())
                 .maxDiscountAmount(dto.getMaxDiscountAmount())
                 .createdBy(dto.getCreatedBy())
+                .triggerType(dto.getTriggerType() != null ? dto.getTriggerType() : DiscountTriggerType.MANUAL)
                 .build();
     }
 

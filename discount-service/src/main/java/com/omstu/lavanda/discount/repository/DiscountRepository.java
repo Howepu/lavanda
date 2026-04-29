@@ -2,6 +2,7 @@ package com.omstu.lavanda.discount.repository;
 
 import com.omstu.lavanda.discount.model.Discount;
 import com.omstu.lavanda.discount.model.DiscountStatus;
+import com.omstu.lavanda.discount.model.DiscountTriggerType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -148,4 +149,14 @@ public interface DiscountRepository extends JpaRepository<Discount, Long> {
     @Query("SELECT d FROM Discount d WHERE d.status = 'ACTIVE' " +
            "AND d.endDate BETWEEN :today AND :endDate")
     List<Discount> findExpiringDiscounts(@Param("today") LocalDate today, @Param("endDate") LocalDate endDate);
+
+    /**
+     * Найти активные скидки по типу триггера
+     */
+    @Query("SELECT d FROM Discount d WHERE d.triggerType = :triggerType " +
+           "AND d.status = 'ACTIVE' " +
+           "AND d.startDate <= :date AND d.endDate >= :date " +
+           "AND (d.usageLimit IS NULL OR d.usageCount < d.usageLimit)")
+    List<Discount> findActiveByTriggerType(@Param("triggerType") DiscountTriggerType triggerType,
+                                           @Param("date") LocalDate date);
 }
