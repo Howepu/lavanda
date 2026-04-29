@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
@@ -19,6 +20,10 @@ public class FefoAllocationPlanDto {
     private Integer fulfilledQuantity;
     private Integer shortageQuantity;
     private Boolean fullyAllocated;
+    private String operationType;
+    private String referenceType;
+    private Long referenceId;
+    private LocalDateTime appliedAt;
     private String selectionPolicy;
     private List<FefoBatchAllocationDto> batchAllocations;
 }
