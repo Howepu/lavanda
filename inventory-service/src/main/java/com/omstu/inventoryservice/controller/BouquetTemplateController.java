@@ -4,6 +4,7 @@ import com.omstu.inventoryservice.dto.BouquetTemplateDto;
 import com.omstu.inventoryservice.service.BouquetTemplateService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -21,6 +22,7 @@ import java.util.List;
 @Deprecated(since = "1.1.0", forRemoval = true)
 @RestController
 @RequestMapping("/api/bouquet-templates")
+@Profile("legacy-bouquet")
 @RequiredArgsConstructor
 public class BouquetTemplateController {
 
