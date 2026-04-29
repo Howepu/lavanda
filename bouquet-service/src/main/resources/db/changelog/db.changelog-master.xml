@@ -14,4 +14,13 @@
     <!-- Расширенный каталог: +12 шаблонов букетов -->
     <include file="db/changelog/006-more-bouquet-templates.xml"/>
 
+    <!-- Добавляем ингредиенты для букета '25 роз' -->
+    <include file="db/changelog/032-add-ingredients-to-25-roses.xml"/>
+
+    <!-- Заполняем состав (ингредиенты) для всех букетов без них и синхронизируем цены -->
+    <include file="db/changelog/033-fill-all-bouquet-ingredients.xml"/>
+
+    <!-- На каждом старте синхронизируем цены шаблонов по фактическому составу -->
+    <include file="db/changelog/034-sync-template-prices-on-startup.xml"/>
+
 </databaseChangeLog>
