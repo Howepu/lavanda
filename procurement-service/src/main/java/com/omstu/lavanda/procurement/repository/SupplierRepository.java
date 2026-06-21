@@ -19,8 +19,6 @@ public interface SupplierRepository extends JpaRepository<Supplier, Long> {
 
     Optional<Supplier> findByInn(String inn);
 
-    List<Supplier> findByCategory(String category);
-
     boolean existsByName(String name);
 
     boolean existsByInn(String inn);

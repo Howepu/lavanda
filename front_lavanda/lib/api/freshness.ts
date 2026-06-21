@@ -123,3 +123,33 @@ export async function updateAllFreshnessStatuses(): Promise<{ updated: number }>
     method: 'POST',
   })
 }
+
+export interface ShapFactor {
+  feature: string
+  label: string
+  shap_value: number
+}
+
+export interface ShapExplainResult {
+  prediction: number
+  base_value: number
+  top_factors: ShapFactor[]
+  explanation: string
+}
+
+export async function getPricingExplanation(
+  freshnessPercentage: number,
+  daysRemaining: number,
+  stockQuantity: number,
+  flowerCategory: string = 'ROSE'
+): Promise<ShapExplainResult> {
+  return apiFetch<ShapExplainResult>('/api/pricing/explain', {
+    method: 'POST',
+    body: JSON.stringify({
+      freshness_percentage: freshnessPercentage,
+      days_remaining: daysRemaining,
+      stock_quantity: stockQuantity,
+      flower_category: flowerCategory,
+    }),
+  })
+}

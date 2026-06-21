@@ -298,6 +298,22 @@ spring:
                 key-resolver: "#{@ipKeyResolver}"
 
         # ══════════════════════════════════════
+        # FINANCE SERVICE (порт 8086)
+        # ══════════════════════════════════════
+        - id: finance-service
+          uri: http://${FINANCE_HOST:localhost}:8086
+          predicates:
+            - Path=/api/finance/**
+          filters:
+            - RewritePath=/api/finance(?<segment>/?.*), /finance-service/api${segment}
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 30
+                redis-rate-limiter.burstCapacity: 60
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        # ══════════════════════════════════════
         # BOUQUET SERVICE (порт 8085)
         # ══════════════════════════════════════
         - id: bouquet-templates-service
@@ -351,6 +367,18 @@ spring:
               args:
                 redis-rate-limiter.replenishRate: 5
                 redis-rate-limiter.burstCapacity: 10
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+
+        - id: pricing-service
+          uri: http://${FORECAST_HOST:localhost}:8090
+          predicates:
+            - Path=/api/pricing/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
                 redis-rate-limiter.requestedTokens: 1
                 key-resolver: "#{@ipKeyResolver}"
 

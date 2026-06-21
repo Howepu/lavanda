@@ -125,3 +125,19 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer utilities {
+  /* ─── Mobile: table containers scroll horizontally ─── */
+  .rounded-md.border,
+  .rounded-lg.border {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ─── Mobile: page main containers ─── */
+  @media (max-width: 1023px) {
+    .overflow-x-hidden {
+      overflow-x: clip;
+    }
+  }
+}

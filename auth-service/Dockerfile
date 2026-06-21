@@ -5,21 +5,18 @@
 FROM maven:3.9-eclipse-temurin-21 AS builder
 WORKDIR /build
 
+# Install parent pom to local repo first (non-recursive)
 COPY pom.xml ./
+RUN mvn install -N -B -q
+
+# Copy auth-service and pre-fetch dependencies
 COPY auth-service/pom.xml auth-service/
-COPY bouquet-service/pom.xml bouquet-service/
-COPY discount-service/pom.xml discount-service/
-COPY employee-service/pom.xml employee-service/
-COPY gateway-service/pom.xml gateway-service/
-COPY inventory-service/pom.xml inventory-service/
-COPY notification-service/pom.xml notification-service/
-COPY order-service/pom.xml order-service/
+RUN mvn -f auth-service/pom.xml -B -q -DskipTests dependency:go-offline || true
 
-RUN mvn -pl auth-service -am -B -q -DskipTests dependency:go-offline || true
-
-# Copy entire auth-service (including src and any resources)
-COPY auth-service/ auth-service/
-RUN mvn -pl auth-service -am -B -DskipTests clean package
+# Copy source and build
+COPY auth-service/src auth-service/src
+COPY auth-service/src/main/resources auth-service/src/main/resources
+RUN mvn -f auth-service/pom.xml -B -DskipTests clean package
 
 # ─── Runtime ───────────────────────────────────────────────────
 FROM eclipse-temurin:21-jre-alpine

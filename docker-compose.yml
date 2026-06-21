@@ -1,6 +1,6 @@
-
+﻿
 services:
-  # PostgreSQL Р±Р°Р·Р° РґР°РЅРЅС‹С… РґР»СЏ РІСЃРµС… РјРёРєСЂРѕСЃРµСЂРІРёСЃРѕРІ LAVANDA
+  # PostgreSQL Р В±Р В°Р В·Р В° Р Т‘Р В°Р Р…Р Р…РЎвЂ№РЎвЂ¦ Р Т‘Р В»РЎРЏ Р Р†РЎРѓР ВµРЎвЂ¦ Р СР С‘Р С”РЎР‚Р С•РЎРѓР ВµРЎР‚Р Р†Р С‘РЎРѓР С•Р Р† LAVANDA
   postgres:
     image: postgres:15-alpine
     container_name: lavanda-postgres
@@ -52,13 +52,13 @@ services:
       echo "Database initialization complete";
       '
 
-  # Apache Kafka (KRaft) РґР»СЏ Event-Driven Architecture (РјРµР¶СЃРµСЂРІРёСЃРЅС‹Рµ СЃРѕР±С‹С‚РёСЏ)
+  # Apache Kafka (KRaft) Р Т‘Р В»РЎРЏ Event-Driven Architecture (Р СР ВµР В¶РЎРѓР ВµРЎР‚Р Р†Р С‘РЎРѓР Р…РЎвЂ№Р Вµ РЎРѓР С•Р В±РЎвЂ№РЎвЂљР С‘РЎРЏ)
   kafka:
     image: apache/kafka:3.8.0
     container_name: lavanda-kafka
     restart: unless-stopped
     environment:
-      # KRaft mode (Р±РµР· Zookeeper)
+      # KRaft mode (Р В±Р ВµР В· Zookeeper)
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
@@ -88,7 +88,7 @@ services:
       timeout: 10s
       retries: 5
 
-  # MinIO вЂ” S3-СЃРѕРІРјРµСЃС‚РёРјРѕРµ РѕР±СЉРµРєС‚РЅРѕРµ С…СЂР°РЅРёР»РёС‰Рµ РґР»СЏ РёР·РѕР±СЂР°Р¶РµРЅРёР№
+  # MinIO РІР‚вЂќ S3-РЎРѓР С•Р Р†Р СР ВµРЎРѓРЎвЂљР С‘Р СР С•Р Вµ Р С•Р В±РЎР‰Р ВµР С”РЎвЂљР Р…Р С•Р Вµ РЎвЂ¦РЎР‚Р В°Р Р…Р С‘Р В»Р С‘РЎвЂ°Р Вµ Р Т‘Р В»РЎРЏ Р С‘Р В·Р С•Р В±РЎР‚Р В°Р В¶Р ВµР Р…Р С‘Р в„–
   minio:
     image: minio/minio:latest
     container_name: lavanda-minio
@@ -110,7 +110,7 @@ services:
       timeout: 10s
       retries: 3
 
-  # Redis РґР»СЏ РєСЌС€РёСЂРѕРІР°РЅРёСЏ Рё СЃРµСЃСЃРёР№
+  # Redis Р Т‘Р В»РЎРЏ Р С”РЎРЊРЎв‚¬Р С‘РЎР‚Р С•Р Р†Р В°Р Р…Р С‘РЎРЏ Р С‘ РЎРѓР ВµРЎРѓРЎРѓР С‘Р в„–
   redis:
     image: redis:7-alpine
     container_name: lavanda-redis
@@ -127,7 +127,7 @@ services:
       timeout: 3s
       retries: 3
 
-  # pgAdmin РґР»СЏ СѓРїСЂР°РІР»РµРЅРёСЏ Р±Р°Р·РѕР№ РґР°РЅРЅС‹С… (РѕРїС†РёРѕРЅР°Р»СЊРЅРѕ)
+  # pgAdmin Р Т‘Р В»РЎРЏ РЎС“Р С—РЎР‚Р В°Р Р†Р В»Р ВµР Р…Р С‘РЎРЏ Р В±Р В°Р В·Р С•Р в„– Р Т‘Р В°Р Р…Р Р…РЎвЂ№РЎвЂ¦ (Р С•Р С—РЎвЂ Р С‘Р С•Р Р…Р В°Р В»РЎРЉР Р…Р С•)
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: lavanda-pgadmin
@@ -147,7 +147,7 @@ services:
       postgres-init:
         condition: service_completed_successfully
 
-  # Forecast Service (РїСЂРѕРіРЅРѕР·РёСЂРѕРІР°РЅРёРµ СЃРїСЂРѕСЃР°)
+  # Forecast Service (Р С—РЎР‚Р С•Р С–Р Р…Р С•Р В·Р С‘РЎР‚Р С•Р Р†Р В°Р Р…Р С‘Р Вµ РЎРѓР С—РЎР‚Р С•РЎРѓР В°)
   forecast-service:
     build:
       context: ./forecast-service
@@ -168,11 +168,11 @@ services:
       inventory-service:
         condition: service_healthy
 
-  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+  # РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’
   #  JAVA MICROSERVICES
-  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+  # РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’
 
-  # Auth Service вЂ” Р°СѓС‚РµРЅС‚РёС„РёРєР°С†РёСЏ Рё Р°РІС‚РѕСЂРёР·Р°С†РёСЏ (JWT + Redis)
+  # Auth Service РІР‚вЂќ Р В°РЎС“РЎвЂљР ВµР Р…РЎвЂљР С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎРЏ Р С‘ Р В°Р Р†РЎвЂљР С•РЎР‚Р С‘Р В·Р В°РЎвЂ Р С‘РЎРЏ (JWT + Redis)
   auth-service:
     build:
       context: .
@@ -206,7 +206,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Order Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ Р·Р°РєР°Р·Р°РјРё
+  # Order Service РІР‚вЂќ РЎС“Р С—РЎР‚Р В°Р Р†Р В»Р ВµР Р…Р С‘Р Вµ Р В·Р В°Р С”Р В°Р В·Р В°Р СР С‘
   order-service:
     build:
       context: .
@@ -240,7 +240,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Inventory Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ РёРЅРІРµРЅС‚Р°СЂС‘Рј
+  # Inventory Service РІР‚вЂќ РЎС“Р С—РЎР‚Р В°Р Р†Р В»Р ВµР Р…Р С‘Р Вµ Р С‘Р Р…Р Р†Р ВµР Р…РЎвЂљР В°РЎР‚РЎвЂР С
   inventory-service:
     build:
       context: .
@@ -284,7 +284,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Employee Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ СЃРѕС‚СЂСѓРґРЅРёРєР°РјРё
+  # Employee Service РІР‚вЂќ РЎС“Р С—РЎР‚Р В°Р Р†Р В»Р ВµР Р…Р С‘Р Вµ РЎРѓР С•РЎвЂљРЎР‚РЎС“Р Т‘Р Р…Р С‘Р С”Р В°Р СР С‘
   employee-service:
     build:
       context: .
@@ -315,7 +315,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Finance Service — финансовый учёт
+  # Finance Service вЂ” С„РёРЅР°РЅСЃРѕРІС‹Р№ СѓС‡С‘С‚
   finance-service:
     build:
       context: .
@@ -350,7 +350,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Discount Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ СЃРєРёРґРєР°РјРё Рё РїСЂРѕРјРѕРєРѕРґР°РјРё
+  # Discount Service РІР‚вЂќ РЎС“Р С—РЎР‚Р В°Р Р†Р В»Р ВµР Р…Р С‘Р Вµ РЎРѓР С”Р С‘Р Т‘Р С”Р В°Р СР С‘ Р С‘ Р С—РЎР‚Р С•Р СР С•Р С”Р С•Р Т‘Р В°Р СР С‘
   discount-service:
     build:
       context: .
@@ -383,7 +383,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Notification Service вЂ” история и доставка уведомлений
+  # Notification Service РІР‚вЂќ РёСЃС‚РѕСЂРёСЏ Рё РґРѕСЃС‚Р°РІРєР° СѓРІРµРґРѕРјР»РµРЅРёР№
   notification-service:
     build:
       context: .
@@ -395,7 +395,6 @@ services:
       SPRING_DATASOURCE_USERNAME: lavanda_user
       SPRING_DATASOURCE_PASSWORD: lavanda_password
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: http://zipkin:9411/api/v2/spans
       MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
       SPRING_LIQUIBASE_ENABLED: "true"
     ports:
@@ -416,7 +415,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Bouquet Service вЂ” РєРѕРЅСЃС‚СЂСѓРєС‚РѕСЂ Р±СѓРєРµС‚РѕРІ
+  # Bouquet Service РІР‚вЂќ Р С”Р С•Р Р…РЎРѓРЎвЂљРЎР‚РЎС“Р С”РЎвЂљР С•РЎР‚ Р В±РЎС“Р С”Р ВµРЎвЂљР С•Р Р†
   bouquet-service:
     build:
       context: .
@@ -454,7 +453,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Procurement Service — управление поставщиками и закупками
+  # Procurement Service вЂ” СѓРїСЂР°РІР»РµРЅРёРµ РїРѕСЃС‚Р°РІС‰РёРєР°РјРё Рё Р·Р°РєСѓРїРєР°РјРё
   procurement-service:
     build:
       context: .
@@ -487,7 +486,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # API Gateway вЂ” РµРґРёРЅР°СЏ С‚РѕС‡РєР° РІС…РѕРґР° (JWT-РІР°Р»РёРґР°С†РёСЏ, Rate Limiting)
+  # API Gateway РІР‚вЂќ Р ВµР Т‘Р С‘Р Р…Р В°РЎРЏ РЎвЂљР С•РЎвЂЎР С”Р В° Р Р†РЎвЂ¦Р С•Р Т‘Р В° (JWT-Р Р†Р В°Р В»Р С‘Р Т‘Р В°РЎвЂ Р С‘РЎРЏ, Rate Limiting)
   gateway-service:
     build:
       context: .
@@ -535,9 +534,9 @@ services:
       retries: 3
       start_period: 40s
 
-  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+  # РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’
   #  FRONTEND (Next.js)
-  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+  # РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’
   frontend:
     build:
       context: ./front_lavanda
@@ -554,69 +553,12 @@ services:
     depends_on:
       gateway-service:
         condition: service_healthy
-
-  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
-  #  MONITORING (Prometheus + Grafana)
-  # в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
-
-
-  # Zipkin  распределенная трассировка микросервисов
-  zipkin:
-    image: openzipkin/zipkin:latest
-    container_name: lavanda-zipkin
-    restart: unless-stopped
-    ports:
-      - "9411:9411"
-    networks:
-      - lavanda-network
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:9411/health"]
-      interval: 15s
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/ || exit 1"]
+      interval: 30s
       timeout: 10s
       retries: 3
-
-  # Zipkin 
-  # Prometheus вЂ” СЃР±РѕСЂ РјРµС‚СЂРёРє СЃРѕ РІСЃРµС… РјРёРєСЂРѕСЃРµСЂРІРёСЃРѕРІ
-  prometheus:
-    image: prom/prometheus:v2.53.0
-    container_name: lavanda-prometheus
-    restart: unless-stopped
-    volumes:
-      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-      - '--storage.tsdb.retention.time=15d'
-      - '--web.enable-lifecycle'
-    ports:
-      - "9090:9090"
-    networks:
-      - lavanda-network
-    depends_on:
-      gateway-service:
-        condition: service_healthy
-
-  # Grafana вЂ” РІРёР·СѓР°Р»РёР·Р°С†РёСЏ РјРµС‚СЂРёРє Рё РґР°С€Р±РѕСЂРґС‹
-  grafana:
-    image: grafana/grafana:11.1.0
-    container_name: lavanda-grafana
-    restart: unless-stopped
-    environment:
-      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-lavanda123}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-    volumes:
-      - grafana_data:/var/lib/grafana
-      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
-      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-    ports:
-      - "3001:3000"
-    networks:
-      - lavanda-network
-    depends_on:
-      - prometheus
+      start_period: 30s
 
 volumes:
   postgres_data:
@@ -628,10 +570,6 @@ volumes:
   kafka_data:
     driver: local
   minio_data:
-    driver: local
-  prometheus_data:
-    driver: local
-  grafana_data:
     driver: local
 
 networks:

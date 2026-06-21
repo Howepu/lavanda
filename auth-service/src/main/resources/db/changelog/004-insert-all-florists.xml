@@ -6,6 +6,9 @@
                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
 
     <changeSet id="004-insert-all-florists" author="lavanda">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM users WHERE username = 'anna.smirnova'</sqlCheck>
+        </preConditions>
         <comment>Добавление отдельных аккаунтов для всех флористов</comment>
 
         <!-- Анна Смирнова (id=1 в employee-service) -->

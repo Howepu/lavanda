@@ -7,6 +7,7 @@
 
     <changeSet id="032-add-ingredients-to-25-roses" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="materials"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00015')
             </sqlCheck>

@@ -1,11 +1,11 @@
-# ── inventory-service (multi-stage) ────────────────────────────
+﻿# в”Ђв”Ђ inventory-service (multi-stage) в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 # Build: docker build -f inventory-service/Dockerfile -t lavanda/inventory-service .
-# Контекст: корень репозитория (там, где лежит родительский pom.xml).
-# ───────────────────────────────────────────────────────────────
+# РљРѕРЅС‚РµРєСЃС‚: РєРѕСЂРµРЅСЊ СЂРµРїРѕР·РёС‚РѕСЂРёСЏ (С‚Р°Рј, РіРґРµ Р»РµР¶РёС‚ СЂРѕРґРёС‚РµР»СЊСЃРєРёР№ pom.xml).
+# в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 FROM maven:3.9-eclipse-temurin-21 AS builder
 WORKDIR /build
 
-# 1. Копируем родительский и все модульные pom-ы для кэша зависимостей
+# 1. РљРѕРїРёСЂСѓРµРј СЂРѕРґРёС‚РµР»СЊСЃРєРёР№ Рё РІСЃРµ РјРѕРґСѓР»СЊРЅС‹Рµ pom-С‹ РґР»СЏ РєСЌС€Р° Р·Р°РІРёСЃРёРјРѕСЃС‚РµР№
 COPY pom.xml ./
 COPY auth-service/pom.xml auth-service/
 COPY bouquet-service/pom.xml bouquet-service/
@@ -16,14 +16,15 @@ COPY inventory-service/pom.xml inventory-service/
 COPY notification-service/pom.xml notification-service/
 COPY order-service/pom.xml order-service/
 
-# 2. Прогреваем зависимости (слой кэшируется, пока не меняются pom-ы)
-RUN mvn -pl inventory-service -am -B -q -DskipTests dependency:go-offline || true
+# 2. РџСЂРѕРіСЂРµРІР°РµРј Р·Р°РІРёСЃРёРјРѕСЃС‚Рё (СЃР»РѕР№ РєСЌС€РёСЂСѓРµС‚СЃСЏ, РїРѕРєР° РЅРµ РјРµРЅСЏСЋС‚СЃСЏ pom-С‹)
+RUN mvn install -N -B -q
+RUN mvn -f inventory-service/pom.xml -B -q -DskipTests dependency:go-offline || true
 
-# 3. Копируем исходники нужного модуля и собираем fat-jar
+# 3. РљРѕРїРёСЂСѓРµРј РёСЃС…РѕРґРЅРёРєРё РЅСѓР¶РЅРѕРіРѕ РјРѕРґСѓР»СЏ Рё СЃРѕР±РёСЂР°РµРј fat-jar
 COPY inventory-service/ inventory-service/
-RUN mvn -pl inventory-service -am -B -DskipTests clean package
+RUN mvn -f inventory-service/pom.xml -B -DskipTests clean package
 
-# ─── Runtime ───────────────────────────────────────────────────
+# в”Ђв”Ђв”Ђ Runtime в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 

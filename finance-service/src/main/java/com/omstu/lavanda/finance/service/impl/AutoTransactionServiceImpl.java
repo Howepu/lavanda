@@ -42,7 +42,7 @@ public class AutoTransactionServiceImpl implements AutoTransactionService {
         }
 
         Optional<Transaction> existing = transactionRepository.findByReferenceIdAndReferenceType(
-            String.valueOf(orderEvent.getOrderId()), "ORDER");
+            String.valueOf(orderEvent.getOrderId()), "ORDER").stream().findFirst();
         
         if (existing.isPresent()) {
             log.info("Transaction already exists for order: {}", orderEvent.getOrderId());
@@ -97,7 +97,7 @@ public class AutoTransactionServiceImpl implements AutoTransactionService {
         }
 
         Optional<Transaction> existing = transactionRepository.findByReferenceIdAndReferenceType(
-            String.valueOf(procurementEvent.getProcurementId()), "PROCUREMENT");
+            String.valueOf(procurementEvent.getProcurementId()), "PROCUREMENT").stream().findFirst();
         
         if (existing.isPresent()) {
             log.info("Transaction already exists for procurement: {}", procurementEvent.getProcurementId());
@@ -157,7 +157,7 @@ public class AutoTransactionServiceImpl implements AutoTransactionService {
         }
 
         Optional<Transaction> existing = transactionRepository.findByReferenceIdAndReferenceType(
-            String.valueOf(writeOffEvent.getWriteOffId()), "WRITE_OFF");
+            String.valueOf(writeOffEvent.getWriteOffId()), "WRITE_OFF").stream().findFirst();
         
         if (existing.isPresent()) {
             log.info("Transaction already exists for write-off: {}", writeOffEvent.getWriteOffId());

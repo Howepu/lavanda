@@ -6,11 +6,13 @@
     <modelVersion>4.0.0</modelVersion>
     
     <parent>
-        <groupId>com.omstu.lavanda</groupId>
+        <groupId>com.omstu</groupId>
         <artifactId>lavanda</artifactId>
         <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
     </parent>
     
+    <groupId>com.omstu.lavanda</groupId>
     <artifactId>procurement-service</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>procurement-service</name>
@@ -18,6 +20,11 @@
     
     <properties>
         <java.version>21</java.version>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
+        <jjwt.version>0.12.6</jjwt.version>
+        <springdoc.version>2.2.0</springdoc.version>
+        <mapstruct.version>1.5.5.Final</mapstruct.version>
     </properties>
     
     <dependencies>

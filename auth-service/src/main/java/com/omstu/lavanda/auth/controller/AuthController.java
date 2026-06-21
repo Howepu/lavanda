@@ -1,6 +1,7 @@
 package com.omstu.lavanda.auth.controller;
 
 import com.omstu.lavanda.auth.dto.*;
+import com.omstu.lavanda.auth.dto.UpdateUserRequest;
 import com.omstu.lavanda.auth.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -72,5 +73,20 @@ public class AuthController {
     @Operation(summary = "Список пользователей", description = "Только для ADMIN — список всех пользователей системы")
     public ResponseEntity<List<AuthResponse.UserDto>> getAllUsers() {
         return ResponseEntity.ok(authService.getAllUsers());
+    }
+
+    @PutMapping("/users/{id}")
+    @Operation(summary = "Обновление пользователя", description = "Только для ADMIN — изменение данных пользователя")
+    public ResponseEntity<AuthResponse.UserDto> updateUser(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateUserRequest request) {
+        return ResponseEntity.ok(authService.updateUser(id, request));
+    }
+
+    @DeleteMapping("/users/{id}")
+    @Operation(summary = "Удаление пользователя", description = "Только для ADMIN — удаление пользователя из системы")
+    public ResponseEntity<Map<String, String>> deleteUser(@PathVariable Long id) {
+        authService.deleteUser(id);
+        return ResponseEntity.ok(Map.of("message", "Пользователь удалён"));
     }
 }

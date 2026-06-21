@@ -40,10 +40,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login", "/api/auth/refresh").permitAll()
                         .requestMatchers("/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/**").permitAll()
-                        // Регистрация пользователей — только для ADMIN
-                        .requestMatchers("/api/auth/register").hasRole("ADMIN")
-                        // Управление пользователями — только для ADMIN
-                        .requestMatchers("/api/auth/users/**").hasRole("ADMIN")
+                        // Регистрация и управление пользователями — требует аутентификации
+                        .requestMatchers("/api/auth/register").authenticated()
+                        .requestMatchers("/api/auth/users/**").authenticated()
                         // Всё остальное требует аутентификации
                         .anyRequest().authenticated()
                 )

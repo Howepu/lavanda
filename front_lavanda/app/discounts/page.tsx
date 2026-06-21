@@ -42,54 +42,6 @@ const TYPE_LABELS: Record<DiscountType, string> = {
   'FIXED_AMOUNT': 'Фиксированная',
 }
 
-// Fallback mock data when API is not available
-const MOCK_DISCOUNTS: DiscountDto[] = [
-  {
-    id: 1,
-    name: "Весенняя распродажа",
-    discountType: "PERCENTAGE",
-    discountValue: 25,
-    promoCode: "SPRING25",
-    startDate: "2024-03-01",
-    endDate: "2024-03-31",
-    status: "ACTIVE",
-    usageCount: 156,
-    usageLimit: 500,
-    description: "Скидка на все товары",
-    createdAt: "2024-03-01T00:00:00",
-    updatedAt: "2024-03-01T00:00:00",
-  },
-  {
-    id: 2,
-    name: "Скидка для VIP клиентов",
-    discountType: "PERCENTAGE",
-    discountValue: 15,
-    promoCode: "VIP15",
-    startDate: "2024-01-01",
-    endDate: "2024-12-31",
-    status: "ACTIVE",
-    usageCount: 89,
-    description: "Премиум букеты",
-    createdAt: "2024-01-01T00:00:00",
-    updatedAt: "2024-01-01T00:00:00",
-  },
-  {
-    id: 3,
-    name: "Фиксированная скидка",
-    discountType: "FIXED_AMOUNT",
-    discountValue: 500,
-    promoCode: "SAVE500",
-    startDate: "2024-02-15",
-    endDate: "2024-04-15",
-    status: "INACTIVE",
-    usageCount: 23,
-    usageLimit: 100,
-    description: "Композиции",
-    createdAt: "2024-02-15T00:00:00",
-    updatedAt: "2024-02-15T00:00:00",
-  },
-]
-
 export default function DiscountsPage() {
   const [selectedDiscount, setSelectedDiscount] = useState<DiscountDto | null>(null)
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
@@ -124,9 +76,9 @@ export default function DiscountsPage() {
   const { data: discountsData, loading: discountsLoading, error: discountsError, refetch: refetchDiscounts } = useDiscounts({ page, size: 20 })
   const { createDiscount, updateDiscount, activateDiscount, deactivateDiscount, deleteDiscount, loading: mutationLoading } = useDiscountMutations()
 
-  // Use API data if available, otherwise fallback to mock data
-  const discounts = discountsError ? MOCK_DISCOUNTS : (discountsData?.content || MOCK_DISCOUNTS)
-  const useMockData = !!discountsError || !discountsData
+  // Backend may return a plain array OR a Spring Page object { content: [], ... }
+  const discountsList = Array.isArray(discountsData) ? discountsData : discountsData?.content
+  const discounts = discountsList || []
 
   const activeDiscounts = discounts.filter(d => d.status === 'ACTIVE')
   const scheduledDiscounts = discounts.filter(d => d.status === 'SCHEDULED')
@@ -372,16 +324,15 @@ export default function DiscountsPage() {
       </div>
 
       <Tabs defaultValue="active" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="active">Активные скидки ({activeDiscounts.length})</TabsTrigger>
-          <TabsTrigger value="scheduled">Запланированные ({scheduledDiscounts.length})</TabsTrigger>
-          <TabsTrigger value="expired">Завершенные ({expiredDiscounts.length})</TabsTrigger>
+        <TabsList className="grid w-full h-auto grid-cols-1 sm:grid-cols-3 gap-1">
+          <TabsTrigger value="active" className="justify-center whitespace-nowrap px-3 py-2 text-sm">Активные скидки ({activeDiscounts.length})</TabsTrigger>
+          <TabsTrigger value="scheduled" className="justify-center whitespace-nowrap px-3 py-2 text-sm">Запланированные ({scheduledDiscounts.length})</TabsTrigger>
+          <TabsTrigger value="expired" className="justify-center whitespace-nowrap px-3 py-2 text-sm">Завершенные ({expiredDiscounts.length})</TabsTrigger>
         </TabsList>
 
-        {/* Индикатор использования mock data */}
-        {useMockData && (
+        {discountsError && (
           <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3 flex items-center justify-between">
-            <span className="text-yellow-800 text-sm">⚠️ API недоступен. Отображаются демо-данные.</span>
+            <span className="text-yellow-800 text-sm">⚠️ Не удалось загрузить скидки. Проверьте подключение к серверу.</span>
             <Button variant="outline" size="sm" onClick={() => refetchDiscounts()}>
               <RefreshCw className="w-4 h-4 mr-2" />
               Повторить
@@ -442,8 +393,14 @@ export default function DiscountsPage() {
                   <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                   <span className="ml-2 text-muted-foreground">Загрузка скидок...</span>
                 </div>
+              ) : activeDiscounts.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+                  <Percent className="h-10 w-10 mb-3 text-muted" />
+                  <p>Скидки не найдены</p>
+                  <p className="text-sm">Создайте первую скидку или проверьте ответ API.</p>
+                </div>
               ) : (
-              <Table>
+              <Table className="min-w-[680px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Название</TableHead>
@@ -518,7 +475,7 @@ export default function DiscountsPage() {
               {scheduledDiscounts.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">Нет запланированных скидок</div>
               ) : (
-                <Table>
+                <Table className="min-w-[520px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Название</TableHead>
@@ -557,7 +514,7 @@ export default function DiscountsPage() {
               {expiredDiscounts.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">Нет завершенных скидок</div>
               ) : (
-                <Table>
+                <Table className="min-w-[460px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Название</TableHead>

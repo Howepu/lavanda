@@ -151,11 +151,13 @@ export default function FinancePage() {
 
   // Compute financial metrics from real data
   const finance = useMemo(() => {
+    const EXCLUDED = new Set(["CANCELLED", "RETURNED"])
     const completed = allOrders.filter(o => o.status === "DELIVERED")
     const cancelled = allOrders.filter(o => o.status === "CANCELLED")
-    const totalRevenue = completed.reduce((sum, o) => sum + o.finalAmount, 0)
+    const revenueOrders = allOrders.filter(o => !EXCLUDED.has(o.status))
+    const totalRevenue = revenueOrders.reduce((sum, o) => sum + o.finalAmount, 0)
     const totalOrders = allOrders.length
-    const avgCheck = completed.length > 0 ? Math.round(totalRevenue / completed.length) : 0
+    const avgCheck = revenueOrders.length > 0 ? Math.round(totalRevenue / revenueOrders.length) : 0
 
     // Group by month for chart
     const monthNames = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"]
@@ -276,6 +278,34 @@ export default function FinancePage() {
   const incomeCategories = categories.filter(c => c.categoryType === "INCOME")
   const expenseCategories = categories.filter(c => c.categoryType === "EXPENSE")
 
+  const pnlData = useMemo(() => {
+    const rev = pnlReport?.revenue ?? finance.totalRevenue
+    const cogs = pnlReport
+      ? Math.max(0, pnlReport.revenue - pnlReport.operatingProfit)
+      : Math.round(finance.totalRevenue * 0.58)
+    const grossProfit = rev - cogs
+    const opEx = pnlReport
+      ? Math.max(0, pnlReport.operatingProfit - pnlReport.netProfit)
+      : Math.round(finance.totalRevenue * 0.15)
+    const netProfit = pnlReport?.netProfit ?? (grossProfit - opEx)
+    const netMargin = rev > 0 ? Math.round((netProfit / rev) * 100) : 0
+    const grossMargin = rev > 0 ? Math.round((grossProfit / rev) * 100) : 0
+    return { rev, cogs, grossProfit, opEx, netProfit, netMargin, grossMargin, isFallback: !pnlReport }
+  }, [pnlReport, finance.totalRevenue])
+
+  const taxCalc = useMemo(() => {
+    const rev = pnlData.rev
+    const usn6 = (financeStats?.pendingTaxes && financeStats.pendingTaxes > 0)
+      ? financeStats.pendingTaxes
+      : Math.round(rev * 0.06)
+    const usn15 = Math.round(Math.max(0, pnlData.netProfit) * 0.15)
+    return {
+      rev, usn6, usn15,
+      paidTaxes: financeStats?.paidTaxes || 0,
+      isFallback: !financeStats || (financeStats.paidTaxes === 0 && financeStats.pendingTaxes === 0),
+    }
+  }, [pnlData, financeStats])
+
   return (
     <ProtectedRoute allowedRoles={["ADMIN"]}>
       <div className="flex min-h-screen bg-background">
@@ -343,7 +373,7 @@ export default function FinancePage() {
 
               <TabsContent value="overview" className="mt-6 space-y-6">
                 {/* Финансовая статистика из finance-service */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                       <CardTitle className="text-sm font-medium">Доходы (месяц)</CardTitle>
@@ -490,7 +520,7 @@ export default function FinancePage() {
                 ) : (
                   <div className="rounded-md border">
                     <div className="overflow-x-auto">
-                      <table className="w-full">
+                      <table className="w-full min-w-[480px]">
                         <thead>
                           <tr className="border-b bg-muted/50">
                             <th className="h-12 px-4 text-left align-middle font-medium">Тип</th>
@@ -544,10 +574,8 @@ export default function FinancePage() {
                   <CardContent>
                     {financeLoading ? (
                       <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin" /></div>
-                    ) : transactions.length === 0 ? (
-                      <p className="text-muted-foreground text-center py-8">Нет операций за выбранный период</p>
-                    ) : (
-                      <Table>
+                    ) : transactions.length > 0 ? (
+                      <Table className="min-w-[480px]">
                         <TableHeader>
                           <TableRow>
                             <TableHead>Тип</TableHead>
@@ -575,97 +603,181 @@ export default function FinancePage() {
                           ))}
                         </TableBody>
                       </Table>
+                    ) : finance.recentTx.length > 0 ? (
+                      <>
+                        <p className="text-xs text-muted-foreground mb-3 flex items-center gap-1.5">
+                          <span className="inline-block h-2 w-2 rounded-full bg-yellow-400" />
+                          Источник: заказы (finance-service недоступен)
+                        </p>
+                        <Table className="min-w-[480px]">
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Тип</TableHead>
+                              <TableHead>Описание</TableHead>
+                              <TableHead>Статус</TableHead>
+                              <TableHead>Сумма</TableHead>
+                              <TableHead>Дата</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {finance.recentTx.map((tx) => (
+                              <TableRow key={tx.id}>
+                                <TableCell>
+                                  <Badge className={tx.amount >= 0 ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}>
+                                    {tx.type}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="max-w-xs truncate">{tx.description}</TableCell>
+                                <TableCell><Badge variant="outline" className="text-xs">{tx.status}</Badge></TableCell>
+                                <TableCell className={tx.amount >= 0 ? "font-medium text-green-600" : "font-medium text-red-600"}>
+                                  {tx.amount >= 0 ? "+" : ""}{formatCurrency(tx.amount)}
+                                </TableCell>
+                                <TableCell className="text-muted-foreground text-sm">{tx.date}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground text-center py-8">Нет операций за выбранный период</p>
                     )}
                   </CardContent>
                 </Card>
               </TabsContent>
 
               <TabsContent value="pnl" className="mt-6 space-y-6">
-                {pnlReport ? (
-                  <>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <Card>
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm font-medium">Выручка</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="text-2xl font-bold text-green-600">{formatCurrency(pnlReport.revenue)}</div>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm font-medium">Операционная прибыль</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="text-2xl font-bold text-blue-600">{formatCurrency(pnlReport.operatingProfit)}</div>
-                          <p className="text-xs text-muted-foreground">Маржа: {pnlReport.operatingProfitMargin}%</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm font-medium">Чистая прибыль</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="text-2xl font-bold text-primary">{formatCurrency(pnlReport.netProfit)}</div>
-                          <p className="text-xs text-muted-foreground">Маржа: {pnlReport.netProfitMargin}%</p>
-                        </CardContent>
-                      </Card>
-                    </div>
-                    {pnlReport.expenseBreakdown && Object.keys(pnlReport.expenseBreakdown).length > 0 && (
-                      <Card>
-                        <CardHeader>
-                          <CardTitle>Структура расходов</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="space-y-2">
-                            {Object.entries(pnlReport.expenseBreakdown).map(([name, value]) => (
-                              <div key={name} className="flex justify-between items-center py-2 border-b last:border-0">
-                                <span>{name}</span>
-                                <span className="font-medium">{formatCurrency(value)}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </CardContent>
-                      </Card>
-                    )}
-                  </>
-                ) : (
+                {pnlData.isFallback && (
+                  <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <span className="inline-block h-2 w-2 rounded-full bg-yellow-400" />
+                    Расчёт на основе заказов — расходы оценочные (finance-service недоступен)
+                  </p>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">
-                      <PieChartIcon className="h-12 w-12 mx-auto mb-4" />
-                      <p>Загрузите P&L отчёт для отображения данных</p>
+                    <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Выручка</CardTitle></CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-green-600">{formatCurrency(pnlData.rev)}</div>
+                      <p className="text-xs text-muted-foreground">{finance.completedCount} выполненных заказов</p>
                     </CardContent>
                   </Card>
-                )}
+                  <Card>
+                    <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Валовая прибыль</CardTitle></CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-blue-600">{formatCurrency(pnlData.grossProfit)}</div>
+                      <p className="text-xs text-muted-foreground">Маржа: {pnlData.grossMargin}%</p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Чистая прибыль</CardTitle></CardHeader>
+                    <CardContent>
+                      <div className={`text-2xl font-bold ${pnlData.netProfit >= 0 ? "text-primary" : "text-red-600"}`}>{formatCurrency(pnlData.netProfit)}</div>
+                      <p className="text-xs text-muted-foreground">Маржа: {pnlData.netMargin}%</p>
+                    </CardContent>
+                  </Card>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Card>
+                    <CardHeader><CardTitle className="text-base">Отчёт о прибылях и убытках</CardTitle></CardHeader>
+                    <CardContent>
+                      {([
+                        { label: "Выручка от продаж", value: pnlData.rev, color: "text-green-600", bold: false },
+                        { label: "Себестоимость (COGS)", value: -pnlData.cogs, color: "text-red-600", bold: false },
+                        { label: "Валовая прибыль", value: pnlData.grossProfit, color: "text-blue-600", bold: true },
+                        { label: "Операционные расходы", value: -pnlData.opEx, color: "text-red-600", bold: false },
+                        { label: "Чистая прибыль", value: pnlData.netProfit, color: pnlData.netProfit >= 0 ? "text-primary" : "text-red-600", bold: true },
+                      ] as { label: string; value: number; color: string; bold: boolean }[]).map(({ label, value, color, bold }) => (
+                        <div key={label} className={`flex justify-between items-center py-2.5 border-b last:border-0 ${bold ? "font-semibold" : ""}`}>
+                          <span className={bold ? "" : "text-muted-foreground text-sm"}>{label}</span>
+                          <span className={color}>{value >= 0 ? "+" : ""}{formatCurrency(value)}</span>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader><CardTitle className="text-base">Структура выручки по товарам</CardTitle></CardHeader>
+                    <CardContent>
+                      {finance.revenueByProduct.length > 0 ? (
+                        <div className="space-y-3">
+                          {finance.revenueByProduct.map(({ name, value }) => (
+                            <div key={name} className="space-y-1">
+                              <div className="flex justify-between text-sm">
+                                <span className="truncate max-w-[180px]">{name}</span>
+                                <span className="font-medium">{formatCurrency(value)}</span>
+                              </div>
+                              <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                                <div className="h-full rounded-full bg-primary" style={{ width: `${pnlData.rev > 0 ? Math.round(value / pnlData.rev * 100) : 0}%` }} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-muted-foreground text-sm py-4 text-center">Нет данных о товарах</p>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
               </TabsContent>
 
               <TabsContent value="taxes" className="mt-6 space-y-6">
+                {taxCalc.isFallback && (
+                  <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <span className="inline-block h-2 w-2 rounded-full bg-yellow-400" />
+                    Расчётные данные на основе выручки (finance-service недоступен)
+                  </p>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <Card className="border-green-200 bg-green-50/50">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-medium text-green-800">Оплачено налогов</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-green-600">{formatCurrency(taxCalc.paidTaxes)}</div>
+                      <p className="text-xs text-green-700 mt-1">{taxCalc.paidTaxes > 0 ? "из finance-service" : "нет данных"}</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="border-red-200 bg-red-50/50">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-medium text-red-800">УСН «Доходы» 6%</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-red-600">{formatCurrency(taxCalc.usn6)}</div>
+                      <p className="text-xs text-red-700 mt-1">6% от выручки {formatCurrency(taxCalc.rev)}</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="border-orange-200 bg-orange-50/50">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-medium text-orange-800">УСН «Доходы−Расходы» 15%</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-orange-600">{formatCurrency(taxCalc.usn15)}</div>
+                      <p className="text-xs text-orange-700 mt-1">15% от прибыли {formatCurrency(pnlData.netProfit)}</p>
+                    </CardContent>
+                  </Card>
+                </div>
                 <Card>
                   <CardHeader>
-                    <CardTitle>Налоговый учёт</CardTitle>
-                    <CardDescription>Налоговые обязательства и платежи</CardDescription>
+                    <CardTitle className="text-base">Налоговая нагрузка за период</CardTitle>
+                    <CardDescription>Расчёт по упрощённой системе налогообложения (УСН)</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <Card className="border-green-200 bg-green-50/50">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm font-medium text-green-800">Оплачено налогов</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="text-2xl font-bold text-green-600">{formatCurrency(financeStats?.paidTaxes || 0)}</div>
-                        </CardContent>
-                      </Card>
-                      <Card className="border-yellow-200 bg-yellow-50/50">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm font-medium text-yellow-800">К уплате</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="text-2xl font-bold text-yellow-600">{formatCurrency(financeStats?.pendingTaxes || 0)}</div>
-                        </CardContent>
-                      </Card>
-                    </div>
-                    <p className="text-sm text-muted-foreground mt-4">
-                      Налоговый учёт реализован через finance-service API. Подробные налоговые декларации формируются автоматически на основе финансовых операций.
+                    {([
+                      { label: "Выручка за период", note: "база для расчёта", value: taxCalc.rev },
+                      { label: "УСН «Доходы» (6%)", note: "стандартный режим для малого бизнеса", value: -taxCalc.usn6 },
+                      { label: "УСН «Доходы−Расходы» (15%)", note: "выгоден при расходах >60% выручки", value: -taxCalc.usn15 },
+                      { label: "Страховые взносы ИП (фикс. 2024)", note: "не зависит от выручки", value: -49500 },
+                    ] as { label: string; note: string; value: number }[]).map(({ label, note, value }) => (
+                      <div key={label} className="flex justify-between items-start py-2.5 border-b last:border-0 gap-4">
+                        <div className="min-w-0">
+                          <p className="text-sm">{label}</p>
+                          <p className="text-xs text-muted-foreground">{note}</p>
+                        </div>
+                        <span className={`font-medium shrink-0 ${value < 0 ? "text-red-600" : "text-green-600"}`}>
+                          {value >= 0 ? "+" : ""}{formatCurrency(value)}
+                        </span>
+                      </div>
+                    ))}
+                    <p className="text-xs text-muted-foreground mt-4 pt-3 border-t">
+                      * Расчёт носит ознакомительный характер. Точные суммы определяются на основании реальных транзакций через finance-service.
                     </p>
                   </CardContent>
                 </Card>

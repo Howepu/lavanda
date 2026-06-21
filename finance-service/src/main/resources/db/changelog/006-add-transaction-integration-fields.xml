@@ -78,7 +78,7 @@
         <insert tableName="categories">
             <column name="code" value="SALES"/>
             <column name="name" value="Продажа букетов и товаров"/>
-            <column name="type" value="INCOME"/>
+            <column name="category_type" value="INCOME"/>
             <column name="description" value="Автоматически создаваемые транзакции от продаж заказов"/>
             <column name="is_active" value="true"/>
             <column name="created_at" value="now()"/>
@@ -88,7 +88,7 @@
         <insert tableName="categories">
             <column name="code" value="PROCUREMENT"/>
             <column name="name" value="Закупка сырья и товаров"/>
-            <column name="type" value="EXPENSE"/>
+            <column name="category_type" value="EXPENSE"/>
             <column name="description" value="Автоматически создаваемые транзакции от закупок у поставщиков"/>
             <column name="is_active" value="true"/>
             <column name="created_at" value="now()"/>
@@ -98,7 +98,7 @@
         <insert tableName="categories">
             <column name="code" value="WRITE_OFF"/>
             <column name="name" value="Списание товара"/>
-            <column name="type" value="EXPENSE"/>
+            <column name="category_type" value="EXPENSE"/>
             <column name="description" value="Автоматически создаваемые транзакции от списания испорченного товара"/>
             <column name="is_active" value="true"/>
             <column name="created_at" value="now()"/>
@@ -108,7 +108,7 @@
         <insert tableName="categories">
             <column name="code" value="DELIVERY"/>
             <column name="name" value="Доставка от поставщика"/>
-            <column name="type" value="EXPENSE"/>
+            <column name="category_type" value="EXPENSE"/>
             <column name="description" value="Транспортные расходы при закупках"/>
             <column name="is_active" value="true"/>
             <column name="created_at" value="now()"/>
@@ -118,7 +118,7 @@
         <insert tableName="categories">
             <column name="code" value="DISCOUNTS"/>
             <column name="name" value="Скидки и акции"/>
-            <column name="type" value="EXPENSE"/>
+            <column name="category_type" value="EXPENSE"/>
             <column name="description" value="Учёт предоставленных клиентам скидок"/>
             <column name="is_active" value="true"/>
             <column name="created_at" value="now()"/>

@@ -13,6 +13,14 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [{ key: 'cf-access-bypass', value: '1' }],
+      },
+    ]
+  },
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -20,23 +28,22 @@ const nextConfig = {
     unoptimized: true,
   },
   async rewrites() {
-    return [
-      // ═══ WebSocket → Order Service (STOMP over SockJS) ═══
-      {
-        source: '/ws/:path*',
-        destination: `${GATEWAY_URL}/ws/:path*`,
-      },
-      // ═══ Auth Service → напрямую (минуя Gateway) ═══
-      {
-        source: '/api/auth/:path*',
-        destination: `${AUTH_SERVICE_URL}/api/auth/:path*`,
-      },
-      // ═══ Все остальные API-запросы → API Gateway (порт 8080) ═══
-      {
-        source: '/api/:path*',
-        destination: `${GATEWAY_URL}/api/:path*`,
-      },
-    ]
+    // В mock-режиме (Vercel) rewrites не нужны — все запросы обрабатывает
+    // catch-all роут /app/api/[...path]/route.ts.
+    // В обычном режиме используем beforeFiles, чтобы обойти catch-all API-роут.
+    if (process.env.MOCK_MODE === 'true') {
+      return { beforeFiles: [], afterFiles: [{ source: '/ws/:path*', destination: `${GATEWAY_URL}/ws/:path*` }], fallback: [] }
+    }
+    return {
+      beforeFiles: [
+        { source: '/api/auth/:path*', destination: `${AUTH_SERVICE_URL}/api/auth/:path*` },
+        { source: '/api/:path*', destination: `${GATEWAY_URL}/api/:path*` },
+      ],
+      afterFiles: [
+        { source: '/ws/:path*', destination: `${GATEWAY_URL}/ws/:path*` },
+      ],
+      fallback: [],
+    }
   },
 }
 

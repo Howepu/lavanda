@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 <databaseChangeLog
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -12,6 +12,7 @@
 
     <changeSet id="033-fill-ingredients-bq00010-iskra" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="products"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00010')
             </sqlCheck>
@@ -49,6 +50,7 @@
 
     <changeSet id="033-fill-ingredients-bq00011-niva" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="products"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00011')
             </sqlCheck>
@@ -94,6 +96,7 @@
 
     <changeSet id="033-fill-ingredients-bq00012-sirenevyy-tuman" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="products"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00012')
             </sqlCheck>
@@ -139,6 +142,7 @@
 
     <changeSet id="033-fill-ingredients-bq00013-monokhrom" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="products"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00013')
             </sqlCheck>
@@ -184,6 +188,7 @@
 
     <changeSet id="033-fill-ingredients-bq00014-korall" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="products"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00014')
             </sqlCheck>
@@ -229,6 +234,7 @@
 
     <changeSet id="033-fill-ingredients-bq00016-8march" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="products"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00016')
             </sqlCheck>
@@ -274,6 +280,7 @@
 
     <changeSet id="033-fill-ingredients-bq00017-vesenniy-sad" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="products"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00017')
             </sqlCheck>
@@ -319,6 +326,7 @@
 
     <changeSet id="033-fill-ingredients-bq00018-grand-blansh" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="products"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00018')
             </sqlCheck>
@@ -364,6 +372,7 @@
 
     <changeSet id="033-fill-ingredients-bq00019-barkhat" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="products"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00019')
             </sqlCheck>
@@ -401,6 +410,7 @@
 
     <changeSet id="033-fill-ingredients-bq00020-romantika" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="products"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00020')
             </sqlCheck>
@@ -446,6 +456,7 @@
 
     <changeSet id="033-fill-ingredients-bq00021-osenniy-listopad" author="lavanda">
         <preConditions onFail="MARK_RAN">
+            <tableExists tableName="products"/>
             <sqlCheck expectedResult="0">
                 SELECT COUNT(*) FROM bouquet_ingredients WHERE bouquet_template_id = (SELECT id FROM bouquet_templates WHERE article_number = 'BQ-00021')
             </sqlCheck>

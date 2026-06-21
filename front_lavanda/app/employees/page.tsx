@@ -72,75 +72,6 @@ const VACATION_STATUS_LABELS: Record<VacationStatus, string> = {
   'CANCELLED': 'Отменён',
 }
 
-// Fallback mock data when API is not available
-const MOCK_EMPLOYEES: EmployeeDto[] = [
-  {
-    id: 1,
-    fullName: "Анна Смирнова",
-    position: "Флорист",
-    department: "PRODUCTION",
-    email: "anna.smirnova@company.com",
-    phone: "+7 (999) 111-22-33",
-    status: "ACTIVE",
-    hireDate: "2023-03-15",
-    salary: 45000,
-    createdAt: "2023-03-15T00:00:00",
-    updatedAt: "2023-03-15T00:00:00",
-  },
-  {
-    id: 2,
-    fullName: "Михаил Петров",
-    position: "Курьер",
-    department: "DELIVERY",
-    email: "mikhail.petrov@company.com",
-    phone: "+7 (999) 222-33-44",
-    status: "ACTIVE",
-    hireDate: "2023-06-01",
-    salary: 35000,
-    createdAt: "2023-06-01T00:00:00",
-    updatedAt: "2023-06-01T00:00:00",
-  },
-  {
-    id: 3,
-    fullName: "Елена Козлова",
-    position: "Менеджер по продажам",
-    department: "SALES",
-    email: "elena.kozlova@company.com",
-    phone: "+7 (999) 333-44-55",
-    status: "ACTIVE",
-    hireDate: "2022-11-10",
-    salary: 55000,
-    createdAt: "2022-11-10T00:00:00",
-    updatedAt: "2022-11-10T00:00:00",
-  },
-  {
-    id: 4,
-    fullName: "Дмитрий Волков",
-    position: "Администратор",
-    department: "MANAGEMENT",
-    email: "dmitry.volkov@company.com",
-    phone: "+7 (999) 444-55-66",
-    status: "ACTIVE",
-    hireDate: "2022-01-20",
-    salary: 65000,
-    createdAt: "2022-01-20T00:00:00",
-    updatedAt: "2022-01-20T00:00:00",
-  },
-  {
-    id: 5,
-    fullName: "Ольга Морозова",
-    position: "Бухгалтер",
-    department: "FINANCE",
-    email: "olga.morozova@company.com",
-    phone: "+7 (999) 555-66-77",
-    status: "ON_VACATION",
-    hireDate: "2023-08-05",
-    salary: 50000,
-    createdAt: "2023-08-05T00:00:00",
-    updatedAt: "2023-08-05T00:00:00",
-  },
-]
-
 export default function EmployeesPage() {
   const [isAddEmployeeOpen, setIsAddEmployeeOpen] = useState(false)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
@@ -161,6 +92,7 @@ export default function EmployeesPage() {
     phone: "",
     hireDate: "",
     salary: 0,
+    // Учётные записи создаются отдельно в разделе "Учётки"
   })
 
   const { toast } = useToast()
@@ -202,9 +134,20 @@ export default function EmployeesPage() {
     reason: "",
   })
 
-  // Use API data if available, otherwise fallback to mock data
-  const employees = employeesError ? MOCK_EMPLOYEES : (employeesData?.content || MOCK_EMPLOYEES)
-  const useMockData = !!employeesError || !employeesData
+  // Backend may return a plain array OR a Spring Page object { content: [], ... }
+  const employeesList = Array.isArray(employeesData) ? employeesData : employeesData?.content
+  const employees = employeesList || []
+  const filteredEmployees = employees.filter(emp => {
+    if (searchQuery && !emp.fullName.toLowerCase().includes(searchQuery.toLowerCase()) && !emp.position.toLowerCase().includes(searchQuery.toLowerCase())) return false
+    if (filterDept !== "all" && emp.department.toLowerCase() !== filterDept) return false
+    if (filterStatus !== "all") {
+      const statusMap: Record<string, string> = { active: "ACTIVE", vacation: "ON_VACATION", inactive: "INACTIVE" }
+      if (emp.status !== statusMap[filterStatus]) return false
+    }
+    if (filterSalaryFrom && (emp.salary || 0) < Number(filterSalaryFrom)) return false
+    if (filterSalaryTo && (emp.salary || 0) > Number(filterSalaryTo)) return false
+    return true
+  })
 
   const getStatusColor = (status: EmployeeStatus) => {
     switch (status) {
@@ -246,6 +189,14 @@ export default function EmployeesPage() {
   }
 
   const handleCreateEmployee = async () => {
+    if (!newEmployeeData.fullName.trim()) {
+      toast({ title: "Ошибка", description: "Введите полное имя", variant: "destructive" })
+      return
+    }
+    if (!newEmployeeData.position.trim()) {
+      toast({ title: "Ошибка", description: "Введите должность", variant: "destructive" })
+      return
+    }
     let result: EmployeeDto | null
 
     if (selectedEmployee) {
@@ -254,8 +205,8 @@ export default function EmployeesPage() {
         fullName: newEmployeeData.fullName,
         position: newEmployeeData.position,
         department: newEmployeeData.department,
-        email: newEmployeeData.email,
-        phone: newEmployeeData.phone,
+        email: newEmployeeData.email || undefined,
+        phone: newEmployeeData.phone || undefined,
         salary: newEmployeeData.salary || undefined,
       }
       result = await updateEmployee(selectedEmployee.id, updateRequest)
@@ -265,8 +216,8 @@ export default function EmployeesPage() {
         fullName: newEmployeeData.fullName,
         position: newEmployeeData.position,
         department: newEmployeeData.department,
-        email: newEmployeeData.email,
-        phone: newEmployeeData.phone,
+        email: newEmployeeData.email || undefined,
+        phone: newEmployeeData.phone || undefined,
         hireDate: newEmployeeData.hireDate,
         salary: newEmployeeData.salary || undefined,
       }
@@ -285,6 +236,7 @@ export default function EmployeesPage() {
         phone: "",
         hireDate: "",
         salary: 0,
+        // Учётные записи создаются отдельно в разделе "Учётки"
       })
       refetchEmployees()
     } else {
@@ -302,6 +254,9 @@ export default function EmployeesPage() {
       phone: "",
       hireDate: "",
       salary: 0,
+      username: "",
+      password: "",
+      role: "FLORIST",
     })
     setIsAddEmployeeOpen(true)
   }
@@ -511,30 +466,30 @@ export default function EmployeesPage() {
 
             {/* Tabs Navigation */}
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full grid-cols-4 lg:w-[600px]">
-                <TabsTrigger value="employees">
-                  <Users className="w-4 h-4 mr-2" />
+              <TabsList className="grid w-full h-auto grid-cols-2 sm:grid-cols-4 gap-1">
+                <TabsTrigger value="employees" className="justify-center whitespace-nowrap px-3 py-2 text-sm">
+                  <Users className="w-4 h-4 mr-2 hidden sm:inline" />
                   Сотрудники
                 </TabsTrigger>
-                <TabsTrigger value="schedules">
-                  <CalendarDays className="w-4 h-4 mr-2" />
+                <TabsTrigger value="schedules" className="justify-center whitespace-nowrap px-3 py-2 text-sm">
+                  <CalendarDays className="w-4 h-4 mr-2 hidden sm:inline" />
                   Расписание
                 </TabsTrigger>
-                <TabsTrigger value="time-tracking">
-                  <Timer className="w-4 h-4 mr-2" />
+                <TabsTrigger value="time-tracking" className="justify-center whitespace-nowrap px-3 py-2 text-sm">
+                  <Timer className="w-4 h-4 mr-2 hidden sm:inline" />
                   Учёт времени
                 </TabsTrigger>
-                <TabsTrigger value="vacations">
-                  <Briefcase className="w-4 h-4 mr-2" />
+                <TabsTrigger value="vacations" className="justify-center whitespace-nowrap px-3 py-2 text-sm">
+                  <Briefcase className="w-4 h-4 mr-2 hidden sm:inline" />
                   Отпуска
                 </TabsTrigger>
               </TabsList>
 
               <TabsContent value="employees" className="mt-6 space-y-6">
                 {/* Статистика и список сотрудников внутри вкладки */}
-            {useMockData && (
+            {employeesError && (
               <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3 flex items-center justify-between">
-                <span className="text-yellow-800 text-sm">⚠️ API недоступен. Отображаются демо-данные.</span>
+                <span className="text-yellow-800 text-sm">⚠️ Не удалось загрузить сотрудников. Проверьте подключение к серверу.</span>
                 <Button variant="outline" size="sm" onClick={() => refetchEmployees()}>
                   <RefreshCw className="w-4 h-4 mr-2" />
                   Повторить
@@ -543,7 +498,7 @@ export default function EmployeesPage() {
             )}
 
             {/* Статистика сотрудников */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Всего сотрудников</CardTitle>
@@ -633,17 +588,14 @@ export default function EmployeesPage() {
                               <p className="mt-2 text-muted-foreground">Загрузка сотрудников...</p>
                             </td>
                           </tr>
-                        ) : employees.filter(emp => {
-                          if (searchQuery && !emp.fullName.toLowerCase().includes(searchQuery.toLowerCase()) && !emp.position.toLowerCase().includes(searchQuery.toLowerCase())) return false
-                          if (filterDept !== "all" && emp.department.toLowerCase() !== filterDept) return false
-                          if (filterStatus !== "all") {
-                            const statusMap: Record<string, string> = { active: "ACTIVE", vacation: "ON_VACATION", inactive: "INACTIVE" }
-                            if (emp.status !== statusMap[filterStatus]) return false
-                          }
-                          if (filterSalaryFrom && (emp.salary || 0) < Number(filterSalaryFrom)) return false
-                          if (filterSalaryTo && (emp.salary || 0) > Number(filterSalaryTo)) return false
-                          return true
-                        }).map((employee) => (
+                        ) : filteredEmployees.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                              <Users className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+                              <p>Сотрудники не найдены</p>
+                            </td>
+                          </tr>
+                        ) : filteredEmployees.map((employee) => (
                           <tr key={employee.id} className="border-b hover:bg-muted/50">
                             <td className="p-4">
                               <div className="flex items-center gap-3">
@@ -1020,6 +972,7 @@ export default function EmployeesPage() {
                 />
               </div>
             </div>
+            {/* Учётные записи создаются отдельно в разделе "Учётки" только администратором */}
             <div className="space-y-2">
               <Label htmlFor="startDate">Дата начала работы</Label>
               <Input 

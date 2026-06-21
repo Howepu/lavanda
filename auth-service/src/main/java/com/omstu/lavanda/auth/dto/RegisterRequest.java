@@ -12,7 +12,6 @@ public class RegisterRequest {
     @Size(min = 3, max = 50, message = "Имя пользователя должно быть от 3 до 50 символов")
     private String username;
 
-    @NotBlank(message = "Email обязателен")
     @Email(message = "Некорректный email")
     private String email;
 

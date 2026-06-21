@@ -26,7 +26,7 @@ MODEL_LOW_PATH = MODEL_DIR / "discount_model_q10.joblib"
 MODEL_HIGH_PATH = MODEL_DIR / "discount_model_q90.joblib"
 CATEGORY_ENCODER_PATH = MODEL_DIR / "category_encoder.joblib"
 MODEL_METADATA_PATH = MODEL_DIR / "discount_model_meta.json"
-MODEL_SCHEMA_VERSION = 8  # joblib вместо pickle
+MODEL_SCHEMA_VERSION = 9  # улучшенная синтетика: расширенный диапазон скидок
 
 # Основная модель (median/mean) + квантильные для доверительных интервалов
 _model: Optional[lgb.LGBMRegressor] = None
@@ -46,7 +46,7 @@ _known_categories: list[str] = []
 
 # ======================== ГЕНЕРАЦИЯ СИНТЕТИЧЕСКИХ ДАННЫХ ========================
 
-def _generate_training_data(n_samples: int = 5000) -> pd.DataFrame:
+def _generate_training_data(n_samples: int = 8000) -> pd.DataFrame:
     """
     Генерирует синтетические обучающие данные, имитирующие
     реальные паттерны продаж цветочного магазина.
@@ -65,16 +65,28 @@ def _generate_training_data(n_samples: int = 5000) -> pd.DataFrame:
     Таргет:
       - optimal_discount: оптимальная скидка (0-60%), при которой товар продаётся
     """
-    rng = np.random.default_rng(42)
+    rng = np.random.default_rng(None)  # без фиксированного seed — каждый retrain даёт новые данные
 
     # Генерируем фичи
-    freshness_pct = rng.uniform(0, 100, n_samples)
-    temperature = rng.normal(4, 3, n_samples).clip(-2, 15)
-    humidity = rng.normal(85, 10, n_samples).clip(40, 100)
+    # Смещённое распределение свежести: больше образцов в «проблемных» зонах 30-70%
+    freshness_parts = np.concatenate([
+        rng.uniform(0, 35, n_samples // 4),    # критичная свежесть (много скидок)
+        rng.uniform(35, 65, n_samples // 2),   # средняя зона (интересный диапазон)
+        rng.uniform(65, 100, n_samples // 4),  # свежие (небольшие скидки)
+    ])
+    rng.shuffle(freshness_parts)
+    freshness_pct = freshness_parts[:n_samples]
+    temperature = rng.normal(4, 4, n_samples).clip(-2, 18)
+    humidity = rng.normal(82, 12, n_samples).clip(40, 100)
     day_of_week = rng.integers(0, 7, n_samples)
     month = rng.integers(1, 13, n_samples)
-    stock_quantity = rng.integers(1, 200, n_samples)
-    days_remaining = (freshness_pct / 100 * rng.uniform(5, 14, n_samples)).clip(0, 30)
+    # Нелинейное распределение остатков: больше образцов с большим запасом
+    stock_quantity = np.where(
+        rng.uniform(0, 1, n_samples) < 0.3,
+        rng.integers(1, 30, n_samples),   # мало товара
+        rng.integers(30, 300, n_samples)  # много товара — давление на скидку
+    ).astype(int)
+    days_remaining = (freshness_pct / 100 * rng.uniform(3, 16, n_samples)).clip(0, 30)
 
     # Категории цветов с разными базовыми характеристиками
     categories = ["Роза", "Хризантема", "Лилия", "Тюльпан", "Гербера", "Гвоздика", "Пион", "Орхидея", "Зелень"]
@@ -103,9 +115,13 @@ def _generate_training_data(n_samples: int = 5000) -> pd.DataFrame:
     ], dtype=float)
 
     # === Моделируем оптимальную скидку (непрерывная функция, отличная от rule-based) ===
-    # sigmoid(x) ≈ плавный переход от 0 до ~60% скидки
-    # Смещаем центр к 40% свежести (было 35), чтобы скидки начинались раньше
-    base_discount = 62.0 / (1.0 + np.exp(0.09 * (freshness_pct - 40)))
+    # Более крутой sigmoid: скидки начинаются раньше и растут быстрее
+    # При freshness=90% → ~4%, 70% → ~10%, 50% → ~22%, 30% → ~42%, 10% → ~57%
+    base_discount = 62.0 / (1.0 + np.exp(0.10 * (freshness_pct - 45)))
+
+    # Минимальный базовый уровень скидки: даже свежий товар имеет небольшую скидку
+    # из-за операционных издержек, конкуренции и сезонных факторов
+    min_base = np.where(stock_quantity > 50, 3.0, 1.5)
 
     # Модификатор по категории цветка (существенный — до ±8)
     cat_modifier = np.array([category_freshness_modifier.get(c, 0) for c in flower_category], dtype=float)
@@ -124,8 +140,8 @@ def _generate_training_data(n_samples: int = 5000) -> pd.DataFrame:
     # Праздничный спрос — скидки снижаются значительно
     holiday_effect = -is_holiday * 12.0
 
-    # Складской остаток — нелинейная зависимость
-    stock_effect = np.log1p(np.maximum(stock_quantity.astype(float) - 30.0, 0.0)) * 1.2
+    # Складской остаток — нелинейная зависимость, более агрессивная
+    stock_effect = np.log1p(np.maximum(stock_quantity.astype(float) - 20.0, 0.0)) * 1.8
 
     # Выходные — повышенный спрос, меньше скидка
     weekend_effect = np.where((day_of_week == 4) | (day_of_week == 5), -4.0, 0.0)
@@ -136,8 +152,9 @@ def _generate_training_data(n_samples: int = 5000) -> pd.DataFrame:
     # Сезонность — плавная синусоида + зимний эффект
     season_effect = 3.0 * np.sin(2 * np.pi * (month - 1) / 12.0) + np.where((month >= 11) | (month <= 2), 2.0, 0.0)
 
-    # Срочность — экспоненциальная зависимость (не ступенчатая)
-    urgency_effect = 15.0 * np.exp(-0.8 * days_remaining)
+    # Срочность — более сильный эффект при малом остатке дней
+    # days=0: +25%, days=1: +14%, days=3: +4.5%, days=7: +0.3%
+    urgency_effect = 25.0 * np.exp(-0.9 * days_remaining)
 
     # Взаимодействие фич: свежесть × остаток
     interaction_freshness_stock = np.where(
@@ -148,6 +165,7 @@ def _generate_training_data(n_samples: int = 5000) -> pd.DataFrame:
 
     optimal_discount = (
         base_discount
+        + min_base
         + cat_modifier
         + temp_penalty
         + humidity_penalty
@@ -157,8 +175,12 @@ def _generate_training_data(n_samples: int = 5000) -> pd.DataFrame:
         + season_effect
         + urgency_effect
         + interaction_freshness_stock
-        + rng.normal(0, 4, n_samples)  # значительно больше шума
+        + rng.normal(0, 5, n_samples)  # больше шума для разнообразия
     )
+
+    # Минимальная скидка 2% для всего кроме праздников при высокой свежести
+    min_discount = np.where((freshness_pct > 80) & (is_holiday > 0.5), 0.0, 2.0)
+    optimal_discount = np.maximum(optimal_discount, min_discount)
 
     # НЕ округляем до целых — оставляем непрерывный таргет для модели
     optimal_discount = np.clip(optimal_discount, 0, 60).round(1)

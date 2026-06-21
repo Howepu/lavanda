@@ -2,10 +2,11 @@ FROM maven:3.9-eclipse-temurin-21-alpine AS builder
 WORKDIR /build
 COPY pom.xml .
 COPY procurement-service/pom.xml procurement-service/
-RUN mvn dependency:go-offline -pl procurement-service -am
+RUN mvn install -N -B -q
+RUN mvn -f procurement-service/pom.xml -B -q -DskipTests dependency:go-offline || true
 
 COPY procurement-service/src procurement-service/src/
-RUN mvn package -DskipTests -pl procurement-service
+RUN mvn -f procurement-service/pom.xml -B -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app

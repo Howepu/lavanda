@@ -18,6 +18,9 @@ import {
   Line,
   Legend,
   ReferenceLine,
+  BarChart,
+  Bar,
+  Cell,
 } from "recharts"
 import {
   TrendingUp,
@@ -29,7 +32,11 @@ import {
   ShoppingCart,
   DollarSign,
   Flower,
+  Sparkles,
 } from "lucide-react"
+import { Slider } from "@/components/ui/slider"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { ProtectedRoute } from "@/components/protected-route"
@@ -58,6 +65,22 @@ interface ForecastResponse {
   rmse?: number
   historical: DailySales[]
   forecast: ForecastPoint[]
+}
+
+interface DiscountResponse {
+  optimal_discount: number
+  confidence_low: number
+  confidence_high: number
+  rule_based_discount: number
+  model_name: string
+  data_source: string
+}
+
+interface ShapResult {
+  base_value: number
+  shap_values: Record<string, number>
+  top_factors: string[]
+  explanation: string
 }
 
 interface Product {
@@ -241,6 +264,47 @@ export default function ForecastPage() {
   const [errorRevenue, setErrorRevenue] = useState<string | null>(null)
   const [errorProduct, setErrorProduct] = useState<string | null>(null)
 
+  const [freshness, setFreshness] = useState(52)
+  const [daysRemaining, setDaysRemaining] = useState("2")
+  const [stockQty, setStockQty] = useState("80")
+  const [flowerCategory, setFlowerCategory] = useState("")
+  const [discountResult, setDiscountResult] = useState<DiscountResponse | null>(null)
+  const [shapResult, setShapResult] = useState<ShapResult | null>(null)
+  const [loadingPricing, setLoadingPricing] = useState(false)
+  const [errorPricing, setErrorPricing] = useState<string | null>(null)
+
+  const fetchPricing = useCallback(async () => {
+    setLoadingPricing(true)
+    setErrorPricing(null)
+    try {
+      const payload = {
+        freshness_percentage: freshness,
+        days_remaining: daysRemaining ? parseFloat(daysRemaining) : null,
+        stock_quantity: stockQty ? parseInt(stockQty) : null,
+        flower_category: flowerCategory || null,
+      }
+      const [predictRes, explainRes] = await Promise.all([
+        fetch("/api/pricing/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+          body: JSON.stringify(payload),
+        }),
+        fetch("/api/pricing/explain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+          body: JSON.stringify(payload),
+        }),
+      ])
+      if (!predictRes.ok) throw new Error(`HTTP ${predictRes.status}`)
+      setDiscountResult(await predictRes.json())
+      if (explainRes.ok) setShapResult(await explainRes.json())
+    } catch (e: any) {
+      setErrorPricing(e.message || "Ошибка ML-модели")
+    } finally {
+      setLoadingPricing(false)
+    }
+  }, [freshness, daysRemaining, stockQty, flowerCategory])
+
   const fetchProducts = useCallback(async () => {
     try {
       const res = await fetch("/api/forecast/products", { headers: getAuthHeaders() })
@@ -335,6 +399,29 @@ export default function ForecastPage() {
 
   const productChartData = productForecast
     ? buildChartData(productForecast.historical, productForecast.forecast, "orderCount")
+    : []
+
+  const featureLabels: Record<string, string> = {
+    freshness_percentage: "Свежесть (%)",
+    days_remaining: "Дней до истечения",
+    stock_quantity: "Остаток (шт)",
+    day_of_week: "День недели",
+    month: "Месяц",
+    is_holiday: "Праздник",
+    is_peak_season: "Пик сезона",
+    temperature: "Температура",
+    humidity: "Влажность",
+  }
+
+  const shapChartData = shapResult
+    ? Object.entries(shapResult.shap_values)
+        .map(([k, v]) => ({
+          feature: featureLabels[k] || k,
+          value: parseFloat(v.toFixed(2)),
+          positive: v > 0,
+        }))
+        .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+        .slice(0, 6)
     : []
 
   // Суммарные метрики из прогноза
@@ -437,6 +524,10 @@ export default function ForecastPage() {
               <TabsTrigger value="orders">Заказы</TabsTrigger>
               <TabsTrigger value="revenue">Выручка</TabsTrigger>
               <TabsTrigger value="product">По товару</TabsTrigger>
+              <TabsTrigger value="pricing" className="gap-1.5">
+                <Sparkles className="h-3.5 w-3.5" />
+                AI-скидки
+              </TabsTrigger>
             </TabsList>
 
             {/* Прогноз заказов */}
@@ -617,6 +708,232 @@ export default function ForecastPage() {
                       Выберите товар и нажмите для загрузки прогноза
                     </div>
                   )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+            {/* AI ML Ценообразование */}
+            <TabsContent value="pricing" className="space-y-4">
+              <div className="grid md:grid-cols-2 gap-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Sparkles className="h-5 w-5 text-primary" />
+                      Параметры товара
+                    </CardTitle>
+                    <CardDescription>
+                      Введите характеристики — ML-модель (LightGBM) рассчитает оптимальную скидку
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center">
+                        <Label>Свежесть товара</Label>
+                        <Badge variant="secondary" className="text-base font-bold px-3">{freshness}%</Badge>
+                      </div>
+                      <Slider
+                        value={[freshness]}
+                        onValueChange={([v]) => setFreshness(v)}
+                        min={0}
+                        max={100}
+                        step={1}
+                        className="w-full"
+                      />
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span>0% — просроченный</span>
+                        <span>100% — свежий</span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="days-remaining">Дней до истечения срока</Label>
+                        <Input
+                          id="days-remaining"
+                          type="number"
+                          placeholder="например, 3"
+                          value={daysRemaining}
+                          onChange={(e) => setDaysRemaining(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="stock-qty">Остаток на складе (шт)</Label>
+                        <Input
+                          id="stock-qty"
+                          type="number"
+                          placeholder="например, 50"
+                          value={stockQty}
+                          onChange={(e) => setStockQty(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Категория цветка</Label>
+                      <Select value={flowerCategory} onValueChange={setFlowerCategory}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Выберите категорию (необязательно)" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="роза">Роза</SelectItem>
+                          <SelectItem value="лилия">Лилия</SelectItem>
+                          <SelectItem value="тюльпан">Тюльпан</SelectItem>
+                          <SelectItem value="хризантема">Хризантема</SelectItem>
+                          <SelectItem value="орхидея">Орхидея</SelectItem>
+                          <SelectItem value="гербера">Гербера</SelectItem>
+                          <SelectItem value="ирис">Ирис</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Button
+                      className="w-full gap-2"
+                      onClick={fetchPricing}
+                      disabled={loadingPricing}
+                    >
+                      {loadingPricing ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-4 w-4" />
+                      )}
+                      Рассчитать оптимальную скидку
+                    </Button>
+                    {errorPricing && (
+                      <div className="flex items-center gap-2 text-destructive text-sm">
+                        <AlertCircle className="h-4 w-4" />
+                        {errorPricing}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Результат ML-модели</CardTitle>
+                    <CardDescription>Рекомендации на основе LightGBM</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {!discountResult ? (
+                      <div className="flex items-center justify-center h-48 text-muted-foreground text-sm">
+                        Задайте параметры и нажмите «Рассчитать»
+                      </div>
+                    ) : (
+                      <div className="space-y-5">
+                        <div className="text-center py-5 border rounded-xl bg-primary/5">
+                          <div className="text-6xl font-black text-primary mb-1">
+                            -{discountResult.optimal_discount}%
+                          </div>
+                          <div className="text-sm text-muted-foreground">Оптимальная скидка</div>
+                          <div className="text-xs text-muted-foreground mt-1">
+                            Интервал: [{discountResult.confidence_low}% — {discountResult.confidence_high}%]
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="p-3 border rounded-lg text-center">
+                            <div className="text-xs text-muted-foreground mb-1">ML-модель</div>
+                            <div className="text-2xl font-bold text-primary">-{discountResult.optimal_discount}%</div>
+                          </div>
+                          <div className="p-3 border rounded-lg text-center">
+                            <div className="text-xs text-muted-foreground mb-1">Правила (старый подход)</div>
+                            <div className="text-2xl font-bold text-muted-foreground">-{discountResult.rule_based_discount}%</div>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Badge variant="outline">{discountResult.model_name}</Badge>
+                          <Badge variant={discountResult.data_source === "real" ? "default" : discountResult.data_source === "mixed" ? "secondary" : "outline"}>
+                            Данные: {discountResult.data_source === "real" ? "реальные" : discountResult.data_source === "mixed" ? "смешанные" : "синтетические"}
+                          </Badge>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {shapResult && (
+                <div className="grid md:grid-cols-2 gap-4">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Вклад факторов (SHAP)</CardTitle>
+                      <CardDescription>
+                        Красный = увеличивает скидку, зелёный = уменьшает скидку
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <ResponsiveContainer width="100%" height={240}>
+                        <BarChart
+                          data={shapChartData}
+                          layout="vertical"
+                          margin={{ top: 4, right: 24, left: 8, bottom: 4 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                          <XAxis type="number" tick={{ fontSize: 11 }} />
+                          <YAxis type="category" dataKey="feature" tick={{ fontSize: 11 }} width={130} />
+                          <ReferenceLine x={0} stroke="#888" />
+                          <Tooltip formatter={(v: number) => [`${v > 0 ? "+" : ""}${v}%`, "Вклад"]} />
+                          <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+                            {shapChartData.map((entry, idx) => (
+                              <Cell key={`shap-${idx}`} fill={entry.positive ? "#ef4444" : "#22c55e"} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Объяснение модели</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="p-4 bg-muted/50 rounded-lg text-sm leading-relaxed">
+                        {shapResult.explanation}
+                      </div>
+                      {shapResult.top_factors.length > 0 && (
+                        <div>
+                          <div className="text-xs font-medium text-muted-foreground mb-2">Ключевые факторы:</div>
+                          <div className="flex flex-wrap gap-2">
+                            {shapResult.top_factors.map((f, i) => (
+                              <Badge key={i} variant="secondary" className="text-xs">{f}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <div className="text-xs text-muted-foreground border-t pt-3">
+                        Базовое значение модели: {shapResult.base_value.toFixed(1)}%
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Brain className="h-5 w-5" />
+                    О модели AI-ценообразования
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid md:grid-cols-3 gap-6 text-sm">
+                    <div>
+                      <h4 className="font-semibold mb-2">LightGBM</h4>
+                      <p className="text-muted-foreground">
+                        Градиентный бустинг над деревьями решений. Обучен на исторических данных
+                        о скидках, скорости продаж и свежести товаров.
+                      </p>
+                    </div>
+                    <div>
+                      <h4 className="font-semibold mb-2">Входные признаки</h4>
+                      <p className="text-muted-foreground">
+                        Свежесть, температура, влажность, остаток, дней до истечения,
+                        день недели, месяц, праздники, категория цветка.
+                      </p>
+                    </div>
+                    <div>
+                      <h4 className="font-semibold mb-2">SHAP-объяснения</h4>
+                      <p className="text-muted-foreground">
+                        SHapley Additive exPlanations — интерпретируемый ML.
+                        Показывает вклад каждого признака в итоговую скидку.
+                      </p>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             </TabsContent>

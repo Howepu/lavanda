@@ -1,8 +1,8 @@
   "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import Link from "next/link"
-import { AlertTriangle, TrendingDown, Trash2, Package, Clock, DollarSign, RefreshCw, Tag, Loader2, Brain, Sparkles, History, QrCode } from "lucide-react"
+import { AlertTriangle, TrendingDown, Trash2, Package, Clock, DollarSign, RefreshCw, Tag, Loader2, Brain, Sparkles, History, QrCode, Pencil, Check } from "lucide-react"
 import { QrScannerDialog } from "@/components/qr-scanner-dialog"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
@@ -13,10 +13,11 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Input } from "@/components/ui/input"
 import { useFreshnessCalendar, useFreshnessStats, useFreshnessMutations } from "@/hooks/use-freshness"
 import { FreshnessStatus, FreshnessTraceDto } from "@/lib/api/types"
 import { useToast } from "@/hooks/use-toast"
-import { getFreshnessById, getFreshnessTrace, type MlDiscountResult } from "@/lib/api/freshness"
+import { getFreshnessById, getFreshnessTrace, applyDiscount, getPricingExplanation, type MlDiscountResult, type ShapExplainResult } from "@/lib/api/freshness"
 
 const getStatusColor = (status: FreshnessStatus) => {
   switch (status) {
@@ -78,6 +79,8 @@ export default function FreshnessCalendar() {
   const { toast } = useToast()
 
   const [mlResults, setMlResults] = useState<Record<number, MlDiscountResult>>({})
+  const [shapResults, setShapResults] = useState<Record<number, ShapExplainResult>>({})
+  const [manualDiscounts, setManualDiscounts] = useState<Record<number, string>>({})
   const [traceData, setTraceData] = useState<FreshnessTraceDto | null>(null)
   const [traceLoading, setTraceLoading] = useState(false)
   const [traceError, setTraceError] = useState<string | null>(null)
@@ -87,22 +90,22 @@ export default function FreshnessCalendar() {
   const { data: stats, loading: statsLoading, refetch: refetchStats } = useFreshnessStats()
   const { applyRecommendedDiscount, applyMlDiscount, writeOff, loading: mutationLoading } = useFreshnessMutations()
 
-  const filteredItems = items.filter((item) => {
+  const filteredItems = useMemo(() => items.filter((item) => {
     const statusMatch = selectedStatus === "all" || item.freshnessStatus === selectedStatus
     return statusMatch
-  })
+  }), [items, selectedStatus])
 
   // Группировка партий по цветку
-  const groupedByFlower = filteredItems.reduce<Record<string, { flowerId: number; flowerName: string; batches: typeof filteredItems }>>((acc, item) => {
+  const groupedByFlower = useMemo(() => filteredItems.reduce<Record<string, { flowerId: number; flowerName: string; batches: typeof filteredItems }>>((acc, item) => {
     const key = String(item.flowerId)
     if (!acc[key]) {
       acc[key] = { flowerId: item.flowerId, flowerName: item.flowerName || `Цветок #${item.flowerId}`, batches: [] }
     }
     acc[key].batches.push(item)
     return acc
-  }, {})
+  }, {}), [filteredItems])
 
-  const flowerGroups = Object.values(groupedByFlower).sort((a, b) => a.flowerName.localeCompare(b.flowerName))
+  const flowerGroups = useMemo(() => Object.values(groupedByFlower).sort((a, b) => a.flowerName.localeCompare(b.flowerName)), [groupedByFlower])
 
   const statuses: FreshnessStatus[] = ["FRESH", "GOOD", "FAIR", "POOR", "CRITICAL", "EXPIRED"]
 
@@ -134,9 +137,19 @@ export default function FreshnessCalendar() {
         })
       } else {
         setMlResults(prev => ({ ...prev, [id]: result }))
+        try {
+          const f = result.features_used
+          const explain = await getPricingExplanation(
+            Number(f?.freshness_pct ?? 50),
+            Number(f?.days_remaining ?? 3),
+            Number(f?.stock_quantity ?? 50),
+            String(f?.flower_category ?? 'ROSE')
+          )
+          setShapResults(prev => ({ ...prev, [id]: explain }))
+        } catch { /* SHAP explain is optional */ }
         toast({
           title: `ML-скидка: ${result.optimal_discount}%`,
-          description: `Правила ${result.rule_based_discount}% | ${getMlExplanation(result)}`,
+          description: `Правила: ${result.rule_based_discount}% | Модель: ${result.model_name}`,
         })
       }
       try { const updated = await getFreshnessById(id); updateItem(updated) } catch { refetch() }
@@ -167,6 +180,19 @@ export default function FreshnessCalendar() {
         description: "Не удалось списать партию",
         variant: "destructive",
       })
+    }
+  }
+
+  const handleApplyManualDiscount = async (id: number, pct: number, itemName: string) => {
+    if (pct < 0 || pct > 60) return
+    try {
+      await applyDiscount(id, pct)
+      toast({ title: `Скидка ${pct}% установлена`, description: `Ручная скидка применена к: ${itemName}` })
+      setManualDiscounts(prev => { const n = { ...prev }; delete n[id]; return n })
+      try { const updated = await getFreshnessById(id); updateItem(updated) } catch { refetch() }
+      refetchStats()
+    } catch {
+      toast({ title: "Ошибка", description: "Не удалось установить скидку", variant: "destructive" })
     }
   }
 
@@ -291,8 +317,8 @@ export default function FreshnessCalendar() {
           <QrScannerDialog open={scannerOpen} onOpenChange={setScannerOpen} />
 
           {/* Статистические карточки */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            <Card className="bg-white/70 backdrop-blur-sm border-purple-100">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
+            <Card className="border-purple-100">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Всего товаров</CardTitle>
                 <Package className="h-4 w-4 text-purple-600" />
@@ -303,7 +329,7 @@ export default function FreshnessCalendar() {
               </CardContent>
             </Card>
 
-            <Card className="bg-white/70 backdrop-blur-sm border-red-100">
+            <Card className="border-red-100">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Просроченные</CardTitle>
                 <AlertTriangle className="h-4 w-4 text-red-600" />
@@ -314,7 +340,7 @@ export default function FreshnessCalendar() {
               </CardContent>
             </Card>
 
-            <Card className="bg-white/70 backdrop-blur-sm border-orange-100">
+            <Card className="border-orange-100">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Критические</CardTitle>
                 <Clock className="h-4 w-4 text-orange-600" />
@@ -325,7 +351,7 @@ export default function FreshnessCalendar() {
               </CardContent>
             </Card>
 
-            <Card className="bg-white/70 backdrop-blur-sm border-yellow-100">
+            <Card className="border-yellow-100">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Потенциальные потери</CardTitle>
                 <DollarSign className="h-4 w-4 text-yellow-600" />
@@ -340,7 +366,7 @@ export default function FreshnessCalendar() {
           </div>
 
           <Tabs defaultValue="calendar" className="space-y-6">
-            <TabsList className="bg-white/70 backdrop-blur-sm">
+            <TabsList>
               <TabsTrigger value="calendar">Календарь свежести</TabsTrigger>
               <TabsTrigger value="alerts">Уведомления</TabsTrigger>
               <TabsTrigger value="analytics">Аналитика потерь</TabsTrigger>
@@ -348,7 +374,7 @@ export default function FreshnessCalendar() {
 
             <TabsContent value="calendar" className="space-y-6">
               {/* Фильтры */}
-              <Card className="bg-white/70 backdrop-blur-sm border-purple-100">
+              <Card className="border-purple-100">
                 <CardHeader>
                   <CardTitle>Фильтры</CardTitle>
                 </CardHeader>
@@ -371,7 +397,7 @@ export default function FreshnessCalendar() {
                 </CardContent>
               </Card>
 
-              <Card className="bg-white/70 backdrop-blur-sm border-slate-200">
+              <Card className="border-slate-200">
                 <CardHeader className="flex flex-row items-start justify-between gap-4">
                   <div>
                     <CardTitle className="flex items-center gap-2">
@@ -473,7 +499,7 @@ export default function FreshnessCalendar() {
                     </div>
                   ) : (
                     <div className="rounded-lg border border-dashed p-6 text-sm text-gray-500">
-                      Нажмите «Трасса» в строке партии, чтобы увидеть историю резерва и списания.
+                      Нажмите на номер партии или выберите её из таблицы, чтобы увидеть историю резерва и списания.
                     </div>
                   )}
                 </CardContent>
@@ -482,7 +508,7 @@ export default function FreshnessCalendar() {
               {/* Список товаров — сгруппировано по цветкам */}
               <div className="space-y-6">
                 {flowerGroups.length === 0 ? (
-                  <Card className="bg-white/70 backdrop-blur-sm">
+                  <Card>
                     <CardContent className="py-12 text-center text-gray-500">
                       Нет данных для отображения. Измените фильтры или добавьте новые партии товаров.
                     </CardContent>
@@ -497,7 +523,7 @@ export default function FreshnessCalendar() {
                     const criticalCount = group.batches.filter(b => b.freshnessStatus === 'CRITICAL').length
 
                     return (
-                      <Card key={group.flowerId} className="bg-white/70 backdrop-blur-sm border-purple-100 hover:shadow-lg transition-shadow">
+                      <Card key={group.flowerId} className="border-purple-100 hover:shadow-lg transition-shadow">
                         <CardHeader className="pb-3">
                           <div className="flex items-center justify-between">
                             <div>
@@ -574,35 +600,20 @@ export default function FreshnessCalendar() {
                                               type="button"
                                               onClick={(e) => {
                                                 e.preventDefault();
-                                                if (!item.id || traceLoading) return;
-                                                handleLoadTrace(item.id);
-                                              }}
-                                              data-disabled={traceLoading}
-                                              size="sm"
-                                              variant="outline"
-                                              className={`h-7 text-xs ${traceLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                            >
-                                              <History className="h-3 w-3 mr-1" />
-                                              Трасса
-                                            </Button>
-                                            <Button
-                                              type="button"
-                                              onClick={(e) => {
-                                                e.preventDefault();
                                                 if (mutationLoading) return;
                                                 handleWriteOff(item.id!, item.flowerName || '');
                                               }}
-                                              data-disabled={mutationLoading}
+                                              disabled={mutationLoading}
                                               size="sm"
                                               variant="outline"
-                                              className={`h-7 text-xs text-red-700 border-red-300 ${mutationLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-100'}`}
+                                              className="h-7 text-xs text-red-700 border-red-300 hover:bg-red-100"
                                             >
                                               <Trash2 className="h-3 w-3 mr-1" />
                                               Списать
                                             </Button>
                                           </div>
                                         ) : (
-                                          <div className="flex gap-1">
+                                          <div className="flex flex-wrap gap-1 items-center">
                                             <Button
                                               type="button"
                                               onClick={(e) => {
@@ -610,10 +621,11 @@ export default function FreshnessCalendar() {
                                                 if (mutationLoading) return;
                                                 handleApplyDiscount(item.id!, item.flowerName || '');
                                               }}
-                                              data-disabled={mutationLoading}
+                                              disabled={mutationLoading}
                                               size="sm"
                                               variant="outline"
-                                              className={`h-7 text-xs ${mutationLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                              className="h-7 text-xs"
+                                              title="Применить рекомендованную скидку"
                                             >
                                               <Tag className="h-3 w-3 mr-1" />
                                               {item.recommendedDiscount || 0}%
@@ -625,28 +637,42 @@ export default function FreshnessCalendar() {
                                                 if (mutationLoading) return;
                                                 handleApplyMlDiscount(item.id!, item.flowerName || '');
                                               }}
-                                              data-disabled={mutationLoading}
+                                              disabled={mutationLoading}
                                               size="sm"
                                               className={`h-7 text-xs ${mutationLoading ? 'opacity-50 cursor-not-allowed' : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white'}`}
+                                              title="Применить ML-скидку"
                                             >
                                               <Sparkles className="h-3 w-3 mr-1" />
                                               ML
                                             </Button>
-                                            <Button
-                                              type="button"
-                                              onClick={(e) => {
-                                                e.preventDefault();
-                                                if (!item.id || traceLoading) return;
-                                                handleLoadTrace(item.id);
-                                              }}
-                                              data-disabled={traceLoading}
-                                              size="sm"
-                                              variant="outline"
-                                              className={`h-7 text-xs ${traceLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                            >
-                                              <History className="h-3 w-3 mr-1" />
-                                              Трасса
-                                            </Button>
+                                            <div className="flex items-center gap-0.5">
+                                              <Input
+                                                type="number"
+                                                min={0}
+                                                max={60}
+                                                value={manualDiscounts[item.id!] ?? ''}
+                                                onChange={(e) => setManualDiscounts(prev => ({ ...prev, [item.id!]: e.target.value }))}
+                                                className="h-7 w-14 text-xs px-1.5"
+                                                placeholder="%"
+                                                title="Ввести скидку вручную"
+                                              />
+                                              <Button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.preventDefault();
+                                                  const pct = parseInt(manualDiscounts[item.id!] ?? '')
+                                                  if (isNaN(pct)) return
+                                                  handleApplyManualDiscount(item.id!, pct, item.flowerName || '')
+                                                }}
+                                                disabled={mutationLoading || !manualDiscounts[item.id!]}
+                                                size="sm"
+                                                variant="outline"
+                                                className="h-7 w-7 p-0"
+                                                title="Применить скидку"
+                                              >
+                                                <Check className="h-3 w-3 text-green-600" />
+                                              </Button>
+                                            </div>
                                           </div>
                                         )}
                                       </td>
@@ -659,29 +685,58 @@ export default function FreshnessCalendar() {
 
                           {/* ML результаты для партий этого цветка */}
                           {group.batches.some(b => mlResults[b.id!]) && (
-                            <div className="bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-lg p-3 space-y-1">
-                              <div className="flex items-center gap-2 mb-1">
+                            <div className="bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-lg p-3 space-y-2">
+                              <div className="flex items-center gap-2">
                                 <Brain className="h-4 w-4 text-purple-600" />
                                 <span className="text-sm font-medium text-purple-800">Результаты ML-модели</span>
+                                <span className="text-xs text-purple-500 ml-1">— SHAP: факторы влияния на скидку</span>
                               </div>
-                              <div className="text-xs text-purple-700/80">
-                                Показываем raw прогноз модели, policy floor и разницу с правилами.
-                              </div>
-                              {group.batches.filter(b => mlResults[b.id!]).map(b => (
-                                <div key={b.id} className="bg-white/70 rounded-md p-2 text-xs space-y-1">
-                                  <div className="flex flex-wrap items-center gap-3">
-                                    <span className="text-gray-500">{b.batchNumber}:</span>
-                                    <span className="font-semibold text-purple-700">ML {mlResults[b.id!].optimal_discount}%</span>
-                                    <span className="text-gray-400">Правила {mlResults[b.id!].rule_based_discount}%</span>
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-purple-300 text-purple-600">
-                                      {mlResults[b.id!].model_name}
-                                    </Badge>
+                              {group.batches.filter(b => mlResults[b.id!]).map(b => {
+                                const ml = mlResults[b.id!]
+                                const shap = shapResults[b.id!]
+                                return (
+                                  <div key={b.id} className="bg-white/80 rounded-md p-2.5 text-xs space-y-2">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="font-mono text-gray-400 text-[11px]">{b.batchNumber}</span>
+                                      <span className="font-bold text-purple-700 text-sm">ML {ml.optimal_discount}%</span>
+                                      <span className="text-gray-400">vs правила {ml.rule_based_discount}%</span>
+                                      <span className={`text-[11px] font-medium ${ml.optimal_discount - ml.rule_based_discount > 0 ? 'text-orange-500' : ml.optimal_discount - ml.rule_based_discount < 0 ? 'text-green-600' : 'text-gray-400'}`}>
+                                        {ml.optimal_discount - ml.rule_based_discount >= 0 ? '+' : ''}{ml.optimal_discount - ml.rule_based_discount}%
+                                      </span>
+                                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-purple-300 text-purple-600">
+                                        {ml.model_name}
+                                      </Badge>
+                                    </div>
+                                    {shap?.top_factors?.length ? (
+                                      <div className="space-y-1">
+                                        <div className="text-[10px] font-medium text-purple-500 uppercase tracking-wide">Что повлияло</div>
+                                        {shap.top_factors.slice(0, 3).map(f => {
+                                          const width = Math.min(Math.abs(f.shap_value) * 7, 90)
+                                          const pos = f.shap_value > 0
+                                          return (
+                                            <div key={f.feature} className="flex items-center gap-2">
+                                              <span className="text-[11px] text-gray-500 w-32 truncate">{f.label}</span>
+                                              <div className="flex items-center gap-1.5 flex-1">
+                                                <div
+                                                  className={`h-2 rounded-full ${pos ? 'bg-orange-400' : 'bg-green-400'}`}
+                                                  style={{ width: `${width}px` }}
+                                                />
+                                                <span className={`text-[11px] font-semibold ${pos ? 'text-orange-600' : 'text-green-600'}`}>
+                                                  {pos ? '+' : ''}{f.shap_value.toFixed(1)}%
+                                                </span>
+                                              </div>
+                                            </div>
+                                          )
+                                        })}
+                                      </div>
+                                    ) : (
+                                      <div className="text-[11px] text-purple-700/60 italic">
+                                        {getMlExplanation(ml)}
+                                      </div>
+                                    )}
                                   </div>
-                                  <div className="text-[11px] text-purple-700/80">
-                                    {getMlExplanation(mlResults[b.id!])}
-                                  </div>
-                                </div>
-                              ))}
+                                )
+                              })}
                             </div>
                           )}
                         </CardContent>
@@ -693,7 +748,7 @@ export default function FreshnessCalendar() {
             </TabsContent>
 
             <TabsContent value="alerts" className="space-y-6">
-              <Card className="bg-white/70 backdrop-blur-sm border-red-100">
+              <Card className="border-red-100">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <AlertTriangle className="h-5 w-5 text-red-600" />
@@ -757,7 +812,7 @@ export default function FreshnessCalendar() {
                 </CardContent>
               </Card>
 
-              <Card className="bg-white/70 backdrop-blur-sm border-yellow-100">
+              <Card className="border-yellow-100">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Clock className="h-5 w-5 text-yellow-600" />
@@ -796,7 +851,7 @@ export default function FreshnessCalendar() {
             </TabsContent>
 
             <TabsContent value="analytics" className="space-y-6">
-              <Card className="bg-white/70 backdrop-blur-sm border-purple-100">
+              <Card className="border-purple-100">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <TrendingDown className="h-5 w-5 text-purple-600" />

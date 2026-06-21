@@ -578,7 +578,7 @@ export default function InventoryPage() {
             </div>
 
             {/* Статистика */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Всего товаров</CardTitle>
@@ -758,7 +758,7 @@ export default function InventoryPage() {
                 {(!productsLoading || useMockData) && (
                   <div className="rounded-md border">
                     <div className="overflow-x-auto">
-                      <table className="w-full">
+                      <table className="w-full min-w-[640px]">
                         <thead>
                           <tr className="border-b bg-muted/50">
                             <th className="h-12 px-4 text-left align-middle font-medium">Товар</th>
@@ -832,8 +832,8 @@ export default function InventoryPage() {
                                       </Button>
                                     </div>
                                   ) : (
-                                    <div>
-                                    <table className="w-full text-sm">
+                                    <div className="overflow-x-auto">
+                                    <table className="w-full min-w-[640px] text-sm">
                                       <thead>
                                         <tr className="text-muted-foreground">
                                           <th className="text-left pb-1 pr-4 font-medium">Партия</th>
@@ -1043,7 +1043,7 @@ export default function InventoryPage() {
             </Button>
             <Button
               onClick={handleCreateProduct}
-              disabled={mutationLoading || !newProductData.name || !newProductData.articleNumber || !newProductData.price}
+              disabled={mutationLoading || !newProductData.name || !newProductData.articleNumber || !newProductData.price || !newProductData.categoryId}
             >
               {mutationLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {selectedProduct ? "Сохранить" : "Добавить товар"}

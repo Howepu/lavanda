@@ -117,3 +117,91 @@ export function clearAuth() {
   localStorage.removeItem(REFRESH_TOKEN_KEY)
   localStorage.removeItem(USER_KEY)
 }
+
+export interface RegisterRequest {
+  username: string
+  email: string
+  password: string
+  fullName: string
+  role?: string
+}
+
+export async function register(request: RegisterRequest): Promise<AuthResponse> {
+  const token = getAccessToken()
+  const res = await fetch(`${AUTH_API}/register`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(request),
+  })
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Ошибка регистрации' }))
+    throw new Error(error.error || 'Не удалось зарегистрировать пользователя')
+  }
+
+  return res.json()
+}
+
+export async function getAllUsers(): Promise<AuthUser[]> {
+  const token = getAccessToken()
+  const res = await fetch(`${AUTH_API}/users`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    },
+  })
+
+  if (!res.ok) {
+    throw new Error('Не удалось получить список пользователей')
+  }
+
+  return res.json()
+}
+
+export interface UpdateUserRequest {
+  id: number
+  username: string
+  email: string
+  password?: string
+  fullName: string
+  role: string
+  isActive?: boolean
+}
+
+export async function updateUser(request: UpdateUserRequest): Promise<AuthUser> {
+  const token = getAccessToken()
+  const res = await fetch(`${AUTH_API}/users/${request.id}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(request),
+  })
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Ошибка обновления' }))
+    throw new Error(error.error || 'Не удалось обновить пользователя')
+  }
+
+  return res.json()
+}
+
+export async function deleteUser(id: number): Promise<void> {
+  const token = getAccessToken()
+  const res = await fetch(`${AUTH_API}/users/${id}`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    },
+  })
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Ошибка удаления' }))
+    throw new Error(error.error || 'Не удалось удалить пользователя')
+  }
+}

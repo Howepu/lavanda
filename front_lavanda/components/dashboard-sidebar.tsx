@@ -43,6 +43,7 @@ export const navigation = [
   { name: "Заказы", href: "/orders", icon: ShoppingCart, roles: ["ADMIN", "MANAGER", "CASHIER"] },
   { name: "Мои заказы", href: "/my-orders", icon: Briefcase, roles: ["FLORIST"] },
   { name: "Сотрудники", href: "/employees", icon: Users, roles: ["ADMIN", "MANAGER"] },
+  { name: "Учётки", href: "/users", icon: User, roles: ["ADMIN"] },
   { name: "Финансы", href: "/finance", icon: DollarSign, roles: ["ADMIN"] },
   { name: "Скидки", href: "/discounts", icon: Percent, roles: ["ADMIN", "MANAGER"] },
   { name: "Конструктор букетов", href: "/bouquet-builder", icon: Package, roles: ["ADMIN", "MANAGER"] },

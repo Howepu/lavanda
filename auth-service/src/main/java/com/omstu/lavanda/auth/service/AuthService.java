@@ -1,6 +1,7 @@
 package com.omstu.lavanda.auth.service;
 
 import com.omstu.lavanda.auth.dto.*;
+import com.omstu.lavanda.auth.dto.UpdateUserRequest;
 import com.omstu.lavanda.auth.model.RefreshToken;
 import com.omstu.lavanda.auth.model.Role;
 import com.omstu.lavanda.auth.model.User;
@@ -60,7 +61,12 @@ public class AuthService {
         if (userRepository.existsByUsername(request.getUsername())) {
             throw new RuntimeException("Имя пользователя уже занято");
         }
-        if (userRepository.existsByEmail(request.getEmail())) {
+
+        String email = (request.getEmail() != null && !request.getEmail().isBlank())
+                ? request.getEmail()
+                : request.getUsername() + "@lavanda.local";
+
+        if (!email.endsWith("@lavanda.local") && userRepository.existsByEmail(email)) {
             throw new RuntimeException("Email уже зарегистрирован");
         }
 
@@ -75,7 +81,7 @@ public class AuthService {
 
         User user = User.builder()
                 .username(request.getUsername())
-                .email(request.getEmail())
+                .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName())
                 .role(role)
@@ -177,6 +183,74 @@ public class AuthService {
                 .fullName(user.getFullName())
                 .role(user.getRole().name())
                 .build();
+    }
+
+    @Transactional
+    public AuthResponse.UserDto updateUser(Long id, UpdateUserRequest request) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Пользователь не найден"));
+
+        // Проверяем, не занято ли имя другим пользователем
+        if (!user.getUsername().equals(request.getUsername()) &&
+            userRepository.existsByUsername(request.getUsername())) {
+            throw new RuntimeException("Имя пользователя уже занято");
+        }
+
+        // Обновляем email только если он указан и не пустой
+        if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            if (!user.getEmail().equals(request.getEmail()) &&
+                !request.getEmail().endsWith("@lavanda.local") &&
+                userRepository.existsByEmail(request.getEmail())) {
+                throw new RuntimeException("Email уже зарегистрирован");
+            }
+            user.setEmail(request.getEmail());
+        }
+
+        user.setUsername(request.getUsername());
+        user.setFullName(request.getFullName());
+
+        // Обновляем роль если указана
+        if (request.getRole() != null) {
+            try {
+                user.setRole(Role.valueOf(request.getRole().toUpperCase()));
+            } catch (IllegalArgumentException e) {
+                throw new RuntimeException("Недопустимая роль: " + request.getRole());
+            }
+        }
+
+        // Обновляем пароль если указан
+        if (request.getPassword() != null && !request.getPassword().isEmpty()) {
+            user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        }
+
+        // Обновляем статус если указан
+        if (request.getIsActive() != null) {
+            user.setIsActive(request.getIsActive());
+        }
+
+        userRepository.save(user);
+        log.info("Обновлён пользователь: {}", user.getUsername());
+
+        return AuthResponse.UserDto.builder()
+                .id(user.getId())
+                .username(user.getUsername())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .role(user.getRole().name())
+                .build();
+    }
+
+    @Transactional
+    public void deleteUser(Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Пользователь не найден"));
+
+        // Удаляем все refresh токены
+        refreshTokenRepository.deleteByUserId(user.getId());
+
+        // Удаляем пользователя
+        userRepository.delete(user);
+        log.info("Удалён пользователь: {}", user.getUsername());
     }
 
     // ==================== Private Methods ====================

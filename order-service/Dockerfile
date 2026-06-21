@@ -1,7 +1,7 @@
-# ── order-service (multi-stage) ────────────────────────────────
+﻿# в”Ђв”Ђ order-service (multi-stage) в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 # Build: docker build -f order-service/Dockerfile -t lavanda/order-service .
-# Контекст: корень репозитория.
-# ───────────────────────────────────────────────────────────────
+# РљРѕРЅС‚РµРєСЃС‚: РєРѕСЂРµРЅСЊ СЂРµРїРѕР·РёС‚РѕСЂРёСЏ.
+# в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 FROM maven:3.9-eclipse-temurin-21 AS builder
 WORKDIR /build
 
@@ -15,12 +15,13 @@ COPY inventory-service/pom.xml inventory-service/
 COPY notification-service/pom.xml notification-service/
 COPY order-service/pom.xml order-service/
 
-RUN mvn -pl order-service -am -B -q -DskipTests dependency:go-offline || true
+RUN mvn install -N -B -q
+RUN mvn -f order-service/pom.xml -B -q -DskipTests dependency:go-offline || true
 
 COPY order-service/ order-service/
-RUN mvn -pl order-service -am -B -DskipTests clean package
+RUN mvn -f order-service/pom.xml -B -DskipTests clean package
 
-# ─── Runtime ───────────────────────────────────────────────────
+# в”Ђв”Ђв”Ђ Runtime в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
